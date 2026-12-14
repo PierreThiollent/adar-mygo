@@ -36,11 +36,15 @@ function order(a: TreeNode, b: TreeNode): number {
 export function buildTree(listing: FileListing, loaded: Readonly<Record<string, readonly FolderEntry[]>> = {}): TreeNode {
   const root: TreeNode = { name: '', path: '', kind: 'folder', children: [] }
   const folders = new Map<string, TreeNode>([['', root]])
-  const folder = (path: string, ignored: boolean): TreeNode => {
+  // The folder at a path, made with the ones above it. Null inside a folder the listing only names (`lazy`): such a
+  // folder shows what is read of it when it is opened and nothing else, so what a listing names in one all the
+  // same is left to that reading.
+  const folder = (path: string, ignored: boolean): TreeNode | null => {
     const known = folders.get(path)
-    if (known) return known
+    if (known) return known.lazy ? null : known
     const cut = path.lastIndexOf('/')
     const parent = folder(cut < 0 ? '' : path.slice(0, cut), ignored)
+    if (!parent) return null
     const node: TreeNode = { name: path.slice(cut + 1), path, kind: 'folder', children: [], ...(ignored ? { ignored: true } : {}) }
     parent.children!.push(node)
     folders.set(path, node)
@@ -50,7 +54,7 @@ export function buildTree(listing: FileListing, loaded: Readonly<Record<string, 
     const cut = path.lastIndexOf('/')
     // A folder that only holds ignored files is not ignored itself.
     const parent = folder(cut < 0 ? '' : path.slice(0, cut), false)
-    parent.children!.push({ name: path.slice(cut + 1), path, kind: 'file', ...(ignored ? { ignored: true } : {}) })
+    if (parent) parent.children!.push({ name: path.slice(cut + 1), path, kind: 'file', ...(ignored ? { ignored: true } : {}) })
   }
   for (const path of listing.files) file(path, false)
   for (const path of listing.ignored) file(path, true)
@@ -72,6 +76,7 @@ export function buildTree(listing: FileListing, loaded: Readonly<Record<string, 
     if (folders.has(path)) return
     const cut = path.lastIndexOf('/')
     const parent = folder(cut < 0 ? '' : path.slice(0, cut), false)
+    if (!parent) return
     const node: TreeNode = { name: path.slice(cut + 1), path, kind: 'folder', lazy: true, ...(ignored ? { ignored: true } : {}) }
     fill(node)
     parent.children!.push(node)

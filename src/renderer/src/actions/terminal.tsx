@@ -109,9 +109,37 @@ export function splitTerminal(dir: 'row' | 'column'): void {
   offerSplit(owner, cwdOf(owner), dir)
 }
 
-export function closeFocusedTerminal(): void {
-  const id = currentTerminal(terminalOwner())
-  if (id) void closeTerminal(id)
+/**
+ * Is ⌘W the terminals', and not the project's tab? While one has the keyboard, and wherever terminals are all there
+ * is in front (a tab's Terminal view, a group's view) whatever has the keyboard: a project is not closed from among
+ * its terminals. Beside the graph the keyboard says which, the choice of what to start included.
+ */
+export function closeIsTerminals(): boolean {
+  if (terminalHasKeyboard()) return true
+  const owner = terminalOwner()
+  if (!owner) return false
+  if (isGroupOwner(owner) || viewOf(owner) === 'terminal') return true
+  return !!document.activeElement?.closest('.tm-empty[data-owner]')
+}
+
+/**
+ * ⌘W among terminals: the pane in front goes and, with none left — or none there, only the choice of what to start —
+ * their view does: the tab shows its graph again, a group's view gives way to the tab behind it. One more ⌘W is
+ * then the tab's, with the graph in front.
+ */
+export async function closeFocusedTerminal(): Promise<void> {
+  const owner = terminalOwner()
+  const id = currentTerminal(owner)
+  // Kept when the user said no to stopping what runs there.
+  if (id && !(await closeTerminal(id))) return
+  if (owner && !workspaceOf(owner).tabs.length) leaveTerminals(owner)
+}
+
+/** An owner's terminals are no longer what shows: its tab's graph is, or the tab behind a group's view. */
+function leaveTerminals(owner: string): void {
+  if (!isGroupOwner(owner)) return setTerminalView(owner, 'graph')
+  const s = useApp.getState()
+  if (s.groupView === owner) s.setGroupView(null)
 }
 
 export function clearFocusedTerminal(): void {

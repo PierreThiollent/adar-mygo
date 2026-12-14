@@ -278,20 +278,29 @@ export async function listFiles(ctx: GitContext, repo: unknown): Promise<FileLis
     truncated = true
   }
   const named = (set: Set<string>): string[] => [...set].filter((f) => !isGitInternal(f))
-  // Git names the folders it does not track, empty ones among them; which hold nothing at all is looked up here.
+  // Git also calls a folder ignored when all it holds is, and then names what is inside as well ("gen/" and
+  // "gen/schemas/", "logs/" and "logs/a.log"). Such a folder is listed by what it holds, like any other: only a
+  // folder git does not look into is named alone, for the tree to read when it is opened.
+  const whole = new Set(folders)
+  for (const inside of [...folders, ...ignoredFiles]) {
+    for (let cut = inside.lastIndexOf('/'); cut > 0; cut = inside.lastIndexOf('/', cut - 1)) whole.delete(inside.slice(0, cut))
+  }
+  // Git names the folders it does not track, empty ones among them; which hold nothing at all is looked up here,
+  // never in a folder git calls ignored (it holds no empty one that is not ignored too) or in another repository.
+  const closed = new Set([...folders, ...repositories])
   const untracked = names(dirs.stdout)
     .filter((d) => d.endsWith('/'))
     .map((d) => d.slice(0, -1))
-    .filter((d) => !repositories.has(d) && !folders.has(d) && !isGitInternal(d))
-  const empty = await emptyFolders(root, untracked)
-  return { files: list, ignored: ignoredFiles, folders: named(folders), repositories: named(repositories).filter((f) => !folders.has(f)), empty, truncated }
+    .filter((d) => !closed.has(d) && !isGitInternal(d))
+  const empty = await emptyFolders(root, untracked, closed)
+  return { files: list, ignored: ignoredFiles, folders: named(whole), repositories: named(repositories).filter((f) => !folders.has(f)), empty, truncated }
 }
 
 /**
- * The folders with nothing in them, among `candidates` and what they hold. No link is followed and another
- * repository's folder is never looked into; a very large tree is given up on after a while.
+ * The folders with nothing in them, among `candidates` and what they hold. No link is followed and a folder in
+ * `closed` (one git ignores, another repository) is never looked into; a very large tree is given up on after a while.
  */
-async function emptyFolders(root: string, candidates: readonly string[]): Promise<string[]> {
+async function emptyFolders(root: string, candidates: readonly string[], closed: ReadonlySet<string>): Promise<string[]> {
   const out: string[] = []
   const queue = [...candidates]
   let looked = 0
@@ -305,7 +314,10 @@ async function emptyFolders(root: string, candidates: readonly string[]): Promis
       continue
     }
     if (entries.some((e) => isGitInternal(e.name))) continue
-    for (const entry of entries) if (entry.isDirectory()) queue.push(`${rel}/${entry.name}`)
+    for (const entry of entries) {
+      const inside = `${rel}/${entry.name}`
+      if (entry.isDirectory() && !closed.has(inside)) queue.push(inside)
+    }
   }
   return out
 }

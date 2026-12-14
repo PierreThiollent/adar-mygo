@@ -64,6 +64,31 @@ describe('the tree of a repository’s files', () => {
     expect(nodeAt(read, 'node_modules/link')).toMatchObject({ kind: 'file', special: true })
   })
 
+  it('leaves what a listing names inside a folder it does not list to when that folder is read', () => {
+    // Git calls a folder ignored when all it holds is, and names what is inside as well: no listing breaks the tree.
+    const odd = listing({
+      files: ['a.ts'],
+      folders: ['gen', 'gen/schemas', 'gen/schemas/deep', 'out'],
+      repositories: ['out/clone', 'vendor/lib'],
+      empty: ['gen', 'out/cache/void', 'vendor/lib/void', 'notes']
+    })
+    const tree = buildTree(odd)
+    expect(names(tree)).toEqual(['gen/', 'notes/', 'out/', 'vendor/', 'a.ts'])
+    expect(nodeAt(tree, 'gen')).toMatchObject({ lazy: true, ignored: true })
+    expect(nodeAt(tree, 'gen')?.children).toBeUndefined()
+    expect(nodeAt(tree, 'out')?.children).toBeUndefined()
+    expect(nodeAt(tree, 'vendor/lib')?.children).toBeUndefined()
+    // Read, a folder shows what is there, once.
+    const read = buildTree(odd, { gen: [{ name: 'schemas', kind: 'folder' }], 'gen/schemas': [{ name: 'deep', kind: 'folder' }] })
+    expect(names(nodeAt(read, 'gen'))).toEqual(['schemas/'])
+    expect(names(nodeAt(read, 'gen/schemas'))).toEqual(['deep/'])
+    // The same folders named the other way round: the one above is listed by what it holds.
+    const above = buildTree(listing({ folders: ['gen/schemas', 'gen'] }))
+    expect(names(nodeAt(above, 'gen'))).toEqual(['schemas/'])
+    expect(nodeAt(above, 'gen')?.lazy).toBeUndefined()
+    expect(nodeAt(above, 'gen/schemas')).toMatchObject({ lazy: true, ignored: true })
+  })
+
   it('lists the rows of the folders that are open, each under its own', () => {
     const rows = (open: string[]) => visibleRows(tree, new Set(open)).map((r) => `${'  '.repeat(r.depth)}${r.node.name}${r.node.kind === 'folder' ? (r.open ? ' ▾' : ' ▸') : ''}`)
     expect(rows([])).toEqual(['node_modules ▸', 'src ▸', 'vendor ▸', '.env', 'apple.txt', 'package.json', 'README.md', 'Zebra.txt'])

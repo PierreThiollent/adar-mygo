@@ -257,9 +257,14 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     (`forgetGroup`) and quitting ask first about a program that runs there (`settings.terminalConfirmClose`) and,
     whatever that setting says, about what an agent set for later (`closeQuestion` in `model.ts`): nothing on screen
     shows a reminder going. The question says how it is had back (`claude --resume` restores a session's reminders,
-    a single time only before it passed). While a terminal has the keyboard, ⌘W, ⌘F and ⌘K mean close pane, find and
-    clear (`commands.ts`: `IN_TERMINAL`); elsewhere than macOS the native menu's shortcuts are turned off meanwhile
-    (`terminalFocusChanged`), since Ctrl belongs to the shell.
+    a single time only before it passed). While a terminal has the keyboard, ⌘F and ⌘K mean find and clear
+    (`commands.ts`: `IN_TERMINAL`) and ⌘W closes its pane; elsewhere than macOS the native menu's shortcuts are turned
+    off meanwhile (`terminalFocusChanged`), since Ctrl belongs to the shell. ⌘W is the terminals' in more places
+    (`closeIsTerminals` in `actions/terminal.tsx`): wherever terminals are all there is in front — a tab's Terminal
+    view, a group's view — whatever has the keyboard, and beside the graph also on the choice of what to start. It
+    closes the pane in front and, with none left or none there, their view (`closeFocusedTerminal`: the tab shows its
+    graph again, a group's view gives way to the tab behind), so a project's tab is only closed by ⌘W from where its
+    graph shows. Close Tab picked by its name in the palette is the tab (`runCommand(id, true)`).
   - `actions/review.tsx` — reviewing in Adar and keeping up: `openReview` (GitHub, GitLab, Bitbucket and Azure DevOps),
     `openInbox`, loading what the review shows, line comments kept for the review (`components/review/reviewStore.ts`,
     in localStorage until submitted), replies, resolve, Viewed marks (the service's on GitHub; elsewhere Adar's own,

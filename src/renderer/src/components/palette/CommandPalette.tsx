@@ -96,7 +96,8 @@ function buildEntries(): Entry[] {
     idle: section,
     run: () => {
       rememberCommand(c.id)
-      runCommand(c.id)
+      // Picked by its name: it means what it says (Close Tab is the tab, also among terminals).
+      runCommand(c.id, true)
     }
   })
 

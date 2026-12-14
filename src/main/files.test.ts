@@ -59,6 +59,25 @@ describe('the files of a repository', () => {
     await expectCode(listFiles(testContext(), tmpDir()), 'NOT_A_REPO')
   })
 
+  it('lists a folder whose content is all ignored by what it holds, and names alone only the folders git does not look into', async () => {
+    const dir = project()
+    // Git calls such a folder ignored too, and then names what is inside it: "gen/" and "gen/schemas/".
+    commitFile(dir, 'desktop/.gitignore', '/gen/schemas\n/out/a/b\n', 'more to ignore')
+    write(dir, 'desktop/gen/schemas/acl.json', '{}\n')
+    write(dir, 'desktop/out/a/b/c.txt', 'c\n')
+    write(dir, 'logs/today/app.log', 'log\n')
+    write(dir, 'tools/node_modules/pkg/index.js', 'module.exports = 1\n')
+    write(dir, 'tools/run.sh', 'true\n')
+    const list = await listFiles(testContext(), dir)
+    expect([...list.folders].sort()).toEqual(['desktop/gen/schemas', 'desktop/out/a/b', 'node_modules', 'tools/node_modules'])
+    expect([...list.ignored].sort()).toEqual(['.env', 'debug.log', 'logs/today/app.log'])
+    expect(list.files).toEqual(expect.arrayContaining(['desktop/.gitignore', 'tools/run.sh']))
+    // Nothing is named inside a folder that is named alone.
+    const alone = [...list.folders, ...list.repositories]
+    const named = [...list.files, ...list.ignored, ...list.folders, ...list.repositories, ...list.empty]
+    expect(named.filter((p) => alone.some((f) => p.startsWith(`${f}/`)))).toEqual([])
+  })
+
   it('reads an ignored folder only when asked, by name and without Git’s own files', async () => {
     const dir = project()
     const ctx = testContext()
@@ -293,6 +312,23 @@ describe('a folder with nothing in it', () => {
     expect([...list.empty].sort()).toEqual(['mixed/sub', 'new/deeper/still', 'src/hollow'])
     expect(list.files).toContain('mixed/u.txt')
     expect(list.repositories).toEqual(['vendor/lib'])
+  })
+
+  it('is not looked for in a folder git ignores, wherever that folder is', async () => {
+    const dir = project()
+    // A folder git does not track, with an ignored one in it: only the first is looked into.
+    write(dir, 'tools/run.sh', 'true\n')
+    write(dir, 'tools/node_modules/pkg/index.js', 'module.exports = 1\n')
+    fs.mkdirSync(path.join(dir, 'tools/node_modules/pkg/void'))
+    fs.mkdirSync(path.join(dir, 'tools/hollow'))
+    // The same with another repository in it.
+    write(dir, 'tools/clone/a.txt', 'a\n')
+    git(path.join(dir, 'tools/clone'), ['init', '-q', '--template=', '-b', 'main'])
+    fs.mkdirSync(path.join(dir, 'tools/clone/void'))
+    const list = await listFiles(testContext(), dir)
+    expect(list.empty).toEqual(['tools/hollow'])
+    expect([...list.folders].sort()).toEqual(['node_modules', 'tools/node_modules'])
+    expect([...list.repositories].sort()).toEqual(['tools/clone', 'vendor/lib'])
   })
 
   it('is none of them in a repository that has none', async () => {

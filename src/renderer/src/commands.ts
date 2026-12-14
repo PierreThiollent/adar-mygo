@@ -15,6 +15,7 @@ import { newWorktree } from '@renderer/actions/worktrees'
 import {
   clearFocusedTerminal,
   closeFocusedTerminal,
+  closeIsTerminals,
   equalizeTerminals,
   findInTerminal,
   focusPane,
@@ -256,9 +257,10 @@ COMMANDS.push(
 
 /**
  * While a terminal has the keyboard, these shortcuts of the git side mean the terminal's own (as in any terminal
- * app): ⌘W closes the pane, ⌘F finds in it, ⌘K clears it. macOS's menu takes those keys before the page sees them.
+ * app): ⌘F finds in it, ⌘K clears it. macOS's menu takes those keys before the page sees them. ⌘W is the terminals'
+ * too, and in more places than where one has the keyboard: see `runCommand`.
  */
-const IN_TERMINAL: Record<string, string> = { 'close-tab': 'terminal-close', 'search-commits': 'terminal-find', 'toggle-right-panel': 'terminal-clear' }
+const IN_TERMINAL: Record<string, string> = { 'search-commits': 'terminal-find', 'toggle-right-panel': 'terminal-clear' }
 
 const byId = new Map(COMMANDS.map((c) => [c.id, c]))
 
@@ -278,14 +280,21 @@ const IN_EDITOR: Record<string, Parameters<typeof editorKey>[0]> = {
   'terminal-prev-pane': 'outdent'
 }
 
-export function runCommand(id: MenuCommand | string): void {
+/**
+ * Run a command as its key or its menu item asks for it. `named`: it was picked by its name (the palette), so Close
+ * Tab is the tab's even among terminals.
+ */
+export function runCommand(id: MenuCommand | string, named = false): void {
   if (id === 'close-tab') {
     // What is over the window is what ⌘W closes: a file being edited there, a Markdown document.
     if (useEditor.getState().sheet) return void closeSheet()
     if (useMarkdown.getState().doc) return closeMarkdown()
-    // Then the Files view of the tab in front (its text stays), unless a terminal has the keyboard.
+    // Among terminals it is theirs: the pane in front and, with none left, their view. Never the project's tab,
+    // which ⌘W closes from where its graph shows.
+    if (named ? terminalHasKeyboard() : closeIsTerminals()) return void closeFocusedTerminal()
+    // Then the Files view of the tab in front (its text stays).
     const tab = getActiveTab()
-    if (tab?.center.kind === 'files' && !useApp.getState().groupView && !terminalHasKeyboard()) return closeFiles(tab.path)
+    if (tab?.center.kind === 'files' && !useApp.getState().groupView) return closeFiles(tab.path)
   }
   const inEditor = IN_EDITOR[id]
   if (inEditor && editorKey(inEditor)) return
