@@ -15,6 +15,22 @@ The dimensions in `blob1` through `blob6` are event, page key, language, source 
 
 ## Read the private report
 
+### In the Cloudflare dashboard
+
+Open **Storage & databases → Analytics Engine → adar_site** in the account that owns **Pages → adar**. In Studio, paste this query and select **Run**. This uses the dashboard session and needs no API token.
+
+```sql
+SELECT blob1 AS action, blob2 AS page, blob3 AS lang, blob4 AS source,
+       blob5 AS installer, blob6 AS os, SUM(_sample_interval) AS hits
+FROM adar_site
+WHERE timestamp > NOW() - INTERVAL '28' DAY
+GROUP BY blob1, blob2, blob3, blob4, blob5, blob6
+```
+
+For example, a row with `download`, `freeGit`, `es`, `github`, `deb`, `linux` counts clicks on the Debian package after visitors came from GitHub to the Spanish free Git client guide.
+
+### From the terminal
+
 Use the Cloudflare account that owns **Pages → adar**. Copy its account ID and create a [read-only token](https://developers.cloudflare.com/analytics/analytics-engine/sql-api/) limited to **Account → Account Analytics → Read** on that account. Keep the token local. Do not put it in Git, the Pages settings or a public environment variable.
 
 In zsh, from the repository root, run the following. Input is hidden for the second prompt.
