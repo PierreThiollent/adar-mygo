@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "ASTRO_TELEMETRY_DISABLED=1 astro dev",
     "build": "ASTRO_TELEMETRY_DISABLED=1 astro build",
-    "preview": "ASTRO_TELEMETRY_DISABLED=1 astro preview"
+    "preview": "ASTRO_TELEMETRY_DISABLED=1 astro preview",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "metrics": "node scripts/metrics.mjs"
   },
   "devDependencies": {
     "astro": "^7.3.8"

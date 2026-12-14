@@ -1,0 +1,12 @@
+{
+  "name": "adar",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-01-15",
+  "env": {
+    "production": {
+      "analytics_engine_datasets": [
+        { "binding": "SITE_METRICS", "dataset": "adar_site" }
+      ]
+    }
+  }
+}

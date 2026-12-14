@@ -1,7 +1,8 @@
 // The app's own controls stay in English. Headings, step text and answers may contain trusted inline HTML.
+import { githubDesktop, sourcetree, freeGit } from './clients';
 import type { GuideKey, Locale, PageKey } from './config';
 
-interface Guide {
+export interface Guide {
   title: string;
   description: string;
   heading: string;
@@ -15,15 +16,14 @@ interface Guide {
   questions: [question: string, answer: string][];
   cta: string;
 }
-interface Comparison extends Guide {
+export interface Comparison extends Guide {
   table: {
     title: string;
     feature: string;
-    rows: [feature: string, adar: string, gitkraken: string][];
+    rows: [feature: string, adar: string, other: string][];
     checked: string;
-    pricing: string;
-    worktrees: string;
-    launchpad: string;
+    product: string;
+    sources: [label: string, href: string][];
   };
 }
 interface Tutorial extends Guide {
@@ -35,6 +35,14 @@ export const guideUI = {
   es: { questions: 'Preguntas frecuentes', terminal: 'En la terminal', compare: 'Comparar clientes de Git' },
   eu: { questions: 'Ohiko galderak', terminal: 'Terminalean', compare: 'Alderatu Git bezeroak' },
 } satisfies Record<Locale, unknown>;
+
+function gitKrakenSources(pricing: string, worktrees: string, launchpad: string): Comparison['table']['sources'] {
+  return [
+    [pricing, 'https://www.gitkraken.com/pricing'],
+    [worktrees, 'https://help.gitkraken.com/gitkraken-desktop/worktrees/'],
+    [launchpad, 'https://help.gitkraken.com/gitkraken-desktop/gitkraken-launchpad/'],
+  ];
+}
 
 const comparison: Record<Locale, Comparison> = {
   en: {
@@ -55,7 +63,7 @@ const comparison: Record<Locale, Comparison> = {
         ['Across projects', 'The Reviews inbox follows pull requests in your open repositories.', 'Launchpad brings together pull requests, issues and work in progress for a workspace or team.'],
       ],
       checked: 'Checked on 14 December 2026 against GitKraken’s documentation.',
-      pricing: 'Plans and limits', worktrees: 'Worktrees', launchpad: 'Launchpad',
+      product: 'GitKraken Desktop', sources: gitKrakenSources('Plans and limits', 'Worktrees', 'Launchpad'),
     },
     stepsTitle: 'Try Adar with <span class="serif">your existing clone.</span>',
     steps: [
@@ -89,7 +97,7 @@ const comparison: Record<Locale, Comparison> = {
         ['Varios proyectos', 'La bandeja Reviews reúne los pull requests de tus repositorios abiertos.', 'Launchpad reúne pull requests, incidencias y trabajo en curso de un espacio de trabajo o equipo.'],
       ],
       checked: 'Datos contrastados con la documentación de GitKraken el 14 de diciembre de 2026.',
-      pricing: 'Planes y límites', worktrees: 'Worktrees', launchpad: 'Launchpad',
+      product: 'GitKraken Desktop', sources: gitKrakenSources('Planes y límites', 'Worktrees', 'Launchpad'),
     },
     stepsTitle: 'Prueba Adar con <span class="serif">tu clon actual.</span>',
     steps: [
@@ -123,7 +131,7 @@ const comparison: Record<Locale, Comparison> = {
         ['Hainbat proiektu', 'Reviews ikuspegian irekita dituzun biltegietako pull requestak ageri dira.', 'Launchpadek laneko eremu edo talde bateko pull requestak, zereginak eta abian diren lanak biltzen ditu.'],
       ],
       checked: 'GitKrakenen dokumentazioarekin egiaztatua 2026ko abenduaren 14an.',
-      pricing: 'Planak eta mugak', worktrees: 'Worktreeak', launchpad: 'Launchpad',
+      product: 'GitKraken Desktop', sources: gitKrakenSources('Planak eta mugak', 'Worktreeak', 'Launchpad'),
     },
     stepsTitle: 'Probatu Adar <span class="serif">zure klonarekin.</span>',
     steps: [
@@ -309,4 +317,4 @@ const recovery: Record<Locale, Tutorial> = {
   },
 };
 
-export const guides = { comparison, worktrees, recovery } satisfies Record<GuideKey, Record<Locale, Guide>>;
+export const guides = { comparison, worktrees, recovery, githubDesktop, sourcetree, freeGit } satisfies Record<GuideKey, Record<Locale, Guide>>;

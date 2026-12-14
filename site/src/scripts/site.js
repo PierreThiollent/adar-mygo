@@ -1,5 +1,6 @@
 // Behaviour shared by every page: navigation, scroll reveals, copy buttons, tilt cards, the star count.
 import { repo, formatCount } from './github.js';
+import './metrics.js';
 
 document.documentElement.classList.remove('no-js');
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');

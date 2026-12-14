@@ -625,7 +625,7 @@ $ adar ~/code/shop</code></pre>
                 <p class="dl__arch"><Icon name="laptop" />{t.dawn.arch[b.os]}</p>
                 <div class="dl__ctas">
                   {b.files.map(({ asset, label }, i) => (
-                    <a class={`btn ${i ? 'btn--ghost' : 'btn--primary'} btn--lg`} href={asset.url}>
+                    <a class={`btn ${i ? 'btn--ghost' : 'btn--primary'} btn--lg`} href={asset.url} data-installer={label.replace(/^\./, '').toLowerCase()}>
                       {i === 0 && <Icon name="download" />}{t.dawn.download(label)}<span class="btn__meta">{formatSize(asset.size)}</span>
                     </a>
                   ))}

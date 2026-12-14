@@ -33,7 +33,7 @@ const csp = [
 const strings = JSON.stringify({ ...t.client, ...client }).replace(/</g, '\\u003c');
 ---
 <!doctype html>
-<html lang={lang} class="no-js">
+<html lang={lang} class="no-js" data-page={page}>
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content={csp}>

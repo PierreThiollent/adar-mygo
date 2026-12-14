@@ -1,29 +1,14 @@
 // Languages, localized routes and localized in-page anchors. English is the default and lives at the root;
 // Spanish and Basque live under /es and /eu, with page slugs and anchors in their own language.
 import { url, SITE_URL } from '../lib/url';
-
-export const LOCALES = ['en', 'es', 'eu'] as const;
-export type Locale = (typeof LOCALES)[number];
+import { ROUTES, type Locale, type PageKey } from './routes';
+export { GUIDE_KEYS, LOCALES, ROUTES, type GuideKey, type Locale, type PageKey } from './routes';
 export const DEFAULT_LOCALE: Locale = 'en';
 
 export const LOCALE_INFO: Record<Locale, { name: string; short: string; og: string; intl: string }> = {
   en: { name: 'English', short: 'EN', og: 'en_US', intl: 'en' },
   es: { name: 'Español', short: 'ES', og: 'es_ES', intl: 'es' },
   eu: { name: 'Euskara', short: 'EU', og: 'eu_ES', intl: 'eu' },
-};
-
-export type GuideKey = 'comparison' | 'worktrees' | 'recovery';
-export type PageKey = 'home' | 'agents' | 'terminal' | 'roadmap' | 'design' | GuideKey;
-export const ROUTES: Record<PageKey, Record<Locale, string>> = {
-  home: { en: '', es: 'es', eu: 'eu' },
-  agents: { en: 'agents', es: 'es/agentes', eu: 'eu/agenteak' },
-  comparison: { en: 'gitkraken-alternative', es: 'es/alternativa-a-gitkraken', eu: 'eu/gitkrakenen-alternatiba' },
-  worktrees: { en: 'git-worktrees', es: 'es/worktrees-de-git', eu: 'eu/git-worktreeak' },
-  recovery: { en: 'recover-lost-commits', es: 'es/recuperar-commits-perdidos', eu: 'eu/berreskuratu-galdutako-commitak' },
-  // Running Claude Code and Codex in Adar's terminal: the products' names stay, the word between them is each language's.
-  terminal: { en: 'claude-code-and-codex', es: 'es/claude-code-y-codex', eu: 'eu/claude-code-eta-codex' },
-  roadmap: { en: 'roadmap', es: 'es/hoja-de-ruta', eu: 'eu/bide-orria' },
-  design: { en: 'design', es: 'es/diseno', eu: 'eu/diseinua' },
 };
 
 // Section ids that are linked to from other pages (or from the navigation).

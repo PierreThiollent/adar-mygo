@@ -3,6 +3,7 @@
 import { Picture } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
+import review from '../assets/review.png';
 import graph from '../assets/screenshot.png';
 import worktrees from '../assets/worktrees.png';
 import recovery from '../assets/recover.png';
@@ -22,7 +23,8 @@ const labels = guideUI[lang];
 const hero = home[lang].hero;
 const table = 'table' in t ? t.table : null;
 const terminal = 'terminal' in t ? t.terminal : null;
-const screenshot = { comparison: graph, worktrees, recovery }[page];
+const screenshot = { comparison: graph, worktrees, recovery, githubDesktop: review, sourcetree: worktrees, freeGit: graph }[page];
+const windowLabel = screenshot === graph ? 'demo — main' : screenshot === review ? 'booking-web — #42' : 'booking-web — main';
 const example = page === 'worktrees'
   ? { doc: 'git-worktree', commands: ['git worktree add -b fix/checkout ../checkout-fix main', 'git worktree list'] }
   : { doc: 'git-reflog', commands: ['git reflog show HEAD', 'git show 56cfd96', 'git branch recovered/checkout 56cfd96'] };
@@ -51,9 +53,9 @@ const article = JSON.stringify({
         <figure class="shot ag-shot rise" style="--delay:320ms">
           <div class="shot__glow" aria-hidden="true"></div>
           <a class="shot__frame" href={screenshot.src} data-shot-for={page}>
-            <div class="shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>{table ? 'demo' : 'booking-web'} — main</span></div>
+            <div class="shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>{windowLabel}</span></div>
             <Picture src={screenshot} formats={['avif', 'webp']} widths={[720, 1080, 1440]}
-              sizes={`${terminal ? '(max-width: 600px) 200vw, ' : ''}(max-width: 1240px) calc(100vw - 32px), 1180px`}
+              sizes={`${terminal || screenshot === worktrees ? '(max-width: 600px) 200vw, ' : ''}(max-width: 1240px) calc(100vw - 32px), 1180px`}
               loading="eager" fetchpriority="high" decoding="async" alt={t.alt} />
           </a>
           <figcaption class="ag-caption">{t.caption}</figcaption>
@@ -70,19 +72,17 @@ const article = JSON.stringify({
           </header>
           <div class="guide-compare card">
             <table aria-labelledby="compare-title">
-              <thead><tr><th scope="col">{table.feature}</th><th scope="col">Adar</th><th scope="col">GitKraken Desktop</th></tr></thead>
+              <thead><tr><th scope="col">{table.feature}</th><th scope="col">Adar</th><th scope="col">{table.product}</th></tr></thead>
               <tbody>
-                {table.rows.map(([feature, adar, gitkraken]) => (
-                  <tr><th scope="row">{feature}</th><td>{adar}</td><td>{gitkraken}</td></tr>
+                {table.rows.map(([feature, adar, other]) => (
+                  <tr><th scope="row">{feature}</th><td>{adar}</td><td>{other}</td></tr>
                 ))}
               </tbody>
             </table>
           </div>
           <p class="guide-sources">
             {table.checked}
-            <a class="link" href="https://www.gitkraken.com/pricing">{table.pricing}</a>
-            <a class="link" href="https://help.gitkraken.com/gitkraken-desktop/worktrees/">{table.worktrees}</a>
-            <a class="link" href="https://help.gitkraken.com/gitkraken-desktop/gitkraken-launchpad/">{table.launchpad}</a>
+            {table.sources.map(([label, href]) => <a class="link" href={href}>{label}</a>)}
           </p>
         </div>
       </section>

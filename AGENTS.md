@@ -360,13 +360,15 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   repository's `ROADMAP.md` and the GitHub Releases at build time — `src/lib/roadmap.ts`, `src/lib/releases.ts`) and
   `Design.astro` (the Basoa design system); `src/pages/404.astro` is the trilingual not-found page. Shared layout/nav/footer/icon in `src/layouts` and
   `src/components`; tokens in `src/styles/tokens.css` (also published as `/tokens.css`); fonts self-hosted; build
-  telemetry off; the browser only calls the GitHub API for the star count. On Cloudflare Pages (`CF_PAGES=1`) a build that
+  telemetry off; the browser calls the GitHub API for the star count. The website counts views and download clicks
+  without cookies (`site/src/scripts/metrics.js`, `site/functions/metrics.js`, production-only Analytics Engine binding,
+  `site/README.md`). Keep all other routes static. In `site/` run `npm run build` then `npm test`. On Cloudflare Pages (`CF_PAGES=1`) a build that
   cannot read the releases fails, so the live site keeps its downloads (`src/lib/releases.ts`; a `GITHUB_TOKEN` variable in
   the Pages project avoids the anonymous rate limit of its shared build machines). Separate from the app's own `theme.css`.
   Always link with `url()` from `src/lib/url.ts` (respects the base).
   The site is in English (root), Spanish (`/es`) and Basque (`/eu`) with localized slugs and anchors (`src/i18n/config.ts`:
-  routes, anchors, `pageUrl()`). Pages in `src/pages/` are thin wrappers around the templates in `src/views/`; all copy lives
-  in `src/i18n/` (`ui.ts` shared, `home.ts`, `agents.ts`, `terminal.ts`, `roadmap.ts`, `design.ts`), and strings for scripts reach them through the
+  routes from `routes.ts`, anchors, `pageUrl()`). Pages in `src/pages/` are thin wrappers around the templates in `src/views/`; all copy lives
+  in `src/i18n/` (`ui.ts` shared, `home.ts`, `agents.ts`, `terminal.ts`, `guides.ts`, `clients.ts`, `roadmap.ts`, `design.ts`), and strings for scripts reach them through the
   layout's `#i18n` JSON (`t()` in `site.js`). Add every new string in all three languages. Illustrations of the app stay in
   English (its interface is English); ROADMAP.md items and release notes are shown as written.
 
