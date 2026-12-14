@@ -368,7 +368,9 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   Always link with `url()` from `src/lib/url.ts` (respects the base).
   The site is in English (root), Spanish (`/es`) and Basque (`/eu`) with localized slugs and anchors (`src/i18n/config.ts`:
   routes from `routes.ts`, anchors, `pageUrl()`). Pages in `src/pages/` are thin wrappers around the templates in `src/views/`; all copy lives
-  in `src/i18n/` (`ui.ts` shared, `home.ts`, `agents.ts`, `terminal.ts`, `guides.ts`, `clients.ts`, `roadmap.ts`, `design.ts`), and strings for scripts reach them through the
+  in `src/i18n/` (`ui.ts` shared, `home.ts`, `agents.ts`, `terminal.ts`, `guides.ts`, `clients.ts`, `platforms.ts`, `roadmap.ts`, `design.ts`).
+  Guide copy also feeds the static Markdown editions under `/markdown/` and the experimental `/llms.txt` index.
+  Strings for scripts reach the views through the
   layout's `#i18n` JSON (`t()` in `site.js`). Add every new string in all three languages. Illustrations of the app stay in
   English (its interface is English); ROADMAP.md items and release notes are shown as written.
 

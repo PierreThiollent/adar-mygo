@@ -9,6 +9,7 @@ Only `POST /metrics` on adargit.com runs a Pages Function. Static pages and link
 - `view` counts a page load. Internal navigation can generate another page view.
 - `cta` counts a click leading to the download section.
 - `download` counts a click on an installer. It cannot confirm a completed transfer, installation or first launch.
+- Referrals from ChatGPT, Claude, Gemini, Perplexity and Copilot have separate source categories when the browser sends a recognized referring host. These count visits from links, not mentions in answers.
 - A download reached from a guide is credited to the preceding page in the same language. On that hop the page carries a short source category in `via`, removed on arrival. If the browser strips the referrer, attribution can be lost. Other internal navigation is grouped as internal. Direct includes unknown origins when the referrer was suppressed.
 
 The dimensions in `blob1` through `blob6` are event, page key, language, source category, installer format and platform. `index1` is the page key. The collector uses fixed values. It does not record visitor IDs, IPs, browser signatures, raw referrers, query strings or repository names. It does not set cookies or use browser storage. It skips Do Not Track, Global Privacy Control and automated browsers. The app itself is unchanged. Cloudflare processes network requests and [retains Analytics Engine points for three months](https://developers.cloudflare.com/analytics/analytics-engine/limits/).
@@ -50,3 +51,11 @@ The report groups the last 28 days by page and language, source, and platform an
 ## Search engines
 
 Verify the domain `adargit.com` in [Search Console](https://search.google.com/search-console) with Google's DNS TXT record. Submit [the sitemap](https://adargit.com/sitemap.xml) under Sitemaps. In [Bing Webmaster Tools](https://www.bing.com/webmasters/), import the verified site from Google or verify it separately, then check the sitemap. The sitemap and language links use the same route definitions in `src/i18n/routes.ts`.
+
+The Linux, Mac and Windows guides use the same layout as the comparisons. Their links open the download section with the requested platform selected, even when the reader is using another device. Regular homepage visits still select the current device.
+
+### Text editions and AI search
+
+The canonical HTML includes the article, its questions and answers, and links to translations. The build also generates an experimental [llms.txt](https://adargit.com/llms.txt) index and a Markdown edition of each guide from the same copy. Each guide advertises its text edition with a `text/markdown` alternate link. These static files need no extra Worker or paid conversion service. Only HTML pages belong in the sitemap. The `_headers` file sets `noindex` on the text editions and index to avoid duplicate search results.
+
+The wildcard in `robots.txt` allows search crawlers to read the public site and excludes the metrics endpoint. Cloudflare’s crawler policies are separate. Check **adargit.com → AI Crawl Control → Security** if search crawlers start receiving blocks. Publishing text editions does not guarantee citations or search rankings.

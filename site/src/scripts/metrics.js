@@ -43,7 +43,9 @@ function start() {
       count('cta');
       if (page !== 'home' && source !== 'internal') {
         const original = link.getAttribute('href');
-        link.search = '?via=' + source;
+        const target = new URL(link.href);
+        target.searchParams.set('via', source);
+        link.search = target.search;
         setTimeout(() => link.setAttribute('href', original), 0);
       }
     }

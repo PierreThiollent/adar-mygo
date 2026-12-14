@@ -16,7 +16,7 @@ import '../styles/story.css';
 import { url, REPO_URL, SITE_URL } from '../lib/url';
 import { getReleases, getLatest, formatSize, type Asset } from '../lib/releases';
 import { chaptersFor } from '../lib/story';
-import { DEFAULT_LOCALE, absoluteUrl, formatDateIn, pageUrl, type Locale } from '../i18n/config';
+import { DEFAULT_LOCALE, LOCALES, absoluteUrl, formatDateIn, pageUrl, type Locale } from '../i18n/config';
 import { home } from '../i18n/home';
 import { ui } from '../i18n/ui';
 
@@ -65,6 +65,8 @@ const self = absoluteUrl('home', lang);
 const jsonLd = JSON.stringify({
   '@context': 'https://schema.org',
   '@type': 'SoftwareApplication',
+  '@id': SITE_URL + '#adar',
+  mainEntityOfPage: self,
   name: 'Adar',
   description: t.meta.description,
   url: self,
@@ -72,6 +74,8 @@ const jsonLd = JSON.stringify({
   screenshot: new URL(screenshotWebp.src, self).href,
   inLanguage: 'en',
   applicationCategory: 'DeveloperApplication',
+  applicationSubCategory: 'Git GUI',
+  softwareRequirements: 'Git 2.26+',
   operatingSystem: ['macOS (Apple Silicon)', 'Windows (x64)', 'Linux (x64)'],
   isAccessibleForFree: true,
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
@@ -86,7 +90,8 @@ const jsonLd = JSON.stringify({
   client={{ figs: t.name.figs }}>
   <script slot="head" type="application/ld+json" is:inline set:html={jsonLd} />
   {lang === DEFAULT_LOCALE && <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify({
-    '@context': 'https://schema.org', '@type': 'WebSite', name: 'Adar', url: SITE_URL,
+    '@context': 'https://schema.org', '@type': 'WebSite', '@id': SITE_URL + '#website',
+    name: 'Adar', url: SITE_URL, inLanguage: LOCALES, about: { '@id': SITE_URL + '#adar' },
   }).replace(/</g, '\\u003c')} />}
   <Sky />
   <Rail chapters={C} label={ui[lang].chapters} />

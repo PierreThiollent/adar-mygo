@@ -1,7 +1,7 @@
 // Languages, localized routes and localized in-page anchors. English is the default and lives at the root;
 // Spanish and Basque live under /es and /eu, with page slugs and anchors in their own language.
 import { url, SITE_URL } from '../lib/url';
-import { ROUTES, type Locale, type PageKey } from './routes';
+import { PLATFORMS, ROUTES, type GuideKey, type Locale, type PageKey } from './routes';
 export { GUIDE_KEYS, LOCALES, ROUTES, type GuideKey, type Locale, type PageKey } from './routes';
 export const DEFAULT_LOCALE: Locale = 'en';
 
@@ -40,6 +40,13 @@ export function pageUrl(page: PageKey, lang: Locale, section?: AnchorKey) {
 
 /** Absolute URL of a page in a language (canonical, hreflang, sitemap). */
 export const absoluteUrl = (page: PageKey, lang: Locale) => SITE_URL + ROUTES[page][lang];
+export const markdownUrl = (page: GuideKey, lang: Locale) => SITE_URL + 'markdown/' + ROUTES[page][lang] + '.md';
+
+/** A platform guide can be read on a different device from the one being set up. */
+export function downloadUrl(page: PageKey, lang: Locale) {
+  const platform = PLATFORMS.find((key) => key === page);
+  return pageUrl('home', lang) + (platform ? '?os=' + platform : '') + '#' + anchor('download', lang);
+}
 
 // Basque short dates in CLDR read "2026 urr. 21(a)"; the numeric form is the clearer convention there.
 export const formatDateIn = (iso: string, lang: Locale) => (lang === 'eu'

@@ -1,0 +1,5 @@
+/markdown/*
+  Content-Type: text/markdown; charset=utf-8
+  X-Robots-Tag: noindex
+/llms.txt
+  X-Robots-Tag: noindex

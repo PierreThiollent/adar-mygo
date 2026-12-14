@@ -66,6 +66,7 @@ const strings = JSON.stringify({ ...t.client, ...client }).replace(/</g, '\\u003
   <link rel="preload" href={geist} as="font" type="font/woff2" crossorigin>
   <link rel="preload" href={serifItalic} as="font" type="font/woff2" crossorigin>
   <link rel="sitemap" href={url('sitemap.xml')}>
+  {page && <link rel="help" type="text/plain" title="llms.txt" href={url('llms.txt')} />}
   <slot name="head" />
 </head>
 <body>

@@ -1,5 +1,6 @@
 // The app's own controls stay in English. Headings, step text and answers may contain trusted inline HTML.
 import { githubDesktop, sourcetree, freeGit } from './clients';
+import { linux, mac, win } from './platforms';
 import type { GuideKey, Locale, PageKey } from './config';
 
 export interface Guide {
@@ -73,6 +74,7 @@ const comparison: Record<Locale, Comparison> = {
     ],
     related: ['worktrees', 'Try two branches side by side with Git worktrees'],
     questions: [
+      ['Is there a free GitKraken alternative for private repositories?', 'Adar is MIT-licensed and has no per-seat fee for private repositories. It uses the permissions you already have on the Git host. Your hosting provider’s own fees still apply.'],
       ['Do I need to migrate my repositories?', 'You can keep both apps installed and open the same clone. Finish a merge or rebase in one client before changing the same working tree in the other. App preferences and workspace layouts stay with each client.'],
       ['Which client fits my team?', 'Adar is a good fit if you need private remotes for free and want to review changes locally before a pull request. If your team plans work around issues and shared workspaces, check GitKraken Launchpad before switching.'],
       ['Will Adar run on my computer?', 'Adar needs Git 2.26 or later. Downloads cover Apple Silicon Macs, x64 Windows 10 and 11, and x64 Linux. The Mac build does not support Intel processors.'],
@@ -107,6 +109,7 @@ const comparison: Record<Locale, Comparison> = {
     ],
     related: ['worktrees', 'Trabajar en dos ramas a la vez con worktrees de Git'],
     questions: [
+      ['¿Hay una alternativa gratuita a GitKraken para repositorios privados?', 'Adar tiene licencia MIT y permite trabajar con repositorios privados sin pagar por usuario. Usa los permisos que ya tienes en el servidor Git. El proveedor de alojamiento mantiene sus propias tarifas.'],
       ['¿Tengo que migrar mis repositorios?', 'Puedes mantener los dos clientes instalados y abrir el mismo clon. Termina cualquier merge o rebase en un cliente antes de modificar esa carpeta desde el otro. Cada aplicación conserva sus preferencias y espacios de trabajo.'],
       ['¿Qué cliente encaja con mi equipo?', 'Adar encaja si quieres trabajar gratis con remotos privados y revisar cambios locales antes de abrir un pull request. Si organizáis el trabajo en torno a incidencias y espacios compartidos, consulta GitKraken Launchpad antes de cambiar.'],
       ['¿Funcionará Adar en mi equipo?', 'Necesitas Git 2.26 o posterior. Hay descargas para Mac con Apple Silicon, Windows 10 y 11 de 64 bits y Linux x64. La versión de Mac no es compatible con procesadores Intel.'],
@@ -141,6 +144,7 @@ const comparison: Record<Locale, Comparison> = {
     ],
     related: ['worktrees', 'Bi adarretan aldi berean lan egin Git worktreeekin'],
     questions: [
+      ['Ba al dago GitKrakenen doako alternatibarik biltegi pribatuetarako?', 'Adarrek MIT lizentzia du eta biltegi pribatuekin lan egin dezakezu erabiltzaile bakoitzeko ordaindu gabe. Git zerbitzarian dituzun baimenak erabiltzen ditu. Ostalaritza zerbitzuak bere tarifak ditu.'],
       ['Biltegiak migratu behar al ditut?', 'Bi aplikazioak instalatuta eduki eta klon bera ireki dezakezu bietan. Amaitu merge edo rebase eragiketa batean, bestean karpeta hori aldatu aurretik. Aplikazio bakoitzak bere hobespenak eta laneko eremuak gordetzen ditu.'],
       ['Zein da egokiena nire taldearentzat?', 'Adar aukera ona da urruneko biltegi pribatuak doan erabili eta tokiko aldaketak pull requesta ireki aurretik berrikusteko. Taldeak zereginak eta partekatutako laneko eremuak erabiltzen baditu lana antolatzeko, aztertu GitKraken Launchpad aldatu aurretik.'],
       ['Nire ordenagailuan ibiliko al da Adar?', 'Git 2.26 edo berriagoa behar duzu. Apple Silicon duten Macetarako, 64 biteko Windows 10 eta 11rako eta Linux x64rako bertsioak daude. Maceko bertsioak ez du Intel prozesadoreetan funtzionatzen.'],
@@ -317,4 +321,12 @@ const recovery: Record<Locale, Tutorial> = {
   },
 };
 
-export const guides = { comparison, worktrees, recovery, githubDesktop, sourcetree, freeGit } satisfies Record<GuideKey, Record<Locale, Guide>>;
+export const guides = { comparison, worktrees, recovery, githubDesktop, sourcetree, freeGit, linux, mac, win } satisfies Record<GuideKey, Record<Locale, Guide>>;
+
+// Keep the commands in the visual terminal and in the text edition identical.
+export const examples = {
+  worktrees: { doc: 'git-worktree', commands: ['git worktree add -b fix/checkout ../checkout-fix main', 'git worktree list'] },
+  recovery: { doc: 'git-reflog', commands: ['git reflog show HEAD', 'git show 56cfd96', 'git branch recovered/checkout 56cfd96'] },
+};
+
+export const plainText = (text: string) => text.replace(/<[^>]+>/g, '');

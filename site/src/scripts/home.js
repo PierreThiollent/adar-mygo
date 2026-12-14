@@ -2,6 +2,7 @@
 // demo and the visitor's system in the download section.
 import { createScene } from './branches.js';
 import { reducedMotion, motion, t } from './site.js';
+import { PLATFORMS } from '../i18n/routes';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const $ = (s, el = document) => el.querySelector(s);
@@ -177,12 +178,19 @@ if (term) {
 // The links are rendered at build time. Here the visitor's system is picked when the release has a build for it;
 // otherwise (phones and tablets too) the note for other systems shows.
 const ua = navigator.userAgent;
-const os = /Android|CrOS/.test(ua) ? ''
+const current = new URL(location.href);
+const requested = current.searchParams.get('os');
+const os = PLATFORMS.includes(requested) ? requested
+  : /Android|CrOS/.test(ua) ? ''
   : /Macintosh|Mac OS X/.test(ua) ? (navigator.maxTouchPoints < 2 ? 'mac' : '') // iPads and iPhones say "Mac OS X" too
   : /Windows/.test(ua) ? 'win'
   : /Linux|X11/.test(ua) ? 'linux'
   : '';
 const pick = os && $(`[data-dl="os"][value="${os}"]`);
 if (pick) pick.checked = true;
+if (PLATFORMS.includes(requested)) {
+  current.searchParams.delete('os');
+  history.replaceState(history.state, '', current);
+}
 const platformNote = $('[data-dl="platform"]');
 if (platformNote) platformNote.hidden = !!os && !!$(`[data-os="${os}"]`);

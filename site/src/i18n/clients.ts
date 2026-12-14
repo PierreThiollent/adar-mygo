@@ -40,6 +40,7 @@ export const githubDesktop: Record<Locale, Comparison> = {
     ],
     related: ['agents', 'See how Adar handles a second review'],
     questions: [
+      ['What is a GitHub Desktop alternative for Linux?', 'Adar runs on Linux x86-64 as an AppImage or DEB. It can open a GitHub clone, stage selected lines and show just the commits added since your last pull request review.'],
       ['Can I keep using GitHub Desktop?', 'Yes. Both clients read the same clone. Finish a merge or rebase in the client where you started it before changing branches in the other.'],
       ['Will Adar use my GitHub Desktop sign-in?', 'Adar uses the credentials available to your system Git. If a fetch in the terminal asks you to sign in, set up access there first. Connecting pull requests is a separate step.'],
       ['Does this work with a GitLab project?', 'Yes. Open the clone with the same command. Enable the GitLab integration to review merge requests. Adar also supports Bitbucket and Azure DevOps.'],
@@ -73,6 +74,7 @@ export const githubDesktop: Record<Locale, Comparison> = {
     ],
     related: ['agents', 'Cómo hacer una segunda revisión con Adar'],
     questions: [
+      ['¿Qué alternativa a GitHub Desktop puedo usar en Linux?', 'Adar está disponible para Linux x86-64 en AppImage y DEB. Puedes abrir un clon de GitHub, preparar líneas sueltas y ver solo los commits añadidos desde tu última revisión de una pull request.'],
       ['¿Puedo seguir usando GitHub Desktop?', 'Sí. Ambos clientes leen el mismo clon. Termina cualquier merge o rebase en la aplicación donde lo empezaste antes de cambiar de rama desde la otra.'],
       ['¿Se conserva mi sesión de GitHub Desktop?', 'Adar utiliza las credenciales de Git del sistema. Si al hacer fetch en la terminal Git te pide que te identifiques, configura primero ese acceso. Los pull requests se conectan por separado.'],
       ['¿Y si el proyecto está en GitLab?', 'Abre la carpeta del mismo modo y activa la integración de GitLab para revisar merge requests. Adar también admite Bitbucket y Azure DevOps.'],
@@ -106,6 +108,7 @@ export const githubDesktop: Record<Locale, Comparison> = {
     ],
     related: ['agents', 'Nola egin bigarren berrikuspena Adarren'],
     questions: [
+      ['Zer erabil dezaket Linuxen GitHub Desktop ordezkatzeko?', 'Adarrek AppImage eta DEB paketeak ditu x86-64 Linuxerako. GitHubeko klon bat ireki, lerroak banaka prestatu eta pull request baten azken berrikuspenetik gehitutako commitak bakarrik ikus ditzakezu.'],
       ['GitHub Desktop erabiltzen jarrai dezaket?', 'Bai. Bi aplikazioek klon bera irakurtzen dute. Amaitu mergea edo rebasea hasi zenuen aplikazioan bestean adarrez aldatu aurretik.'],
       ['GitHub Desktopeko saioa erabiliko du Adarrek?', 'Adarrek sistemako Giten kredentzialak erabiltzen ditu. Terminalean fetch egitean Gitek saioa hasteko eskatzen badizu, konfiguratu sarbidea bertan. Pull requestetarako konexioa aparte egiten da.'],
       ['Eta proiektua GitLaben badago?', 'Ireki karpeta berdin eta gaitu GitLab integrazioa merge requestak berrikusteko. Adarrek Bitbucket eta Azure DevOps ere onartzen ditu.'],
@@ -150,8 +153,9 @@ export const sourcetree: Record<Locale, Comparison> = {
     ],
     related: ['worktrees', 'Follow the complete worktree example'],
     questions: [
+      ['Can Adar replace Sourcetree if my team uses Bitbucket?', 'For Git repositories, Adar works with Bitbucket Cloud and Data Center. You can use the same clone for daily Git operations and connect the host in Adar to review pull requests.'],
       ['Do I need to export anything from Sourcetree?', 'Git stores commits, branches, tags and stashes in the repository. Open its folder in Adar. Sourcetree bookmarks and preferences stay in Sourcetree.'],
-      ['Can I use a private Bitbucket repository?', 'Yes. Check that the system Git can fetch from your remote. For pull requests, enable the Bitbucket Cloud or Data Center integration in Adar.'],
+      ['Why can Sourcetree fetch a private repository when Adar cannot?', 'Sourcetree may use its own Git or a saved sign-in. Try fetching from the same folder in a terminal. If that fails too, check the SSH key or credential helper your system Git uses.'],
       ['What if I switch computers?', 'Push the commits you want on the remote before cloning on another machine. Uncommitted files, local stashes and unpushed branches need a separate backup.'],
     ],
     cta: 'Keep both branches <span class="serif">open.</span>',
@@ -183,8 +187,9 @@ export const sourcetree: Record<Locale, Comparison> = {
     ],
     related: ['worktrees', 'Ver el ejemplo completo con worktrees'],
     questions: [
+      ['¿Puedo sustituir Sourcetree por Adar si mi equipo usa Bitbucket?', 'Para repositorios Git, Adar es compatible con Bitbucket Cloud y Data Center. Puedes seguir usando el mismo clon para el trabajo diario y conectar Bitbucket en Adar para revisar pull requests.'],
       ['¿Tengo que exportar algo de Sourcetree?', 'Git guarda los commits, ramas, etiquetas y stashes en el repositorio. Abre su carpeta en Adar. Los marcadores y preferencias de Sourcetree se quedan en esa aplicación.'],
-      ['¿Puedo usar un repositorio privado de Bitbucket?', 'Sí. Comprueba que Git puede hacer fetch desde la terminal. Para revisar pull requests, activa la integración de Bitbucket Cloud o Data Center en Adar.'],
+      ['¿Por qué puedo hacer fetch de un repositorio privado desde Sourcetree y desde Adar no?', 'Sourcetree puede usar su propio Git o una sesión guardada. Prueba a hacer fetch en una terminal desde la misma carpeta. Si también falla, revisa la clave SSH o el gestor de credenciales del Git del sistema.'],
       ['¿Y si cambio de ordenador?', 'Antes de clonar en otro equipo, sube los commits que quieras guardar en el remoto. Haz una copia aparte de los archivos sin confirmar, los stashes locales y las ramas que no hayas subido.'],
     ],
     cta: 'Mantén las dos ramas <span class="serif">abiertas.</span>',
@@ -216,8 +221,9 @@ export const sourcetree: Record<Locale, Comparison> = {
     ],
     related: ['worktrees', 'Ikusi worktreeen adibide osoa'],
     questions: [
+      ['Adar erabil dezaket Sourcetreeren ordez nire taldeak Bitbucket erabiltzen badu?', 'Git biltegietarako, Adar bateragarria da Bitbucket Cloud eta Data Center zerbitzuekin. Eguneroko lanerako klon bera erabil dezakezu eta Bitbucket Adarren konektatu pull requestak berrikusteko.'],
       ['Zerbait esportatu behar dut Sourcetreetik?', 'Gitek biltegian gordetzen ditu commitak, adarrak, etiketak eta stashak. Ireki karpeta Adarren. Sourcetreeren laster-markak eta hobespenak bertan geratuko dira.'],
-      ['Bitbucketeko biltegi pribatu bat erabil dezaket?', 'Bai. Egiaztatu sistemako Gitek urruneko biltegitik fetch egin dezakeela. Pull requestak berrikusteko, gaitu Bitbucket Cloud edo Data Center integrazioa Adarren.'],
+      ['Zergatik dabil fetch Sourcetreen baina ez Adarren biltegi pribatu batekin?', 'Sourcetreek bere Git edo gordetako saio bat erabil dezake. Saiatu terminalean fetch egiten karpeta beretik. Hor ere huts egiten badu, begiratu sistemako Giten SSH gakoa edo kredentzial kudeatzailea.'],
       ['Eta ordenagailuz aldatzen banaiz?', 'Beste ordenagailuan klonatu aurretik, igo urruneko biltegian gorde nahi dituzun commitak. Egin aparteko kopia bat commitean sartu gabeko fitxategiekin, tokiko stashekin eta igo gabeko adarrekin.'],
     ],
     cta: 'Utzi bi adarrak <span class="serif">irekita.</span>',

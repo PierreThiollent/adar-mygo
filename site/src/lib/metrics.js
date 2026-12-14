@@ -11,6 +11,8 @@ const domains = new Map([
   ['ossalternatives.org', 'oss-alternatives'], ['devhunt.org', 'devhunt'], ['macnative.io', 'macnative'],
   ['producthunt.com', 'product-hunt'], ['peerlist.io', 'peerlist'], ['news.ycombinator.com', 'hacker-news'],
   ['reddit.com', 'reddit'], ['x.com', 'x'], ['t.co', 'x'], ['chatgpt.com', 'chatgpt'],
+  ['claude.ai', 'claude'], ['perplexity.ai', 'perplexity'], ['gemini.google.com', 'gemini'],
+  ['copilot.microsoft.com', 'copilot'],
 ]);
 
 export const sources = new Set(['direct', 'internal', 'other', ...domains.values()]);

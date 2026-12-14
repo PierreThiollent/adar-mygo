@@ -7,8 +7,8 @@ import review from '../assets/review.png';
 import graph from '../assets/screenshot.png';
 import worktrees from '../assets/worktrees.png';
 import recovery from '../assets/recover.png';
-import { absoluteUrl, anchor, pageUrl, type GuideKey, type Locale } from '../i18n/config';
-import { guides, guideUI } from '../i18n/guides';
+import { absoluteUrl, anchor, downloadUrl, markdownUrl, pageUrl, type GuideKey, type Locale } from '../i18n/config';
+import { examples, guides, guideUI, plainText } from '../i18n/guides';
 import { home } from '../i18n/home';
 import { ui } from '../i18n/ui';
 import { REPO_URL, SITE_URL, url } from '../lib/url';
@@ -23,20 +23,31 @@ const labels = guideUI[lang];
 const hero = home[lang].hero;
 const table = 'table' in t ? t.table : null;
 const terminal = 'terminal' in t ? t.terminal : null;
-const screenshot = { comparison: graph, worktrees, recovery, githubDesktop: review, sourcetree: worktrees, freeGit: graph }[page];
+const screenshot = {
+  comparison: graph, worktrees, recovery, githubDesktop: review, sourcetree: worktrees, freeGit: graph,
+  linux: worktrees, mac: graph, win: review,
+}[page];
 const windowLabel = screenshot === graph ? 'demo — main' : screenshot === review ? 'booking-web — #42' : 'booking-web — main';
-const example = page === 'worktrees'
-  ? { doc: 'git-worktree', commands: ['git worktree add -b fix/checkout ../checkout-fix main', 'git worktree list'] }
-  : { doc: 'git-reflog', commands: ['git reflog show HEAD', 'git show 56cfd96', 'git branch recovered/checkout 56cfd96'] };
+const example = page === 'worktrees' || page === 'recovery' ? examples[page] : null;
+const canonical = absoluteUrl(page, lang);
+const download = downloadUrl(page, lang);
 const article = JSON.stringify({
   '@context': 'https://schema.org', '@type': 'TechArticle',
-  headline: t.heading.replace(/<[^>]+>/g, ''), description: t.description,
-  inLanguage: lang, mainEntityOfPage: absoluteUrl(page, lang),
+  '@id': canonical + '#article', url: canonical,
+  headline: plainText(t.heading), description: t.description,
+  inLanguage: lang, mainEntityOfPage: canonical,
+  isPartOf: { '@id': SITE_URL + '#website' },
+  about: { '@type': 'SoftwareApplication', '@id': SITE_URL + '#adar', name: 'Adar', url: absoluteUrl('home', lang) },
+  hasPart: t.questions.map(([name, answer]) => ({
+    '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text: plainText(answer) },
+  })),
+  ...(table && { citation: table.sources.map(([, href]) => href) }),
   image: new URL(screenshot.src, SITE_URL).href,
   author: { '@type': 'Organization', name: 'Adar', url: SITE_URL },
 }).replace(/</g, '\\u003c');
 ---
 <Base lang={lang} page={page} title={t.title} description={t.description}>
+  <link slot="head" rel="alternate" type="text/markdown" href={markdownUrl(page, lang)} />
   <script slot="head" type="application/ld+json" is:inline set:html={article} />
   <main class="guide" id="main" tabindex="-1">
     <section class="ag-hero" aria-labelledby="guide-title">
@@ -45,14 +56,14 @@ const article = JSON.stringify({
         <h1 id="guide-title" class="rise" style="--delay:80ms" set:html={t.heading} />
         <p class="ag-hero__lede rise" style="--delay:160ms">{t.intro}</p>
         <div class="ag-hero__ctas rise" style="--delay:240ms">
-          <a class="btn btn--primary btn--lg" href={pageUrl('home', lang, 'download')}><Icon name="download" />{hero.download}</a>
+          <a class="btn btn--primary btn--lg" href={download}><Icon name="download" />{hero.download}</a>
           <a class="btn btn--ghost btn--lg" href={`#${anchor(table ? 'compare' : 'how', lang)}`}><Icon name="arrow-down" />{t.jump}</a>
         </div>
       </div>
       <div class="wrap">
         <figure class="shot ag-shot rise" style="--delay:320ms">
           <div class="shot__glow" aria-hidden="true"></div>
-          <a class="shot__frame" href={screenshot.src} data-shot-for={page}>
+          <a class:list={['shot__frame', { 'shot--worktrees': screenshot === worktrees }]} href={screenshot.src} data-shot-for={page}>
             <div class="shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>{windowLabel}</span></div>
             <Picture src={screenshot} formats={['avif', 'webp']} widths={[720, 1080, 1440]}
               sizes={`${terminal || screenshot === worktrees ? '(max-width: 600px) 200vw, ' : ''}(max-width: 1240px) calc(100vw - 32px), 1180px`}
@@ -107,7 +118,7 @@ const article = JSON.stringify({
       </div>
     </section>
 
-    {terminal && (
+    {terminal && example && (
       <section class="section" aria-labelledby="terminal-title">
         <div class="wrap cli__grid">
           <div class="term card reveal">
@@ -143,7 +154,7 @@ const article = JSON.stringify({
         <h2 id="cta-title" set:html={t.cta} />
         <p set:html={hero.fine} />
         <div class="ag-hero__ctas">
-          <a class="btn btn--primary btn--lg" href={pageUrl('home', lang, 'download')}><Icon name="download" />{hero.download}</a>
+          <a class="btn btn--primary btn--lg" href={download}><Icon name="download" />{hero.download}</a>
           <a class="btn btn--ghost btn--lg" href={REPO_URL}><Icon name="star" />{hero.star}<span class="btn__meta" data-gh="stars"></span></a>
         </div>
       </div>

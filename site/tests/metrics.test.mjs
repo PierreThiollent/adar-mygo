@@ -23,6 +23,20 @@ test('referrers reduce to a fixed source, even with sensitive paths or misleadin
   assert.equal(referrerSource(new URL('https://github.com.invalid/secret'), site), 'other');
 });
 
+test('AI referrals record only the service name, never a conversation path or query', () => {
+  for (const [host, source] of [
+    ['chatgpt.com', 'chatgpt'], ['claude.ai', 'claude'], ['www.perplexity.ai', 'perplexity'],
+    ['gemini.google.com', 'gemini'], ['copilot.microsoft.com', 'copilot'],
+  ]) {
+    const referrer = new URL('https://' + host + '/chat/private?question=private');
+    assert.equal(referrerSource(referrer, site), source);
+    const [status, [point]] = send('view,linux,eu,' + source + ',-', { Referer: referrer.href });
+    assert.equal(status, 204);
+    assert.deepEqual(point.blobs, ['view', 'linux', 'eu', source, '-', '-']);
+    assert.equal(referrerSource(new URL('https://' + host + '.example.org'), site), 'other');
+  }
+});
+
 test('one normalized point for each view, call to action and installer click', () => {
   for (const [file, system] of Object.entries({ dmg: 'macos', zip: 'macos', exe: 'windows', deb: 'linux', appimage: 'linux' })) {
     const data = ['download', 'githubDesktop', 'es', 'libhunt', file];
