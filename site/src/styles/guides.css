@@ -1,0 +1,58 @@
+/* Guides share the agents page's hero, screenshot and steps. Keep the examples readable on a phone. */
+.guide .ag-hero__inner, .guide .ag-cta__inner, .guide .section-head { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+.guide .ag-hero h1 { max-width: 20ch; }
+.guide .shot__frame { display: block; cursor: zoom-in; }
+.guide .ag-caption { position: relative; max-width: 70ch; margin-inline: auto; }
+.guide .section { padding-block: clamp(42px, 6vw, 88px); }
+.guide .ag-cta { padding-bottom: var(--space-10); }
+.guide .ag-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.guide .ag-step, .guide .cli__copy { min-width: 0; overflow-wrap: anywhere; }
+.guide code { white-space: normal; overflow-wrap: anywhere; }
+.guide .term__body { min-height: 0; padding-block: 36px; }
+.guide .term__body code { display: block; font-size: inherit; white-space: pre-wrap; padding-left: 2ch; text-indent: -2ch; }
+.guide .term__body code + code { margin-top: 12px; }
+.guide .term__body .p { user-select: none; }
+.guide .ag-next__link svg { flex: none; }
+
+.guide-compare { overflow: hidden; }
+.guide-compare table { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: left; }
+.guide-compare th, .guide-compare td { padding: 20px 24px; vertical-align: top; overflow-wrap: anywhere; }
+.guide-compare th { font-weight: 600; color: var(--text); }
+.guide-compare th:first-child { width: 23%; }
+.guide-compare thead { background: var(--surface-2); }
+.guide-compare thead th:nth-child(2) { color: var(--accent-text); }
+.guide-compare tbody tr { border-top: 1px solid var(--line); }
+.guide-sources { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: var(--space-4); color: var(--text-3); font-size: var(--text-sm); }
+
+.guide-questions { display: grid; grid-template-columns: 2fr 3fr; gap: var(--space-7); }
+.guide-questions > * { min-width: 0; overflow-wrap: anywhere; }
+.guide-questions .section-head { margin: 0; align-self: start; }
+.guide-questions dl > div { border-top: 1px solid var(--line-strong); padding: 22px 0; }
+.guide-questions dt { font-weight: 600; font-size: var(--text-lg); color: var(--text); }
+.guide-questions dd { margin-top: 8px; color: var(--text-3); }
+
+@media (max-width: 840px) {
+  .guide .ag-steps, .guide-questions { grid-template-columns: minmax(0, 1fr); }
+  .guide-questions { gap: var(--space-5); }
+  .guide-compare th, .guide-compare td { padding: 14px; font-size: var(--text-sm); }
+}
+@media (max-width: 600px) {
+  .guide .ag-hero { padding-block: 116px 40px; }
+  .guide .ag-hero__inner, .guide .section-head--center { margin-bottom: var(--space-6); }
+  .guide .ag-hero h1 { font-size: clamp(2.1rem, 9.5vw, 2.85rem); }
+  .guide .ag-hero__lede { font-size: var(--text-md); }
+  .guide .btn--lg { min-height: 48px; font-size: var(--text-sm); padding-inline: 16px; }
+  .guide .term__body { font-size: 13px; padding: 20px 16px; }
+  /* Frame the dialog and the lost commit list on small screens. Tap for the full 1440 × 880 shot. */
+  .guide [data-shot-for="worktrees"] picture, .guide [data-shot-for="recovery"] picture { overflow: hidden; position: relative; }
+  .guide [data-shot-for="worktrees"] picture { aspect-ratio: 640 / 464; }
+  .guide [data-shot-for="worktrees"] img { position: absolute; max-width: none; width: 225%; left: -62.5%; top: -15%; }
+  .guide [data-shot-for="recovery"] picture { aspect-ratio: 800 / 512; }
+  .guide [data-shot-for="recovery"] img { position: absolute; max-width: none; width: 180%; left: -32.5%; top: -18%; }
+  /* Put each row's label above the two products so they stay side by side. */
+  .guide-compare tr { display: grid; grid-template-columns: 1fr 1fr; }
+  .guide-compare th:first-child { grid-column: 1 / -1; width: auto; }
+  .guide-compare thead th:first-child { position: absolute; clip-path: inset(50%); }
+  .guide-compare th, .guide-compare td { padding: 12px; }
+  .guide-compare tbody th { padding-bottom: 0; color: var(--text-3); }
+}

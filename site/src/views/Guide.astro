@@ -1,0 +1,156 @@
+---
+// Use the same screenshot frame, steps and download controls as the agents and terminal pages.
+import { Picture } from 'astro:assets';
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import graph from '../assets/screenshot.png';
+import worktrees from '../assets/worktrees.png';
+import recovery from '../assets/recover.png';
+import { absoluteUrl, anchor, pageUrl, type GuideKey, type Locale } from '../i18n/config';
+import { guides, guideUI } from '../i18n/guides';
+import { home } from '../i18n/home';
+import { ui } from '../i18n/ui';
+import { REPO_URL, SITE_URL, url } from '../lib/url';
+import '../styles/home.css';
+import '../styles/agents.css';
+import '../styles/guides.css';
+
+interface Props { lang: Locale; page: GuideKey }
+const { lang, page } = Astro.props;
+const t = guides[page][lang];
+const labels = guideUI[lang];
+const hero = home[lang].hero;
+const table = 'table' in t ? t.table : null;
+const terminal = 'terminal' in t ? t.terminal : null;
+const screenshot = { comparison: graph, worktrees, recovery }[page];
+const example = page === 'worktrees'
+  ? { doc: 'git-worktree', commands: ['git worktree add -b fix/checkout ../checkout-fix main', 'git worktree list'] }
+  : { doc: 'git-reflog', commands: ['git reflog show HEAD', 'git show 56cfd96', 'git branch recovered/checkout 56cfd96'] };
+const article = JSON.stringify({
+  '@context': 'https://schema.org', '@type': 'TechArticle',
+  headline: t.heading.replace(/<[^>]+>/g, ''), description: t.description,
+  inLanguage: lang, mainEntityOfPage: absoluteUrl(page, lang),
+  image: new URL(screenshot.src, SITE_URL).href,
+  author: { '@type': 'Organization', name: 'Adar', url: SITE_URL },
+}).replace(/</g, '\\u003c');
+---
+<Base lang={lang} page={page} title={t.title} description={t.description}>
+  <script slot="head" type="application/ld+json" is:inline set:html={article} />
+  <main class="guide" id="main" tabindex="-1">
+    <section class="ag-hero" aria-labelledby="guide-title">
+      <div class="wrap ag-hero__inner">
+        <p class="eyebrow rise">{ui[lang].guides[page]}</p>
+        <h1 id="guide-title" class="rise" style="--delay:80ms" set:html={t.heading} />
+        <p class="ag-hero__lede rise" style="--delay:160ms">{t.intro}</p>
+        <div class="ag-hero__ctas rise" style="--delay:240ms">
+          <a class="btn btn--primary btn--lg" href={pageUrl('home', lang, 'download')}><Icon name="download" />{hero.download}</a>
+          <a class="btn btn--ghost btn--lg" href={`#${anchor(table ? 'compare' : 'how', lang)}`}><Icon name="arrow-down" />{t.jump}</a>
+        </div>
+      </div>
+      <div class="wrap">
+        <figure class="shot ag-shot rise" style="--delay:320ms">
+          <div class="shot__glow" aria-hidden="true"></div>
+          <a class="shot__frame" href={screenshot.src} data-shot-for={page}>
+            <div class="shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>{table ? 'demo' : 'booking-web'} — main</span></div>
+            <Picture src={screenshot} formats={['avif', 'webp']} widths={[720, 1080, 1440]}
+              sizes={`${terminal ? '(max-width: 600px) 200vw, ' : ''}(max-width: 1240px) calc(100vw - 32px), 1180px`}
+              loading="eager" fetchpriority="high" decoding="async" alt={t.alt} />
+          </a>
+          <figcaption class="ag-caption">{t.caption}</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    {table && (
+      <section class="section" id={anchor('compare', lang)} aria-labelledby="compare-title">
+        <div class="wrap">
+          <header class="section-head section-head--center">
+            <p class="eyebrow">{labels.compare}</p>
+            <h2 id="compare-title" set:html={table.title} />
+          </header>
+          <div class="guide-compare card">
+            <table aria-labelledby="compare-title">
+              <thead><tr><th scope="col">{table.feature}</th><th scope="col">Adar</th><th scope="col">GitKraken Desktop</th></tr></thead>
+              <tbody>
+                {table.rows.map(([feature, adar, gitkraken]) => (
+                  <tr><th scope="row">{feature}</th><td>{adar}</td><td>{gitkraken}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p class="guide-sources">
+            {table.checked}
+            <a class="link" href="https://www.gitkraken.com/pricing">{table.pricing}</a>
+            <a class="link" href="https://help.gitkraken.com/gitkraken-desktop/worktrees/">{table.worktrees}</a>
+            <a class="link" href="https://help.gitkraken.com/gitkraken-desktop/gitkraken-launchpad/">{table.launchpad}</a>
+          </p>
+        </div>
+      </section>
+    )}
+
+    <section class="section" id={anchor('how', lang)} aria-labelledby="steps-title">
+      <div class="wrap">
+        <header class="section-head section-head--center">
+          <h2 id="steps-title" set:html={t.stepsTitle} />
+        </header>
+        <ol class="ag-steps">
+          {t.steps.map(([title, text, control], i) => (
+            <li class="ag-step card reveal" style={`--delay:${i * 70}ms;--c:var(--lane-${i + 1})`}>
+              <span class="ag-step__n mono" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+              <h3>{title}</h3>
+              <p set:html={text} />
+              <span class="ag-step__ui mono" lang="en">{control}</span>
+            </li>
+          ))}
+        </ol>
+        <a class="ag-next__link" href={pageUrl(t.related[0], lang)}>{t.related[1]}<Icon name="arrow-right" size={16} /></a>
+      </div>
+    </section>
+
+    {terminal && (
+      <section class="section" aria-labelledby="terminal-title">
+        <div class="wrap cli__grid">
+          <div class="term card reveal">
+            <div class="term__bar" aria-hidden="true"><i></i><i></i><i></i><span>~/Projects/booking-web</span></div>
+            <pre class="term__body">{example.commands.map((command) => (
+              <code><span class="p" aria-hidden="true">$ </span>{command}</code>
+            ))}</pre>
+          </div>
+          <div class="cli__copy reveal">
+            <p class="eyebrow">{labels.terminal}</p>
+            <h2 id="terminal-title" set:html={terminal.title} />
+            <p set:html={terminal.text} />
+            <a class="link" href={`https://git-scm.com/docs/${example.doc}`}>{terminal.docs}</a>
+          </div>
+        </div>
+      </section>
+    )}
+
+    <section class="section" aria-labelledby="questions-title">
+      <div class="wrap guide-questions">
+        <header class="section-head"><h2 id="questions-title">{labels.questions}</h2></header>
+        <dl>
+          {t.questions.map(([question, answer]) => (
+            <div><dt>{question}</dt><dd set:html={answer} /></div>
+          ))}
+        </dl>
+      </div>
+    </section>
+
+    <section class="section ag-cta" aria-labelledby="cta-title">
+      <div class="wrap ag-cta__inner reveal">
+        <img src={url('assets/adar-mark.svg')} width="56" height="56" alt="">
+        <h2 id="cta-title" set:html={t.cta} />
+        <p set:html={hero.fine} />
+        <div class="ag-hero__ctas">
+          <a class="btn btn--primary btn--lg" href={pageUrl('home', lang, 'download')}><Icon name="download" />{hero.download}</a>
+          <a class="btn btn--ghost btn--lg" href={REPO_URL}><Icon name="star" />{hero.star}<span class="btn__meta" data-gh="stars"></span></a>
+        </div>
+      </div>
+    </section>
+  </main>
+</Base>
+
+<script>
+  import '../scripts/site.js';
+</script>

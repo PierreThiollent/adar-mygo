@@ -14,6 +14,7 @@ export const ui = {
     download: 'Download',
     language: 'Language',
     chapters: 'Chapters',
+    guides: { title: 'Guides', comparison: 'Adar vs GitKraken', worktrees: 'Git worktrees', recovery: 'Recover lost commits' },
     nav: { name: 'The name', features: 'Features', agents: 'AI agents', download: 'Download', roadmap: 'Roadmap', changelog: 'Changelog', design: 'Design' },
     footer: {
       about: 'A fast, visual Git client for every repository. Free and open source, made in Euskal Herria.',
@@ -40,6 +41,7 @@ export const ui = {
     download: 'Descargar',
     language: 'Idioma',
     chapters: 'Capítulos',
+    guides: { title: 'Guías', comparison: 'Adar y GitKraken', worktrees: 'Worktrees de Git', recovery: 'Recuperar commits perdidos' },
     nav: { name: 'El nombre', features: 'Funciones', agents: 'Agentes de IA', download: 'Descarga', roadmap: 'Hoja de ruta', changelog: 'Novedades', design: 'Diseño' },
     footer: {
       about: 'Un cliente de Git visual y rápido para cualquier repositorio. Gratis y de código abierto, hecho en Euskal Herria.',
@@ -66,6 +68,7 @@ export const ui = {
     download: 'Deskargatu',
     language: 'Hizkuntza',
     chapters: 'Kapituluak',
+    guides: { title: 'Gidak', comparison: 'Adar eta GitKraken', worktrees: 'Git worktreeak', recovery: 'Galdutako commitak berreskuratu' },
     nav: { name: 'Izena', features: 'Ezaugarriak', agents: 'AA agenteak', download: 'Deskarga', roadmap: 'Bide-orria', changelog: 'Berritasunak', design: 'Diseinua' },
     footer: {
       about: 'Edozein biltegitarako Git bezero bisual eta azkarra. Doakoa eta kode irekikoa, Euskal Herrian egina.',

@@ -36,6 +36,9 @@ const en = {
     notes: ['<b>Branches, remotes, tags</b> in one tree', '<b>// WIP</b> — your changes, right in the graph', '<b>Drag a label</b> onto another to merge', '<b>Stage</b> files, hunks or single lines'],
   },
   branches: {
+    compareLink: 'Compare Adar and GitKraken Desktop',
+    worktreeLink: 'Create a Git worktree',
+    recoverLink: 'Recover a commit with the reflog',
     story: 'Branches split to reach the light, grow on their own, and sometimes grow back together.',
     title: 'Git tools for <span class="serif">everyday work.</span>',
     text: 'Follow a branch through the graph, compare changes and choose the lines for your next commit. Open a pull request when the branch is ready for review.',
@@ -188,6 +191,9 @@ const es: HomeContent = {
     notes: ['<b>Ramas, remotos y tags</b> en un solo árbol', '<b>// WIP</b>: tus cambios, en el propio grafo', '<b>Arrastra una etiqueta</b> sobre otra para hacer merge', '<b>Prepara</b> archivos, bloques o líneas sueltas'],
   },
   branches: {
+    compareLink: 'Comparar Adar y GitKraken Desktop',
+    worktreeLink: 'Cómo crear un worktree de Git',
+    recoverLink: 'Cómo recuperar un commit con el reflog',
     story: 'Las ramas se separan para alcanzar la luz, crecen por su cuenta y a veces vuelven a unirse.',
     title: 'Herramientas de Git <span class="serif">para el día a día.</span>',
     text: 'Sigue una rama en el grafo, compara los cambios y elige las líneas que entran en tu próximo commit. Cuando la rama esté lista para revisión, abre un pull request.',
@@ -337,6 +343,9 @@ const eu: HomeContent = {
     notes: ['<b>Adarrak, urrunekoak eta etiketak</b> zuhaitz bakarrean', '<b>// WIP</b>: zure aldaketak, grafoan bertan', '<b>Arrastatu etiketa bat</b> beste baten gainera merge egiteko', '<b>Prestatu</b> fitxategiak, zatiak edo lerro solteak'],
   },
   branches: {
+    compareLink: 'Alderatu Adar eta GitKraken Desktop',
+    worktreeLink: 'Nola sortu Git worktree bat',
+    recoverLink: 'Nola berreskuratu commit bat reflogarekin',
     story: 'Adarrak bereizi egiten dira argira iristeko, beren kabuz hazten dira, eta batzuetan berriro elkartzen dira.',
     title: 'Git tresnak <span class="serif">eguneroko lanerako.</span>',
     text: 'Jarraitu adar bati grafoan, alderatu aldaketak eta aukeratu hurrengo commitean sartuko diren lerroak. Adarra berrikusteko prest dagoenean, ireki pull request bat.',

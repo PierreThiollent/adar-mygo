@@ -5,7 +5,7 @@
 <h1 align="center">Adar</h1>
 
 <p align="center">
-  <b>A fast, visual Git client for every repository — public or private.</b><br>
+  <b>Free, open-source Git GUI for macOS, Windows and Linux.</b><br>
   GitHub, GitLab, Bitbucket, Azure DevOps or your own server.
 </p>
 
@@ -26,14 +26,23 @@ the terminal — SSH keys, the macOS Keychain, `gh auth`, credential helpers, Gi
 proxy servers, no restrictions on which repositories you can open. When git needs a username, token or SSH
 passphrase, Adar asks for it in a dialog and git stores it with your usual credential helper.
 
-Adar's UX is inspired by GitKraken. It is an independent, clean-room project: it contains no GitKraken code, assets or
-branding and is not affiliated with GitKraken or Axosoft.
+Adar is an independent, clean-room project inspired by GitKraken's UX. It contains no GitKraken code, assets or
+branding and is not affiliated with GitKraken or Axosoft. [Compare Adar and GitKraken Desktop](https://adargit.com/gitkraken-alternative).
+
+## Work on parallel branches
+
+- [Create a Git worktree](https://adargit.com/git-worktrees) to fix a bug in another tab while your unfinished edits stay in place.
+- [Run Claude Code or Codex](https://adargit.com/claude-code-and-codex) in the built-in terminal and see when a session needs your input.
+- [Review an agent's changes](https://adargit.com/agents) before a pull request, copy line comments into the chat, then review only what changed.
+- [Recover lost commits](https://adargit.com/recover-lost-commits) after a reset or branch deletion by creating a branch from the reflog.
 
 ## Features
 
 - **Commit graph** with coloured lanes, avatars, branch/tag/remote labels, a `// WIP` node and stashes; search by
   message, author, SHA, content or path; smooth scrolling through tens of thousands of commits.
 - **Drag & drop** a branch onto another to merge, rebase, fast-forward or push.
+- **Pull request reviews** on GitHub, GitLab, Bitbucket and Azure DevOps. Follow threads, mark files as viewed and
+  see incoming reviews across open repositories in one inbox.
 - **Left panel**: local and remote branches grouped in folders, tags, stashes and submodules, with filtering,
   ahead/behind counters and hide/solo branches in the graph.
 - **Staging** by file, hunk or individual lines; discard changes; ignore files.
@@ -178,8 +187,7 @@ git push origin main --tags
 
 ## Roadmap
 
-Localization (English, Spanish, Basque), pull-request integrations, a signed Windows installer, worktrees and
-more — see [ROADMAP.md](ROADMAP.md).
+See [ROADMAP.md](ROADMAP.md) for what has shipped and what's planned next.
 
 ## Contributing
 

@@ -5,7 +5,7 @@
 <h1 align="center">Adar</h1>
 
 <p align="center">
-  <b>Cliente Git visual y rápido para cualquier repositorio, público o privado.</b><br>
+  <b>Cliente visual de Git gratuito y de código abierto para macOS, Windows y Linux.</b><br>
   GitHub, GitLab, Bitbucket, Azure DevOps o tu propio servidor.
 </p>
 
@@ -20,14 +20,24 @@ claves SSH, llavero de macOS, `gh auth`, helpers de credenciales, Git LFS y hook
 intermedios y sin límites sobre qué repositorios puedes abrir. Cuando git necesita un usuario, un token o la passphrase
 de una clave SSH, Adar te lo pide en un diálogo y git lo guarda con tu helper de credenciales habitual.
 
-La experiencia de uso está inspirada en GitKraken, pero Adar es un proyecto independiente y desarrollado desde cero:
-no contiene código, recursos ni marca de GitKraken y no tiene relación con GitKraken ni con Axosoft.
+Adar es un proyecto independiente, inspirado en la experiencia de uso de GitKraken y desarrollado desde cero.
+No contiene código, recursos ni marca de GitKraken y no tiene relación con GitKraken ni con Axosoft.
+[Compara Adar y GitKraken Desktop](https://adargit.com/es/alternativa-a-gitkraken).
+
+## Trabaja en varias ramas a la vez
+
+- [Crea un worktree de Git](https://adargit.com/es/worktrees-de-git) para corregir un error en otra pestaña sin tocar tus cambios pendientes.
+- [Ejecuta Claude Code o Codex](https://adargit.com/es/claude-code-y-codex) en la terminal integrada y recibe un aviso cuando necesiten tu intervención.
+- [Revisa los cambios de un agente](https://adargit.com/es/agentes) antes de abrir un pull request, copia tus comentarios al chat y revisa solo lo que cambió después.
+- [Recupera commits perdidos](https://adargit.com/es/recuperar-commits-perdidos) con el reflog tras un reset o el borrado de una rama.
 
 ## Funcionalidades
 
 - **Grafo de commits** con carriles de colores, avatares, etiquetas de ramas, tags y remotos, nodo `// WIP` y stashes;
   búsqueda por mensaje, autor, SHA, contenido o ruta; scroll fluido en repos de decenas de miles de commits.
 - **Arrastrar y soltar** una rama sobre otra para hacer merge, rebase, fast-forward o push.
+- **Revisión de pull requests** en GitHub, GitLab, Bitbucket y Azure DevOps. Sigue los hilos, marca archivos como
+  vistos y consulta las revisiones pendientes de todos tus repositorios abiertos en una bandeja.
 - **Panel izquierdo**: ramas locales y remotas agrupadas en carpetas, tags, stashes y submódulos, con filtro,
   contadores ahead/behind y ocultar o aislar ramas en el grafo.
 - **Staging** por archivo, por hunk o por líneas sueltas; descartar cambios; ignorar archivos.
@@ -152,8 +162,7 @@ git push origin main --tags
 
 ## Roadmap
 
-Multi-idioma (inglés, castellano y euskera), integración con pull requests, el instalador de Windows firmado,
-worktrees y más: consulta [ROADMAP.md](ROADMAP.md).
+Consulta [ROADMAP.md](ROADMAP.md) para ver qué está disponible y qué tenemos previsto añadir.
 
 ## Licencia
 

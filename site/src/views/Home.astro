@@ -223,6 +223,7 @@ const jsonLd = JSON.stringify({
             <div class="feat__body">
               <h3><Icon name="branch" /><Fragment set:html={t.branches.graph[0]} /></h3>
               <p set:html={t.branches.graph[1]} />
+              <a class="feat__link" href={pageUrl('comparison', lang)}>{t.branches.compareLink}<Icon name="arrow-right" size={16} /></a>
             </div>
           </article>
 
@@ -480,6 +481,7 @@ const jsonLd = JSON.stringify({
             <div class="feat__body">
               <h3><Icon name="folder" /><Fragment set:html={t.branches.worktrees[0]} /></h3>
               <p set:html={t.branches.worktrees[1]} />
+              <a class="feat__link" href={pageUrl('worktrees', lang)}>{t.branches.worktreeLink}<Icon name="arrow-right" size={16} /></a>
             </div>
           </article>
 
@@ -498,6 +500,7 @@ const jsonLd = JSON.stringify({
             <div class="feat__body">
               <h3><Icon name="history" /><Fragment set:html={t.branches.recover[0]} /></h3>
               <p set:html={t.branches.recover[1]} />
+              <a class="feat__link" href={pageUrl('recovery', lang)}>{t.branches.recoverLink}<Icon name="arrow-right" size={16} /></a>
             </div>
           </article>
         </div>

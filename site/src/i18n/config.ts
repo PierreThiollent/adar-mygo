@@ -12,10 +12,14 @@ export const LOCALE_INFO: Record<Locale, { name: string; short: string; og: stri
   eu: { name: 'Euskara', short: 'EU', og: 'eu_ES', intl: 'eu' },
 };
 
-export type PageKey = 'home' | 'agents' | 'terminal' | 'roadmap' | 'design';
+export type GuideKey = 'comparison' | 'worktrees' | 'recovery';
+export type PageKey = 'home' | 'agents' | 'terminal' | 'roadmap' | 'design' | GuideKey;
 export const ROUTES: Record<PageKey, Record<Locale, string>> = {
   home: { en: '', es: 'es', eu: 'eu' },
   agents: { en: 'agents', es: 'es/agentes', eu: 'eu/agenteak' },
+  comparison: { en: 'gitkraken-alternative', es: 'es/alternativa-a-gitkraken', eu: 'eu/gitkrakenen-alternatiba' },
+  worktrees: { en: 'git-worktrees', es: 'es/worktrees-de-git', eu: 'eu/git-worktreeak' },
+  recovery: { en: 'recover-lost-commits', es: 'es/recuperar-commits-perdidos', eu: 'eu/berreskuratu-galdutako-commitak' },
   // Running Claude Code and Codex in Adar's terminal: the products' names stay, the word between them is each language's.
   terminal: { en: 'claude-code-and-codex', es: 'es/claude-code-y-codex', eu: 'eu/claude-code-eta-codex' },
   roadmap: { en: 'roadmap', es: 'es/hoja-de-ruta', eu: 'eu/bide-orria' },
@@ -34,6 +38,7 @@ export const ANCHORS = {
   shipped: { en: 'shipped', es: 'publicado', eu: 'argitaratua' },
   loop: { en: 'loop', es: 'ciclo', eu: 'zikloa' },
   how: { en: 'how-it-works', es: 'como-funciona', eu: 'nola-dabilen' },
+  compare: { en: 'comparison', es: 'comparativa', eu: 'alderaketa' },
   reminders: { en: 'reminders', es: 'recordatorios', eu: 'gogorarazleak' },
   editor: { en: 'editor', es: 'editor', eu: 'editorea' },
   logo: { en: 'logo', es: 'logo', eu: 'logoa' },
