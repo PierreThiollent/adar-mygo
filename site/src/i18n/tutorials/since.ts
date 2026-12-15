@@ -1,0 +1,91 @@
+import type { Tutorial } from './types';
+
+export const since: Tutorial = {
+  icon: 'pull-request',
+  commands: ['git show -s --oneline 9255c0b', 'git show -s --oneline 1c4d43e', 'git diff --stat 9255c0b 1c4d43e', 'git diff 9255c0b 1c4d43e'],
+  docs: ['diff', 'range-diff'],
+  related: ['inbox', 'aiReview', 'history'],
+  copy: {
+    en: {
+      alt: 'Adar reviewing a pull request co-written by Claude: only the two commits pushed since the last review, a comment thread answered by the author, and the review panel on the right.',
+      title: 'See PR changes since your last review, even after rebase | Adar',
+      description: 'Compare the revision you reviewed with the latest pull request. Tell a new fix from a rebase, a merge from main or a rewritten branch.',
+      question: 'How do I see only what changed since my last PR review?',
+      answer: 'Compare the exact commit you reviewed with the current tip of the pull request. Use Since your review in Adar when available. After a rebase, check whether the patches changed before treating every new commit ID as new work. You need both versions for a reliable comparison.',
+      prompt: 'You reviewed 18 files yesterday. What needs another look?',
+      rows: [
+        ['#42  ·  +2 commits', 'The author updated validation and its test. Start with the two changed files, then reread the discussion that prompted the fix.'],
+        ['#42  ·  rebase', 'The commit IDs changed. If the patches are equivalent, verify the integration with the new base. Otherwise inspect the comparison of both versions for unexpected differences.'],
+        ['#42  ·  force push', 'The previous tip may still be available locally or from the service. If it is gone, review the whole PR and establish a new baseline.'],
+      ],
+      steps: [
+        ['Find the right baseline', 'Open Reviews and the pull request. Check the label. Since your review, Since your comment and Since you looked can start at different commits. Check that the available starting point matches your last pass.'],
+        ['Read the summary', 'A merge from main may bring unrelated changes. Adar checks whether only merges were added and can compare a rewritten series with Git range-diff. Read the notice before trusting the file count.'],
+        ['Check what the fix affects', 'Open the changed lines and the surrounding code. If validation moved into a helper, inspect the callers too. Switch back to the full change for context and check open threads.'],
+        ['Close the loop', 'Run the relevant test on the current tip. Mark files as viewed and send your review. If the author pushes while you are reading, refresh and check the new tip before approving.'],
+      ],
+      before: 'Replace both sample IDs with the reviewed and current PR commits, in that order. Fetch the branch first if needed. Stop if either ID cannot be resolved.',
+      after: 'The two-tip diff compares file contents directly. A changed base can add noise. To compare patch series, use `git range-diff oldBase..oldTip newBase..newTip` with the actual base and tip of each series.',
+      faq: [
+        ['Why not compare main to the PR?', 'That answers what the whole branch contributes. Using the reviewed commit as the first endpoint isolates the interval between reviews.'],
+        ['Is a viewed file still up to date?', 'A viewed mark records a past check. Reopen files that changed afterward and verify that the comment still applies to the current line.'],
+        ['What if I never submitted a review?', 'Use an available comment or last-seen point if it matches what you read. Otherwise review the full PR and record the current tip for next time.'],
+      ],
+      cta: 'Open your next review in Adar',
+    },
+    es: {
+      alt: 'Adar revisando un pull request escrito con Claude: solo los dos commits subidos desde la última revisión, un hilo de comentarios respondido por la autora y el panel de revisión a la derecha.',
+      title: 'Ver cambios de una PR desde tu última revisión | Adar',
+      description: 'Compara la versión revisada con la PR actual. Distingue una corrección nueva de un rebase, un merge de main o una rama reescrita.',
+      question: '¿Cómo veo solo lo que ha cambiado desde mi última revisión de una PR?',
+      answer: 'Compara el commit exacto que revisaste con el último de la pull request. En Adar, usa Since your review si está disponible. Tras un rebase, comprueba si cambiaron los parches antes de considerar que cada identificador nuevo representa trabajo nuevo. Para comparar con fiabilidad necesitas ambas versiones.',
+      prompt: 'Ayer revisaste 18 archivos. ¿Qué debes volver a mirar?',
+      rows: [
+        ['#42  ·  +2 commits', 'El autor ha corregido una validación y su prueba. Empieza por los dos archivos modificados y relee el hilo que motivó el cambio.'],
+        ['#42  ·  rebase', 'Han cambiado los identificadores. Si los parches son equivalentes, verifica la integración con la base nueva. Si difieren, busca cambios imprevistos entre ambas versiones.'],
+        ['#42  ·  force push', 'Es posible que el commit anterior siga disponible en tu equipo o en el servicio. Si ha desaparecido, revisa la PR completa y fija una nueva referencia.'],
+      ],
+      steps: [
+        ['Encuentra el punto de partida', 'Abre Reviews y la pull request. Lee la etiqueta. Since your review, Since your comment y Since you looked pueden partir de commits distintos. Comprueba que corresponde a la última vez que revisaste el código.'],
+        ['Lee el resumen', 'Un merge de main puede traer cambios ajenos. Adar comprueba si solo se añadieron merges y puede comparar una serie reescrita con `git range-diff`. Lee el aviso antes de interpretar el número de archivos.'],
+        ['Comprueba el alcance', 'Abre las líneas modificadas y su contexto. Si la validación se ha movido a otra función, mira también dónde se usa. Vuelve al cambio completo para revisar el contexto y los hilos abiertos.'],
+        ['Cierra la revisión', 'Ejecuta la prueba correspondiente sobre la versión actual. Marca los archivos vistos y envía la revisión. Si el autor hace push mientras lees, actualiza y comprueba la nueva versión antes de aprobar.'],
+      ],
+      before: 'Sustituye los dos identificadores del ejemplo por el commit revisado y el actual de la PR, en ese orden. Actualiza la rama antes si hace falta. Detente si alguno no está disponible.',
+      after: 'El diff entre dos commits compara el contenido de los archivos. Una base distinta puede introducir ruido. Para comparar series usa `git range-diff oldBase..oldTip newBase..newTip` con la base y el último commit reales de cada serie.',
+      faq: [
+        ['¿Por qué no comparar main con la PR?', 'Esa comparación muestra lo que aporta la rama completa. Usar el commit revisado como primer extremo acota el intervalo entre revisiones.'],
+        ['¿Sigue al día un archivo marcado como visto?', 'La marca corresponde a una comprobación anterior. Reabre los archivos que hayan cambiado y verifica que el comentario sigue siendo pertinente en la línea actual.'],
+        ['¿Y si nunca envié la revisión?', 'Usa un comentario o la última visita si coincide con lo que leíste. En caso de duda revisa la PR completa y guarda la referencia actual para la siguiente vez.'],
+      ],
+      cta: 'Abre tu próxima revisión en Adar',
+    },
+    eu: {
+      alt: 'Adar Claudekin idatzitako pull request bat berrikusten: azken berrikuspenetik igotako bi commitak bakarrik, egileak erantzundako iruzkin-hari bat eta berrikuspen-panela eskuinean.',
+      title: 'Zer aldatu da PR batean azken berrikuspenetik? | Adar',
+      description: 'Alderatu berrikusitako bertsioa oraingo pull requestarekin. Bereizi zuzenketak, rebaseak, main adarreko bateratzeak eta historia berridatzia.',
+      question: 'Nola ikusi PR batean azken berrikuspenetik aldatu dena bakarrik?',
+      answer: 'Alderatu berrikusi zenuen commita pull requestaren azken commitarekin. Adarren, erabili Since your review erabilgarri badago. Rebase baten ondoren, egiaztatu adabakiak aldatu diren identifikatzaile berri bakoitza lan berritzat hartu aurretik. Bi bertsioak behar dituzu konparazio fidagarria egiteko.',
+      prompt: 'Atzo 18 fitxategi berrikusi zenituen. Zer begiratu berriro?',
+      rows: [
+        ['#42  ·  +2 commits', 'Egileak baliozkotzea eta haren proba aldatu ditu. Hasi bi fitxategi aldatuetatik eta irakurri berriro zuzenketa eragin zuen haria.'],
+        ['#42  ·  rebase', 'Identifikatzaileak aldatu dira. Adabakiak baliokideak badira, probatu oinarri berriarekiko integrazioa. Bestela, bilatu ustekabeko aldeak bi bertsioen artean.'],
+        ['#42  ·  force push', 'Aurreko commita ordenagailuan edo zerbitzuan egon daiteke oraindik. Desagertu bada, berrikusi PR osoa eta ezarri abiapuntu berria.'],
+      ],
+      steps: [
+        ['Aurkitu abiapuntua', 'Ireki Reviews eta pull requesta. Begiratu etiketa. Since your review, Since your comment eta Since you looked puntu desberdinetan has daitezke. Egiaztatu kodea azken aldiz irakurri zenuen uneari dagokiola.'],
+        ['Irakurri laburpena', 'Main adarra bateratzeak bestelako aldaketak ekar ditzake. Adarrek egiaztatzen du bateratzeak soilik gehitu diren eta berridatzitako serieak `git range-diff` bidez aldera ditzake. Irakurri oharra fitxategi kopurua interpretatu aurretik.'],
+        ['Aztertu eragina', 'Ireki aldatutako lerroak eta inguruko kodea. Baliozkotzea beste funtzio batera mugitu bada, ikusi deitzen diotenak ere. Itzuli ikuspegi osora testuingurua eta irekitako hariak aztertzeko.'],
+        ['Amaitu berrikuspena', 'Egin dagokion proba uneko bertsioan. Markatu ikusitako fitxategiak eta bidali berrikuspena. Egileak bitartean push egiten badu, freskatu eta egiaztatu azken bertsioa onartu aurretik.'],
+      ],
+      before: 'Jarri adibideko bi identifikatzaileen ordez berrikusitako commita eta PRaren unekoa, ordena horretan. Eguneratu adarra behar izanez gero. Bietako bat falta bada, gelditu.',
+      after: 'Bi commiten arteko diffak fitxategien edukia alderatzen du. Oinarri berriak bestelako aldaketak ekar ditzake. Serieak alderatzeko, erabili `git range-diff oldBase..oldTip newBase..newTip` bakoitzaren benetako oinarriarekin eta azken commitarekin.',
+      faq: [
+        ['Zergatik ez alderatu main eta PRa?', 'Horrek adar osoaren ekarpena erakusten du. Berrikusitako commita lehen mutur gisa erabiliz bi berrikuspenen arteko tartea ikusiko duzu.'],
+        ['Eguneratuta dago ikusitzat markatutako fitxategia?', 'Markak aurreko egiaztapena adierazten du. Ireki geroztik aldatutako fitxategiak eta ziurtatu iruzkinak oraingo lerroan zentzua duela oraindik.'],
+        ['Eta berrikuspena bidali ez banu?', 'Erabili iruzkin bat edo azken bisita irakurri zenuenarekin bat badator. Bestela, berrikusi PR osoa eta gorde oraingo erreferentzia hurrengorako.'],
+      ],
+      cta: 'Ireki hurrengo berrikuspena Adarren',
+    },
+  },
+};

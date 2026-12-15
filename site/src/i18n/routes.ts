@@ -5,9 +5,26 @@ export const PLATFORMS = ['linux', 'mac', 'win'] as const;
 export type Platform = (typeof PLATFORMS)[number];
 export const GUIDE_KEYS = ['freeGit', 'alternatives', 'githubDesktop', 'sourcetree', 'comparison', 'worktrees', 'recovery', ...PLATFORMS] as const;
 export type GuideKey = (typeof GUIDE_KEYS)[number];
-export type PageKey = 'home' | 'agents' | 'terminal' | 'roadmap' | 'design' | GuideKey;
+export const TUTORIAL_KEYS = ['parallel', 'aiReview', 'since', 'cleanup', 'inbox', 'partial', 'undo', 'conflicts', 'history'] as const;
+export type TutorialKey = (typeof TUTORIAL_KEYS)[number];
+export const EDITIONS = [...GUIDE_KEYS, ...TUTORIAL_KEYS, 'terminal', 'library'] as const;
+export type Edition = (typeof EDITIONS)[number];
+export function isTutorial(key: Edition): key is TutorialKey {
+  return TUTORIAL_KEYS.some(page => page === key);
+}
+export type PageKey = 'home' | 'agents' | 'roadmap' | 'design' | Edition;
 export const ROUTES: Record<PageKey, Record<Locale, string>> = {
   home: { en: '', es: 'es', eu: 'eu' },
+  library: { en: 'guides', es: 'es/guias', eu: 'eu/gidak' },
+  parallel: { en: 'run-multiple-claude-code-sessions', es: 'es/varias-sesiones-claude-code', eu: 'eu/claude-code-saioak-paraleloan' },
+  aiReview: { en: 'review-ai-generated-code', es: 'es/revisar-codigo-generado-por-ia', eu: 'eu/aak-sortutako-kodea-berrikusi' },
+  since: { en: 'review-changes-since-last-review', es: 'es/cambios-desde-ultima-revision', eu: 'eu/azken-berrikuspenetik-aldatutakoak' },
+  cleanup: { en: 'delete-merged-git-branches', es: 'es/eliminar-ramas-git-fusionadas', eu: 'eu/bateratutako-git-adarrak-ezabatu' },
+  inbox: { en: 'manage-pull-requests-multiple-repositories', es: 'es/pull-requests-varios-repositorios', eu: 'eu/hainbat-biltegiko-pull-requestak' },
+  partial: { en: 'commit-part-of-a-file', es: 'es/commit-parcial-de-un-archivo', eu: 'eu/fitxategi-zati-baten-commita' },
+  undo: { en: 'undo-git-commit-without-losing-changes', es: 'es/deshacer-commit-sin-perder-cambios', eu: 'eu/commita-desegin-aldaketak-galdu-gabe' },
+  conflicts: { en: 'resolve-git-merge-conflicts', es: 'es/resolver-conflictos-git', eu: 'eu/git-gatazkak-konpondu' },
+  history: { en: 'find-commit-that-introduced-change', es: 'es/encontrar-commit-que-introdujo-cambio', eu: 'eu/aldaketa-egin-zuen-commita-aurkitu' },
   agents: { en: 'agents', es: 'es/agentes', eu: 'eu/agenteak' },
   linux: { en: 'git-gui-for-linux', es: 'es/interfaz-git-para-linux', eu: 'eu/git-interfazea-linuxerako' },
   mac: { en: 'git-client-for-mac', es: 'es/cliente-git-para-mac', eu: 'eu/git-bezeroa-macerako' },

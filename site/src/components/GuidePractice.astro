@@ -1,0 +1,84 @@
+---
+import { words } from '../i18n/tutorials/labels';
+import { library } from '../i18n/tutorials';
+import { practice } from '../i18n/tutorials/practice';
+import type { Locale } from '../i18n/config';
+
+interface Props { lang: Locale; page: keyof typeof practice }
+const { lang, page } = Astro.props;
+const t = practice[page][lang];
+const w = words(lang);
+---
+<fieldset class="learn-practice">
+  <legend>{t.title}</legend>
+  <p>{t.hint}</p>
+  {t.items.map((item, i) => <label>
+    <input type="checkbox" autocomplete="off" data-candidate={t.solution?.includes(i) ? 'yes' : undefined} />
+    <span>{item}</span>
+  </label>)}
+  <output aria-live="polite">
+    {t.result && <><span data-retry hidden>{t.result[0]}</span><span data-answer hidden>{t.result[1]}</span></>}
+    <b hidden></b>
+  </output>
+  {t.result && <div class="practice-actions" hidden>
+    <button type="button" disabled data-remove>{w('remove')}</button>
+    <button type="button" data-again>{w('again')}</button>
+    <p role="status" hidden>{w('left')} · main · {t.items.filter((_, i) => !t.solution?.includes(i)).map(item => item.split(' · ')[0]).join(' · ')}</p>
+  </div>}
+  {t.result && <noscript><details>
+    <summary>{library[lang].check}</summary>
+    <p>{t.result[1]}</p>
+  </details></noscript>}
+</fieldset>
+
+<script>
+  for (const box of document.querySelectorAll<HTMLFieldSetElement>('.learn-practice')) {
+    const choices = [...box.querySelectorAll('input')];
+    const count = box.querySelector('output b');
+    const retry = box.querySelector('[data-retry]');
+    const answer = box.querySelector('[data-answer]');
+    const actions = box.querySelector<HTMLElement>('.practice-actions');
+    const remove = box.querySelector<HTMLButtonElement>('[data-remove]');
+    const done = actions?.querySelector('p');
+    function update(event?: Event) {
+      const selected = choices.filter(c => c.checked).length;
+      if (count) {
+        count.removeAttribute('hidden');
+        count.textContent = selected + ' / ' + choices.length;
+      }
+      const correct = choices.every(c => c.checked === (c.dataset.candidate === 'yes'));
+      retry?.toggleAttribute('hidden', !selected || correct);
+      answer?.toggleAttribute('hidden', !correct);
+      if (remove) remove.disabled = !correct;
+      else if (event && selected === choices.length) document.dispatchEvent(new Event('guide:complete'));
+    }
+    if (actions) actions.hidden = false;
+    remove?.addEventListener('click', () => {
+      choices.forEach(c => { c.disabled = true; c.closest('label')!.hidden = c.checked; });
+      if (done) done.hidden = false;
+      remove.disabled = true;
+      document.dispatchEvent(new Event('guide:complete'));
+    });
+    box.querySelector('[data-again]')?.addEventListener('click', () => {
+      choices.forEach(c => { c.disabled = c.checked = c.closest('label')!.hidden = false; });
+      if (done) done.hidden = true;
+      update();
+    });
+    box.addEventListener('change', update);
+    update();
+  }
+</script>
+
+<style>
+  [hidden] { display: none !important; }
+  .learn-practice { border: 0; border-top: 1px solid var(--line-strong); min-width: 0; padding: 18px 0 42px; margin: 0; }
+  legend { color: var(--text); font-weight: 600; font-size: var(--text-xl); letter-spacing: -.025em; padding: 0 24px 0 0; }
+  p { color: var(--text-3); margin-bottom: 18px; }
+  label { display: flex; align-items: baseline; gap: 14px; cursor: pointer; padding: 12px 0; }
+  input { flex: none; width: 18px; height: 18px; accent-color: var(--accent); margin: 0; transform: translateY(3px); }
+  label:has(input:checked) { color: var(--text); }
+  output { display: flex; gap: 16px; margin-top: 12px; color: var(--accent); }
+  b { font-family: var(--font-mono); flex: none; margin-left: auto; }
+  [data-retry] { color: var(--warning); }
+  summary { cursor: pointer; color: var(--accent); }
+</style>

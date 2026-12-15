@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { GUIDE_KEYS, LOCALES, PLATFORMS, ROUTES } from '../src/i18n/routes.ts';
+import { EDITIONS, GUIDE_KEYS, LOCALES, PLATFORMS, ROUTES } from '../src/i18n/routes.ts';
 
 const read = (file) => readFileSync(new URL('../dist/' + file, import.meta.url), 'utf8');
 const site = new URL(process.env.SITE_URL || 'https://adargit.com/').href.replace(/\/?$/, '/');
@@ -25,7 +25,7 @@ test('search crawlers can reach all public pages and the text index', () => {
   assert.equal(new Set(links).size, links.length);
   for (const [page, routes] of Object.entries(ROUTES)) {
     for (const path of Object.values(routes)) {
-      const expected = GUIDE_KEYS.includes(page) ? 'markdown/' + path + '.md' : path;
+      const expected = EDITIONS.includes(page) ? 'markdown/' + path + '.md' : path;
       assert.ok(links.includes(site + expected), expected);
       assert.doesNotMatch(html(path), /name="robots"[^>]*noindex/);
     }

@@ -1,0 +1,16 @@
+---
+import GuideText from './GuideText.astro';
+import { anchor, type Locale } from '../i18n/config';
+import { library } from '../i18n/tutorials';
+
+interface Props { lang: Locale; questions: string[][] }
+const { lang, questions } = Astro.props;
+const section = anchor('questions', lang);
+---
+<section class="learn-faq" id={section}>
+  <h2>{library[lang].faq}</h2>
+  <dl>{questions.map(([q, a], i) => <div id={section + '-' + (i + 1)}>
+    <dt><a href={'#' + section + '-' + (i + 1)}>{q}</a></dt>
+    <dd><GuideText text={a} /></dd>
+  </div>)}</dl>
+</section>

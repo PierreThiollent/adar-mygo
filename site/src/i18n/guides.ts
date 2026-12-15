@@ -255,7 +255,7 @@ const worktrees: Record<Locale, Tutorial> = {
 
 const recovery: Record<Locale, Tutorial> = {
   en: {
-    title: 'How to recover lost Git commits with the reflog | Adar',
+    title: 'Recover lost commits and deleted branches in Git | Adar',
     description: 'Find commits after a Git reset, a deleted branch or a detached HEAD. Inspect the changes in Adar and create a recovery branch without moving your current one.',
     heading: 'Recover lost <span class="serif">Git commits.</span>',
     intro: 'A reset can move a branch past commits that Git still has on disk. The reflog records where your local branches and HEAD used to point. Find the commit, check its files and give it a new branch.',
@@ -282,7 +282,7 @@ const recovery: Record<Locale, Tutorial> = {
     cta: 'Find your <span class="serif">missing commit.</span>',
   },
   es: {
-    title: 'Cómo recuperar commits perdidos en Git con el reflog | Adar',
+    title: 'Recuperar commits perdidos y ramas borradas en Git | Adar',
     description: 'Localiza commits tras un reset, al borrar una rama o al salir de un HEAD separado. Revisa los archivos en Adar y recupera el trabajo sin mover tu rama actual.',
     heading: 'Recupera commits <span class="serif">perdidos en Git.</span>',
     intro: 'Un reset puede dejar fuera de una rama commits que Git aún conserva en el disco. El reflog registra a qué commits apuntaban tus ramas locales y HEAD. Localiza el que buscas, comprueba los archivos y crea una rama en ese punto.',
@@ -309,7 +309,7 @@ const recovery: Record<Locale, Tutorial> = {
     cta: 'Encuentra el commit <span class="serif">que te falta.</span>',
   },
   eu: {
-    title: 'Nola berreskuratu galdutako Git commitak reflogarekin | Adar',
+    title: 'Berreskuratu galdutako commitak eta ezabatutako adarrak | Adar',
     description: 'Bilatu galdutako commitak reset egin edo adar bat ezabatu ondoren. Berrikusi fitxategiak Adarren eta berreskuratu lana uneko adarra mugitu gabe.',
     heading: 'Berreskuratu <span class="serif">galdutako commitak.</span>',
     intro: 'Reset egin ondoren, adarretik kanpo geratutako commitak diskoan egon daitezke oraindik. Git reflogak tokiko adarrek eta HEADek lehen zer commiti egiten zioten erreferentzia jasotzen du. Bilatu commita, egiaztatu fitxategiak eta sortu adar bat puntu horretan.',

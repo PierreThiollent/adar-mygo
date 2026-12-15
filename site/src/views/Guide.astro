@@ -1,5 +1,14 @@
 ---
 // Use the same screenshot frame, steps and download controls as the agents and terminal pages.
+import GuideMeta from '../components/GuideMeta.astro';
+import { field } from '../i18n/tutorials/field';
+import { answerSchema } from '../lib/guide-faq';
+import GuideCommands from '../components/GuideCommands.astro';
+import GuideText from '../components/GuideText.astro';
+import { words } from '../i18n/tutorials/labels';
+import GuideExtra from '../components/GuideExtra.astro';
+import { extras } from '../i18n/tutorials/extras';
+import { reviewed, references } from '../i18n/tutorials';
 import GuideShot from '../components/GuideShot.astro';
 import ClientDirectory from '../components/ClientDirectory.astro';
 import { checkedOn, comparisonUI, names, sourcesFor, type Client } from '../i18n/comparisons';
@@ -38,6 +47,8 @@ const screenshot = {
 const windowLabel = screenshot === graph ? 'demo — main' : screenshot === review ? 'booking-web — #42' : 'booking-web — main';
 const shot = { page, screenshot, windowLabel, alt: t.alt, caption: t.caption, isWorktree: screenshot === worktrees, lazy: compare };
 const example = page === 'worktrees' || page === 'recovery' ? examples[page] : null;
+const f = page === 'worktrees' || page === 'recovery' ? field(page, lang) : null;
+const questions = [...t.questions, ...(f?.questions ?? [])];
 const canonical = absoluteUrl(page, lang);
 const download = downloadUrl(page, lang);
 const article = JSON.stringify({
@@ -47,9 +58,11 @@ const article = JSON.stringify({
   inLanguage: lang, mainEntityOfPage: canonical,
   isPartOf: { '@id': SITE_URL + '#website' },
   about: { '@type': 'SoftwareApplication', '@id': SITE_URL + '#adar', name: 'Adar', url: absoluteUrl('home', lang) },
-  hasPart: t.questions.map(([name, answer]) => ({
-    '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text: plainText(answer) },
-  })),
+  hasPart: answerSchema(questions, canonical, lang),
+  ...((page === 'worktrees' || page === 'recovery') && {
+    author: { '@type': 'Organization', name: 'Adar', url: SITE_URL },
+    dateModified: reviewed, citation: [...references(extras[page].docs, lang).map(([, href]) => href), f!.source],
+  }),
   ...(compare && {
     dateModified: checkedOn,
     citation: products.flatMap((id) => sources[id].map(([, href]) => href)),
@@ -70,6 +83,7 @@ const article = JSON.stringify({
         <p class="eyebrow rise">{ui[lang].guides[page]}</p>
         <h1 id="guide-title" class="rise" style="--delay:80ms" set:html={t.heading} />
         <p class="ag-hero__lede rise" style="--delay:160ms">{t.intro}</p>
+        {(page === 'worktrees' || page === 'recovery') && <GuideMeta page={page} lang={lang}/>}
         {table && (
           <div class="guide-picks rise" style="--delay:200ms">
             {table.picks.map((reason, i) => (
@@ -93,6 +107,9 @@ const article = JSON.stringify({
             </>
           )}
         </div>
+        {(page === 'worktrees' || page === 'recovery') && (
+          <a class="learn-jump" href={`#${anchor('example', lang)}`}>{extras[page].copy[lang].prompt}<Icon name="arrow-down" size={16} /></a>
+        )}
       </div>
       {!compare && <div class="wrap"><GuideShot {...shot} /></div>}
     </section>
@@ -167,28 +184,29 @@ const article = JSON.stringify({
     {terminal && example && (
       <section class="section" aria-labelledby="terminal-title">
         <div class="wrap cli__grid">
-          <div class="term card reveal">
-            <div class="term__bar" aria-hidden="true"><i></i><i></i><i></i><span>~/Projects/booking-web</span></div>
-            <pre class="term__body">{example.commands.map((command) => (
-              <code><span class="p" aria-hidden="true">$ </span>{command}</code>
-            ))}</pre>
-          </div>
+          <GuideCommands commands={example.commands} lang={lang}/>
           <div class="cli__copy reveal">
             <p class="eyebrow">{labels.terminal}</p>
             <h2 id="terminal-title" set:html={terminal.title} />
             <p set:html={terminal.text} />
+            <p>{words(lang)('shell')}</p>
             <a class="link" href={`https://git-scm.com/docs/${example.doc}`}>{terminal.docs}</a>
           </div>
         </div>
       </section>
     )}
 
+    {(page === 'worktrees' || page === 'recovery') && <GuideExtra lang={lang} page={page} />}
+
     <section class="section" aria-labelledby="questions-title">
       <div class="wrap guide-questions">
         <header class="section-head"><h2 id="questions-title">{labels.questions}</h2></header>
         <dl>
-          {t.questions.map(([question, answer]) => (
-            <div><dt>{question}</dt><dd set:html={answer} /></div>
+          {questions.map(([question, answer], i) => (
+            <div id={anchor('questions', lang) + '-' + (i + 1)}>
+              <dt><a href={'#' + anchor('questions', lang) + '-' + (i + 1)}>{question}</a></dt>
+              {i < t.questions.length ? <dd set:html={answer}/> : <dd><GuideText text={answer}/></dd>}
+            </div>
           ))}
         </dl>
       </div>

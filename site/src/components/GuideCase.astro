@@ -1,0 +1,23 @@
+---
+import GuideText from './GuideText.astro';
+import { library } from '../i18n/tutorials';
+import type { Exercise } from '../i18n/tutorials/types';
+import type { Locale } from '../i18n/routes';
+import Icon from './Icon.astro';
+
+interface Props { lang: Locale; exercise: Exercise; icon: string; heading?: boolean }
+const { lang, exercise, icon, heading } = Astro.props;
+const t = library[lang];
+---
+<div class="learn-case">
+  <div class="learn-case__tag"><Icon name={icon} size={19} />{heading ? t.example : t.choices}</div>
+  {heading && <h2>{exercise.prompt}</h2>}
+  <div class="learn-options">
+    {exercise.rows.map(([label, explanation], i) => (
+      <details open={i === 0} style={`--tone:var(--lane-${[1,3,4][i]})`}>
+        <summary><span>{label}</span></summary>
+        <p><GuideText text={explanation} /></p>
+      </details>
+    ))}
+  </div>
+</div>

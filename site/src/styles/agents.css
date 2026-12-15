@@ -5,7 +5,7 @@
     radial-gradient(60% 50% at 50% 0%, color-mix(in srgb, var(--txilar) 12%, transparent), transparent 70%),
     radial-gradient(40% 40% at 85% 30%, color-mix(in srgb, var(--iratze) 7%, transparent), transparent 70%),
     var(--bg); }
-.ag-hero__inner { display: grid; justify-items: center; text-align: center; gap: var(--space-5); margin-bottom: var(--space-8); }
+.ag-hero__inner { display: grid; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; justify-items: center; text-align: center; gap: var(--space-5); margin-bottom: var(--space-8); }
 .ag-hero h1 { max-width: 15ch; font-size: clamp(2.6rem, 1.4rem + 5vw, 5.2rem); line-height: 0.98; letter-spacing: var(--tracking-tight); }
 .ag-hero h1 .serif { display: block; color: var(--accent-text); font-size: 1.06em; }
 .ag-hero__lede { max-width: 680px; font-size: var(--text-lg); color: var(--text-3); }
@@ -49,3 +49,10 @@
 .ag-cta h2 { font-size: var(--text-3xl); line-height: 1.02; letter-spacing: var(--tracking-tight); }
 .ag-cta h2 .serif { color: var(--accent-text); }
 .ag-cta p { color: var(--text-3); font-size: var(--text-lg); margin-bottom: var(--space-3); }
+
+@media (max-width: 480px) {
+  .ag-loop .section-head, .ag-cta__inner, .ag-yours__grid, .ag-next .section-head {
+    grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere;
+  }
+  .ag-hero h1 { font-size: clamp(2.15rem, 10.4vw, 2.6rem); }
+}

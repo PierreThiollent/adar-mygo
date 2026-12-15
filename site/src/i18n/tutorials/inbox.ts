@@ -1,0 +1,91 @@
+import type { Tutorial } from './types';
+
+export const inbox: Tutorial = {
+  icon: 'inbox',
+  commands: ['is:pr is:open review-requested:@me', 'is:pr is:open author:@me', 'is:pr is:open involves:@me'],
+  docs: ['github', 'gitlab', 'gitlabAuth', 'bitbucket', 'azure'],
+  related: ['since', 'cleanup', 'aiReview'],
+  copy: {
+    en: {
+      alt: 'Adar’s pull request inbox: one waiting for review, one followed with a reply and a new commit, two of the user’s own, one approved and ready to merge.',
+      title: 'Track pull requests across multiple repositories | Adar',
+      description: 'Build one review queue for open repositories on GitHub, GitLab, Bitbucket and Azure DevOps. Separate requests, conversations and your own PRs.',
+      question: 'How can I track pull requests across multiple repositories?',
+      answer: 'Open each repository in Adar, enable pull requests for its hosting service and open Reviews. The inbox groups requested reviews, followed conversations and your own work across open repositories. If you need every repository in a GitHub organization, including unopened ones, use a hosted search as well.',
+      prompt: 'Eight open repositories. Which review comes first?',
+      rows: [
+        ['api  ·  #82  ·  Waiting for your review', 'A teammate requested your review. Check the target branch, tests and open questions. If this API blocks the web change, review it first.'],
+        ['web  ·  !17  ·  Following', 'You commented on the GitLab merge request. Open the new reply and compare the latest push with your previous review before resolving the thread.'],
+        ['app  ·  #12  ·  Yours', 'Your pull request has feedback. Read the requested changes, push the correction to the same branch and check the new result before asking for another review.'],
+      ],
+      steps: [
+        ['Set the scope', 'Open the local clones you need and check each remote. Two worktrees of one project do not represent two separate projects. Make a list of the services and accounts involved.'],
+        ['Connect each service', 'Enable pull requests or merge requests and sign in to the correct host. A working SSH clone alone does not grant Adar access to a provider’s review API. Check one known open request per host.'],
+        ['Sort the queue', 'Open Reviews. Start with Waiting for your review. Search by repository, author, branch or number. Use the bell to follow an important request even before commenting.'],
+        ['Catch up after a push', 'A blue dot signals activity since you looked. Read the new reply or inspect the latest changes. Check the current review status separately before merging.'],
+      ],
+      before: 'These are three separate GitHub search queries. Paste one at a time into GitHub’s search field while signed in. Add `org:YOUR-ORG` to restrict the scope.',
+      after: 'Compare the requested and authored lists with the inbox. The broader involves query helps find discussions. It does not duplicate Following. A local Git log alone cannot tell you who requested a review.',
+      faq: [
+        ['Why is a PR missing?', 'Check that the repository is open, the PR is still open, the correct remote is selected and your signed-in account has access. Clear filters and refresh before comparing lists.'],
+        ['Can I combine GitHub and GitLab?', 'Yes. Enable each service and open its repositories. GitLab calls them merge requests. The same inbox also supports Bitbucket and Azure DevOps.'],
+        ['Does the blue dot mean changes were requested?', 'It indicates new activity such as a push or reply. Read the actual verdict and checks before deciding whether a PR is ready.'],
+      ],
+      cta: 'Bring your reviews together',
+    },
+    es: {
+      alt: 'La bandeja de pull requests de Adar: uno esperando revisión, uno seguido con una respuesta y un commit nuevo, y dos propios, uno aprobado y listo para integrar.',
+      title: 'Pull requests de varios repositorios en una bandeja | Adar',
+      description: 'Organiza revisiones de GitHub, GitLab, Bitbucket y Azure DevOps. Separa solicitudes pendientes, conversaciones y PR propias entre los repositorios abiertos.',
+      question: '¿Cómo sigo las pull requests de varios repositorios?',
+      answer: 'Abre cada repositorio en Adar, activa las pull requests de su servicio y entra en Reviews. La bandeja agrupa revisiones solicitadas, conversaciones que sigues y PR propias de los repositorios abiertos. Si necesitas cubrir toda una organización de GitHub, incluso proyectos sin abrir, usa también el buscador del servicio.',
+      prompt: 'Ocho repositorios abiertos. ¿Qué revisas primero?',
+      rows: [
+        ['api  ·  #82  ·  Waiting for your review', 'Te han pedido una revisión. Comprueba el destino, las pruebas y las preguntas abiertas. Si esta API bloquea el cambio de la web, empieza por aquí.'],
+        ['web  ·  !17  ·  Following', 'Comentaste la merge request de GitLab. Abre la respuesta nueva y compara el último push con tu revisión anterior antes de resolver el hilo.'],
+        ['app  ·  #12  ·  Yours', 'Tu PR ha recibido comentarios. Lee los cambios solicitados, sube la corrección a la misma rama y comprueba el resultado antes de pedir otra revisión.'],
+      ],
+      steps: [
+        ['Define el alcance', 'Abre los clones locales necesarios y comprueba sus remotos. Dos worktrees del mismo proyecto pertenecen al mismo repositorio. Identifica los servicios y las cuentas que intervienen.'],
+        ['Conecta cada servicio', 'Activa las pull requests o merge requests e inicia sesión en el servidor adecuado. Que tu clon funcione por SSH no concede a Adar acceso a la API de revisiones. Comprueba una solicitud abierta conocida por servidor.'],
+        ['Ordena la bandeja', 'Abre Reviews y empieza por Waiting for your review. Busca por repositorio, autor, rama o número. Usa la campana para seguir una solicitud importante antes de comentar.'],
+        ['Ponte al día tras un push', 'El punto azul indica actividad desde tu última visita. Lee la respuesta o inspecciona los cambios nuevos. Antes de integrar, consulta por separado el estado actual de la revisión.'],
+      ],
+      before: 'Son tres consultas independientes para GitHub. Pega una cada vez en su buscador con la sesión iniciada. Añade `org:TU-ORGANIZACION` para acotar la búsqueda.',
+      after: 'Compara lo que te han pedido y tus PR con la bandeja. La consulta más amplia con involves ayuda a encontrar conversaciones. Su resultado puede diferir de Following. El historial local de Git por sí solo no indica quién pidió una revisión.',
+      faq: [
+        ['¿Por qué falta una PR?', 'Comprueba que el repositorio y la PR sigan abiertos, que el remoto sea el correcto y que tu cuenta tenga acceso. Quita los filtros y actualiza antes de comparar listas.'],
+        ['¿Puedo combinar GitHub y GitLab?', 'Sí. Activa ambos servicios y abre los repositorios correspondientes. GitLab las llama merge requests. La bandeja también admite Bitbucket y Azure DevOps.'],
+        ['¿El punto azul significa que me han pedido cambios?', 'Indica actividad nueva, como un push o una respuesta. Lee el veredicto y las comprobaciones antes de decidir si se puede integrar.'],
+      ],
+      cta: 'Reúne tus revisiones en Adar',
+    },
+    eu: {
+      alt: 'Adarren pull requesten sarrera-ontzia: bat berrikuspenaren zain, bat jarraitua erantzun eta commit berri batekin, eta erabiltzailearen bi, bat onartua eta mergeatzeko prest.',
+      title: 'Hainbat biltegitako pull requestak batera ikusi | Adar',
+      description: 'Antolatu GitHub, GitLab, Bitbucket eta Azure DevOps zerbitzuetako berrikuspenak. Bereizi eskaerak, elkarrizketak eta zure PRak.',
+      question: 'Nola jarraitu hainbat biltegitako pull requestak?',
+      answer: 'Ireki biltegi bakoitza Adarren, gaitu dagokion zerbitzuko pull requestak eta ireki Reviews. Sarrerako ontziak irekitako biltegietako berrikuspen-eskaerak, jarraitzen dituzun elkarrizketak eta zure PRak biltzen ditu. GitHubeko erakunde osoa aztertzeko, ireki gabeko proiektuak barne, erabili zerbitzuko bilatzailea ere.',
+      prompt: 'Zortzi biltegi irekita. Zer berrikusi lehenik?',
+      rows: [
+        ['api  ·  #82  ·  Waiting for your review', 'Lankide batek berrikuspena eskatu dizu. Begiratu helburua, probak eta erantzun gabeko galderak. Webguneko aldaketak API hau behar badu, hasi hemendik.'],
+        ['web  ·  !17  ·  Following', 'Iruzkina utzi zenuen GitLabeko merge request batean. Ireki erantzun berria eta alderatu azken pusha aurreko berrikuspenarekin haria itxi aurretik.'],
+        ['app  ·  #12  ·  Yours', 'Zure PRak iruzkinak jaso ditu. Irakurri eskatutako aldaketak, bidali zuzenketa adar berera eta egiaztatu emaitza berriz berrikuspena eskatu aurretik.'],
+      ],
+      steps: [
+        ['Zehaztu esparrua', 'Ireki behar dituzun tokiko klonak eta begiratu urrunekoak. Proiektu bereko bi worktree biltegi berekoak dira. Identifikatu zerbitzuak eta kontuak.'],
+        ['Konektatu zerbitzu bakoitza', 'Gaitu pull requestak edo merge requestak eta hasi saioa dagokion zerbitzarian. Klonak SSH bidez funtzionatzeak ez dio Adarri berrikuspenen APIrako sarbidea ematen. Egiaztatu eskaera ireki ezagun bat zerbitzari bakoitzean.'],
+        ['Antolatu eskaerak', 'Ireki Reviews eta hasi Waiting for your review ataletik. Bilatu biltegiaren, egilearen, adarraren edo zenbakiaren arabera. Erabili kanpaia eskaera garrantzitsu bat iruzkinik egin aurretik jarraitzeko.'],
+        ['Eguneratu azken pusharen ondoren', 'Puntu urdinak azken bisitatik jarduera egon dela adierazten du. Irakurri erantzuna edo aztertu aldaketa berriak. Egiaztatu bereiz berrikuspenaren egoera bateratu aurretik.'],
+      ],
+      before: 'GitHuberako hiru kontsulta independente dira. Saioa hasita, itsatsi banan-banan bilatzailean. Gehitu `org:ZURE-ERAKUNDEA` bilaketa mugatzeko.',
+      after: 'Alderatu egindako eskaerak eta zure PRak sarrerako ontziarekin. Involves bilaketa zabalagoak elkarrizketak aurkitzen laguntzen du. Emaitza eta Following desberdinak izan daitezke. Git historia lokalak bakarrik ez du adierazten nork eskatu duen berrikuspena.',
+      faq: [
+        ['Zergatik falta da PR bat?', 'Egiaztatu biltegia eta PRa irekita daudela, urrunekoa zuzena dela eta kontuak sarbidea duela. Kendu iragazkiak eta freskatu zerrendak alderatu aurretik.'],
+        ['GitHub eta GitLab batera erabil ditzaket?', 'Bai. Gaitu bi zerbitzuak eta ireki dagozkien biltegiak. GitLabek merge request deitzen die. Bitbucket eta Azure DevOps ere erabil ditzakezu.'],
+        ['Puntu urdinak aldaketak eskatu dizkidatela esan nahi du?', 'Jarduera berria adierazten du, hala nola push bat edo erantzun bat. Irakurri erabakia eta egiaztapenak bateratu daitekeen erabaki aurretik.'],
+      ],
+      cta: 'Bildu zure berrikuspenak Adarren',
+    },
+  },
+};

@@ -1,0 +1,91 @@
+import type { Tutorial } from './types';
+
+export const partial: Tutorial = {
+  icon: 'commit',
+  commands: ['git status --short', 'git add -p -- src/checkout.ts', 'git diff --cached', 'git diff -- src/checkout.ts'],
+  docs: ['add', 'diff', 'restore'],
+  related: ['undo', 'aiReview', 'history'],
+  copy: {
+    en: {
+      alt: 'In Adar, the removal and addition on line 8 are selected for Stage Lines. The debug output on line 12 is left out.',
+      title: 'Commit only part of a file in Git | Adar',
+      description: 'Stage individual lines or split hunks with git add -p. Check the exact staged patch, undo a selection and leave unrelated edits for a second commit.',
+      question: 'How do I commit only part of a file in Git?',
+      answer: 'Stage the lines that belong together, inspect the staged diff and make a normal commit without a file path. Git records the index, so other edits stay in your working folder. Use `git add -p` in a terminal or select lines in Adar’s diff margin.',
+      prompt: 'One file contains a bug fix and debugging output. Which lines belong together?',
+      rows: [
+        ['−  return nights > 2', 'Select the removed line. A replacement needs the old version removed as well as the new version added.'],
+        ['+  return nights >= 2', 'Select this addition with the removal. The staged file should have exactly one return statement and should accept two nights.'],
+        ['+  console.log(nights)', 'Leave this line unstaged. It stays in your working copy. Review it separately before the next commit.'],
+      ],
+      steps: [
+        ['Inspect the index', 'Open the changed file and check what is already staged across the whole repository. An ordinary commit also includes earlier staged edits in other files.'],
+        ['Select a coherent change', 'In Adar, click or drag in the diff margin and use Stage Lines for the selected lines. Use Stage Hunk only when the entire block belongs together. For a replacement, select both halves.'],
+        ['Read the staged version', 'Check both the staged and remaining diffs. Look for an import, type or test left behind. Tests normally run against the working files, which may contain more than the proposed commit.'],
+        ['Commit and verify', 'Use a plain `git commit` or the commit control with only the fix staged. Inspect the new commit and check the remaining edits. Stage the next change separately.'],
+      ],
+      before: 'Use a tracked file with two edits. At the interactive prompt, y accepts a block and n skips it. Use s to split when possible, e to edit a patch or q to stop selecting.',
+      after: 'The cached diff should show only the fix. The last diff should still show the debug line. If either is wrong, correct the selection before committing.',
+      faq: [
+        ['What if both changes are in one hunk?', 'Splitting needs a suitable gap. If s is unavailable, select the lines visually or edit the patch with e. Inspect the result, especially when deletions and additions touch.'],
+        ['How do I unstage a mistake without losing edits?', 'Use Unstage on the selected lines or `git restore --staged -p -- src/checkout.ts` in a repository with a commit. Review the index again. Discard would change working files.'],
+        ['Why did the whole file go into my commit?', 'Staging the file again replaces its staged version. `git commit -a` also includes tracked modifications, and passing a path to commit can bypass the selection. Use a plain commit.'],
+      ],
+      cta: 'Stage only the lines you need',
+    },
+    es: {
+      alt: 'En Adar se han seleccionado la eliminación y la adición de la línea 8 para Stage Lines. La traza de la línea 12 queda fuera.',
+      title: 'Cómo hacer un commit parcial de un archivo en Git | Adar',
+      description: 'Selecciona líneas o divide bloques con git add -p. Comprueba el diff preparado, corrige una selección y deja el resto para un segundo commit.',
+      question: '¿Cómo incluyo solo una parte de un archivo en un commit de Git?',
+      answer: 'Prepara las líneas que forman un cambio, revisa el diff preparado y haz un commit normal sin indicar una ruta. Git registra el índice, así que las demás ediciones quedan en tu carpeta. Usa `git add -p` en la terminal o selecciona líneas en el margen del diff de Adar.',
+      prompt: 'Un archivo mezcla una corrección y una traza. ¿Qué líneas van juntas?',
+      rows: [
+        ['−  return nights > 2', 'Selecciona la eliminación. Para sustituir una línea tienes que quitar la versión anterior además de añadir la nueva.'],
+        ['+  return nights >= 2', 'Selecciona esta adición junto a la eliminación. En el archivo preparado debe quedar un único return que acepte dos noches.'],
+        ['+  console.log(nights)', 'Deja esta línea sin preparar. Seguirá en tu copia de trabajo. Revísala por separado antes del siguiente commit.'],
+      ],
+      steps: [
+        ['Inspecciona el índice', 'Abre el archivo modificado y comprueba qué hay preparado en todo el repositorio. Un commit normal incluye también los cambios que hubieras preparado en otros archivos.'],
+        ['Selecciona un cambio coherente', 'En Adar, pulsa o arrastra por el margen del diff y usa Stage Lines para las líneas seleccionadas. Usa Stage Hunk si quieres el bloque completo. Para una sustitución selecciona ambas partes.'],
+        ['Lee la versión preparada', 'Revisa el diff preparado y el pendiente. Comprueba si falta alguna importación, tipo o prueba. Las pruebas suelen ejecutarse sobre los archivos de trabajo, que pueden incluir más cambios que el commit.'],
+        ['Haz el commit y compruébalo', 'Ejecuta `git commit` sin argumentos o usa el botón de commit con la corrección preparada. Revisa el commit nuevo y las ediciones pendientes. Prepara el siguiente cambio aparte.'],
+      ],
+      before: 'Usa un archivo bajo seguimiento con dos cambios. Pulsa «y» para aceptar un bloque o «n» para omitirlo. Usa «s» para dividirlo si es posible, «e» para editar el parche o «q» para dejar de seleccionar.',
+      after: 'El diff del índice debe mostrar solo la corrección. El último diff debe seguir mostrando la traza. Si algo no cuadra, corrige la selección antes del commit.',
+      faq: [
+        ['¿Y si los dos cambios están en un mismo bloque?', 'Para dividir hace falta separación. Si la opción s no está disponible, selecciona líneas visualmente o edita el parche con e. Revisa el resultado, sobre todo si hay eliminaciones y adiciones contiguas.'],
+        ['¿Cómo quito líneas del índice sin perder lo editado?', 'Usa Unstage en las líneas o `git restore --staged -p -- src/checkout.ts` en un repositorio con algún commit. Revisa el índice otra vez. Discard modificaría los archivos de trabajo.'],
+        ['¿Por qué entró el archivo entero en el commit?', 'Volver a preparar el archivo sustituye la versión del índice. `git commit -a` incluye modificaciones de archivos bajo seguimiento y pasar una ruta a commit puede saltarse la selección. Usa un commit sin argumentos.'],
+      ],
+      cta: 'Prepara solo las líneas que necesitas',
+    },
+    eu: {
+      alt: 'Adarren 8. lerroko ezabaketa eta gehikuntza hautatuta daude Stage Lines erabiltzeko. 12. lerroko arazketa-mezua kanpoan geratu da.',
+      title: 'Fitxategi zati baten commita Git bidez | Adar',
+      description: 'Hautatu lerroak edo zatitu blokeak git add -p erabiliz. Egiaztatu prestatutako diffa, zuzendu hautaketa eta utzi gainerakoa hurrengo commiterako.',
+      question: 'Nola sartu fitxategi baten zati bat bakarrik Git commit batean?',
+      answer: 'Prestatu elkarrekin doazen lerroak, aztertu prestatutako diffa eta egin commit arrunt bat biderik eman gabe. Gitek indizea gordetzen du eta gainerako edizioak laneko karpetan geratzen dira. Erabili `git add -p` terminalean edo hautatu lerroak Adarren diffaren ertzean.',
+      prompt: 'Fitxategi berean zuzenketa bat eta arazketa-mezu bat daude. Zer doa batera?',
+      rows: [
+        ['−  return nights > 2', 'Hautatu kendutako lerroa. Lerro bat ordezkatzeko aurreko bertsioa kendu eta berria gehitu behar da.'],
+        ['+  return nights >= 2', 'Hautatu gehikuntza hau ezabaketarekin batera. Prestatutako fitxategiak return bakarra izan behar du eta bi gau onartu behar ditu.'],
+        ['+  console.log(nights)', 'Utzi lerro hau prestatu gabe. Laneko kopian geratuko da. Aztertu bereiz hurrengo commita egin aurretik.'],
+      ],
+      steps: [
+        ['Aztertu indizea', 'Ireki aldatutako fitxategia eta begiratu zer dagoen prestatuta biltegi osoan. Commit arruntak beste fitxategietan aurrez prestatutako aldaketak ere hartzen ditu.'],
+        ['Hautatu aldaketa koherentea', 'Adarren, egin klik edo arrastatu diffaren ertzean eta erabili Stage Lines hautatutako lerroetarako. Erabili Stage Hunk bloke osoa behar baduzu. Ordezkapen batean hautatu bi aldeak.'],
+        ['Irakurri prestatutako bertsioa', 'Berrikusi prestatutako eta prestatu gabeko diffak. Begiratu inportazio, mota edo probarik falta den. Probak laneko fitxategiekin egin ohi dira eta horiek commitak baino aldaketa gehiago izan ditzakete.'],
+        ['Egin commita eta egiaztatu', 'Exekutatu `git commit` argumenturik gabe edo erabili commit botoia zuzenketa bakarrik prestatuta. Egiaztatu commit berria eta gainerako edizioak. Prestatu hurrengo aldaketa bereiz.'],
+      ],
+      before: 'Erabili bi aldaketa dituen jarraipeneko fitxategia. Elkarrizketan y teklak blokea onartzen du eta n teklak saltatzen du. Erabili s ahal bada zatitzeko, e adabakia editatzeko edo q hautatzeari uzteko.',
+      after: 'Indizeko diffak zuzenketa soilik erakutsi behar du. Azken diffak arazketa-mezua erakutsi behar du oraindik. Zerbait gaizki badago, zuzendu hautaketa commita egin aurretik.',
+      faq: [
+        ['Eta bi aldaketak bloke berean badaude?', 'Zatitzeko tartea behar da. Ezin baduzu s erabili, hautatu lerroak ikuspegian edo editatu adabakia e erabiliz. Egiaztatu emaitza, batez ere ezabaketak eta gehikuntzak elkarren ondoan badaude.'],
+        ['Nola atera lerroak indizetik edizioak galdu gabe?', 'Erabili Unstage lerroetan edo `git restore --staged -p -- src/checkout.ts` gutxienez commit bat duen biltegian. Begiratu indizea berriro. Discard aukerak laneko fitxategiak aldatuko lituzke.'],
+        ['Zergatik sartu da fitxategi osoa commitean?', 'Fitxategi osoa berriro prestatzeak indizeko bertsioa ordezten du. `git commit -a` komandoak jarraipeneko aldaketak ere hartzen ditu eta bidea emateak hautaketa bazter dezake. Egin commita argumenturik gabe.'],
+      ],
+      cta: 'Prestatu behar dituzun lerroak soilik',
+    },
+  },
+};

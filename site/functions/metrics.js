@@ -1,6 +1,8 @@
-import { LOCALES, ROUTES } from '../src/i18n/routes.ts';
+import { LOCALES, ROUTES, TUTORIAL_KEYS } from '../src/i18n/routes.ts';
 import { installers, sources } from '../src/lib/metrics.js';
 
+const guides = new Set([...TUTORIAL_KEYS, 'terminal', 'worktrees', 'recovery']);
+const exercises = new Set(['undo', 'parallel', 'aiReview', 'cleanup', 'partial', 'conflicts']);
 const site = 'https://adargit.com';
 const reply = (status) => new Response(null, { status, headers: { 'Cache-Control': 'no-store' } });
 
@@ -15,7 +17,11 @@ export function onRequest({ request, env }) {
   if (data?.length !== 5) return reply(400);
   const [event, page, lang, source, file] = data;
   if (!Object.hasOwn(ROUTES, page) || !LOCALES.includes(lang) || !sources.has(source)) return reply(400);
-  if (event === 'download' ? !installers.has(file) : (event !== 'view' && event !== 'cta') || file !== '-') return reply(400);
+  const allowed = event === 'view' || event === 'cta'
+    || ((event === 'scroll75' || event === 'command_copy') && guides.has(page))
+    || (event === 'demo' && TUTORIAL_KEYS.includes(page))
+    || (event === 'exercise' && exercises.has(page));
+  if (event === 'download' ? !installers.has(file) : !allowed || file !== '-') return reply(400);
 
   if (!env.SITE_METRICS) return reply(503);
   env.SITE_METRICS.writeDataPoint({

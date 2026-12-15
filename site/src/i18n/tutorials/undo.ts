@@ -1,0 +1,91 @@
+import type { Tutorial } from './types';
+
+export const undo: Tutorial = {
+  icon: 'undo',
+  commands: ['git status', 'git log -2 --oneline --decorate', 'git show --stat HEAD', 'git diff --cached'],
+  docs: ['reset', 'revert', 'reflog', 'commit'],
+  related: ['partial', 'recovery', 'history'],
+  copy: {
+    en: {
+      alt: 'The parent of main is selected in the Adar graph. Its Reset menu offers Soft, Mixed and Hard.',
+      title: 'Undo the last Git commit without losing changes | Adar',
+      description: 'Choose soft reset, mixed reset or revert based on who has the commit. Keep local edits, verify what is staged and avoid rewriting shared history.',
+      question: 'How do I undo a Git commit without losing changes?',
+      answer: 'For an unpublished last commit with one parent, `git reset --soft HEAD~1` moves the branch back and preserves the index and working files. Use `--mixed` to keep the files but reset the index. If others already use the commit, prefer `git revert` to record a correction in shared history.',
+      prompt: 'You committed the right files too early. Which result do you want?',
+      rows: [
+        ['Soft  ·  HEAD~1', 'Edit the commit again. With a clean start, its changes are staged. Any work staged afterward will be staged too. Inspect the combined patch.'],
+        ['Mixed  ·  HEAD~1', 'Split the change into two commits. The working files stay in place but the previous selection is cleared. Newly added files may now appear as untracked.'],
+        ['Revert  ·  shared', 'Undo the effect on a published branch by adding an inverse commit. The original remains in history. If you also want an editable copy, keep a separate branch at the original tip first.'],
+      ],
+      steps: [
+        ['Check what will move', 'Confirm the current branch, whether teammates have the commit and which parent is correct. Stop during an unfinished operation. Save unrelated local work separately before changing history.'],
+        ['Keep a reference', 'Copy the original commit ID. For an extra local reference use `git branch backup/before-undo HEAD` with an unused name. That saves committed history only.'],
+        ['Choose one operation', 'For a private tip in Adar, right-click its parent and choose Reset for the current branch, then Soft or Mixed. Avoid Hard when keeping edits. For shared work, start clean and choose Revert commit on the offending commit itself.'],
+        ['Verify the result', 'After reset check the branch tip, status and both diffs. After revert inspect the new commit and run the test for the original issue. Resolve any conflict before continuing.'],
+      ],
+      before: 'Run these inspection commands first. Check that the top commit is the one you mean and has an ordinary parent. A clean status alone cannot tell you whether it was shared.',
+      after: 'Only for that local case, choose `git reset --soft HEAD~1` or `git reset --mixed HEAD~1` once. Running both would move back twice. For an ordinary shared tip with a clean tree, `git revert HEAD` creates the inverse change instead.',
+      faq: [
+        ['I only need to fix the message. Do I need reset?', 'For a private last commit, use Amend after checking the index. Any staged changes can enter the amended commit. Amending changes the commit ID.'],
+        ['What if it was a merge or the first commit?', 'A merge has multiple parents. Reverting it requires choosing the mainline and affects future merges. The initial commit has no parent. The `HEAD~1` recipe does not cover either case.'],
+        ['Can I recover after resetting too far?', 'Look up the old tip with `git reflog` in the original clone. Inspect it and create a recovery branch there before attempting another reset. Uncommitted edits are not guaranteed to be recoverable.'],
+      ],
+      cta: 'Check the graph before undoing',
+    },
+    es: {
+      alt: 'El padre del último commit de main en el grafo de Adar y las opciones Soft, Mixed y Hard de Reset.',
+      title: 'Deshacer un commit sin perder cambios en Git | Adar',
+      description: 'Elige entre reset soft, mixed y revert según hayas compartido el commit. Conserva tus ediciones y verifica qué queda preparado antes de continuar.',
+      question: '¿Cómo deshago un commit de Git sin perder mis cambios?',
+      answer: 'Si el último commit es local y tiene un único padre, `git reset --soft HEAD~1` mueve la rama al commit anterior y conserva el índice y los archivos. Con `--mixed` conservas los archivos y restableces el índice. Si otros ya usan ese commit, es preferible registrar la corrección con `git revert`.',
+      prompt: 'Has hecho el commit demasiado pronto. ¿Qué quieres conseguir?',
+      rows: [
+        ['Soft  ·  HEAD~1', 'Volver a editar el commit. Si partías de un estado limpio, sus cambios quedan preparados. Lo que preparaste después también seguirá en el índice. Revisa el conjunto.'],
+        ['Mixed  ·  HEAD~1', 'Dividir el cambio en dos commits. Los archivos siguen ahí y se borra la selección preparada. Los archivos recién añadidos pueden pasar a figurar sin seguimiento.'],
+        ['Revert  ·  shared', 'Deshacer el efecto en una rama publicada con un commit inverso. El original sigue en el historial. Para conservar además una copia editable, crea antes otra rama en el extremo original.'],
+      ],
+      steps: [
+        ['Comprueba qué vas a mover', 'Confirma la rama, si alguien más tiene el commit y cuál es su padre. Detente si hay una operación en curso. Guarda aparte cualquier edición ajena antes de cambiar el historial.'],
+        ['Conserva una referencia', 'Copia el identificador original. Puedes crear una referencia local con `git branch backup/before-undo HEAD` si el nombre está libre. Solo conserva lo que ya tenía commit.'],
+        ['Elige una operación', 'Para el último commit privado en Adar, haz clic derecho en su padre, elige Reset para la rama actual y luego Soft o Mixed. Evita Hard si quieres conservar ediciones. Para trabajo compartido, parte de un estado limpio y elige Revert commit sobre el propio commit problemático.'],
+        ['Verifica el resultado', 'Tras el reset comprueba la punta de la rama, el estado y ambos diffs. Tras revert inspecciona el nuevo commit y ejecuta la prueba del problema original. Resuelve los conflictos antes de continuar.'],
+      ],
+      before: 'Ejecuta primero estos comandos de inspección. Verifica que el commit superior es el correcto y tiene un único padre. Que el estado esté limpio no indica si ya lo compartiste.',
+      after: 'Solo para ese caso local, elige una vez `git reset --soft HEAD~1` o `git reset --mixed HEAD~1`. Ejecutar ambos retrocedería dos commits. Para un último commit ordinario compartido, con la carpeta limpia, `git revert HEAD` crea el cambio inverso.',
+      faq: [
+        ['¿Hace falta reset para corregir solo el mensaje?', 'Si el último commit es privado, usa Amend después de revisar el índice. Los cambios preparados pueden entrar en el commit modificado. Amend cambia el identificador.'],
+        ['¿Y si era un merge o el primer commit?', 'Un merge tiene varios padres. Para revertirlo debes elegir la línea principal y la decisión afecta a futuras fusiones. El commit inicial carece de padre. La receta con `HEAD~1` no cubre ninguno de estos casos.'],
+        ['¿Puedo recuperarlo si retrocedí demasiado?', 'Busca el extremo anterior con `git reflog` en el clon original. Inspecciónalo y crea ahí una rama de recuperación antes de otro reset. Las ediciones sin commit podrían ser irrecuperables.'],
+      ],
+      cta: 'Revisa el grafo antes de deshacer',
+    },
+    eu: {
+      alt: 'Main adarreko azken commitaren gurasoa Adarren grafoan eta Reset menuko Soft, Mixed eta Hard aukerak.',
+      title: 'Git commita desegin aldaketak galdu gabe | Adar',
+      description: 'Aukeratu soft reset, mixed reset edo revert commita partekatu duzun kontuan hartuta. Gorde edizioak eta egiaztatu zer geratu den prestatuta.',
+      question: 'Nola desegin Git commit bat aldaketak galdu gabe?',
+      answer: 'Azken commita tokikoa bada eta guraso bakarra badu, `git reset --soft HEAD~1` komandoak adarra atzera mugitzen du eta indizea zein fitxategiak gordetzen ditu. `--mixed` erabiliz fitxategiak mantendu eta indizea berrezartzen da. Besteek commita erabiltzen badute, hobe `git revert` bidez zuzenketa erregistratzea.',
+      prompt: 'Goizegi egin duzu commita. Zer lortu nahi duzu?',
+      rows: [
+        ['Soft  ·  HEAD~1', 'Commita berriro editatu. Egoera garbitik abiatuz gero, aldaketak prestatuta geratzen dira. Geroago prestatutakoa ere indizean geratuko da. Begiratu multzo osoa.'],
+        ['Mixed  ·  HEAD~1', 'Aldaketa bi commitetan banatu. Fitxategiak bertan geratzen dira eta prestatutako hautaketa garbitzen da. Gehitutako fitxategiak jarraipenik gabe ager daitezke.'],
+        ['Revert  ·  shared', 'Argitaratutako adarrean eragina desegin alderantzizko commit batekin. Jatorrizkoak historian jarraitzen du. Kopia editagarria ere nahi baduzu, sortu aurretik beste adar bat jatorrizko muturrean.'],
+      ],
+      steps: [
+        ['Egiaztatu zer mugituko duzun', 'Begiratu adarra, beste inork commita duen eta zein den gurasoa. Gelditu eragiketaren bat martxan badago. Gorde bestelako edizioak bereiz historia aldatu aurretik.'],
+        ['Gorde erreferentzia bat', 'Kopiatu jatorrizko identifikatzailea. Tokiko erreferentzia gehigarria sortzeko erabili `git branch backup/before-undo HEAD` izena libre badago. Commita eginda dagoen lana bakarrik gordetzen du.'],
+        ['Aukeratu eragiketa bakarra', 'Adarren, azken commit pribatuaren gurasoan egin eskuineko klik, hautatu Reset uneko adarrerako eta gero Soft edo Mixed. Ez erabili Hard edizioak gordetzeko. Partekatutako lanerako, hasi egoera garbitik eta aukeratu Revert commit okerreko commitean bertan.'],
+        ['Egiaztatu emaitza', 'Reset egin ondoren begiratu adarraren muturra, egoera eta bi diffak. Revert ondoren begiratu commit berria eta egin jatorrizko arazoaren proba. Konpondu gatazkak jarraitu aurretik.'],
+      ],
+      before: 'Lehenik exekutatu ikuskapen-komando hauek. Egiaztatu goiko commita egokia dela eta guraso bakarra duela. Egoera garbiak ez du adierazten commita partekatu den.',
+      after: 'Tokiko kasu horretan soilik, aukeratu behin `git reset --soft HEAD~1` edo `git reset --mixed HEAD~1`. Biak erabilita bi commit egingo zenuke atzera. Partekatutako azken commit arruntarekin eta karpeta garbiarekin, `git revert HEAD` komandoak alderantzizko aldaketa sortzen du.',
+      faq: [
+        ['Mezua bakarrik zuzentzeko reset behar dut?', 'Azken commita pribatua bada, erabili Amend indizea egiaztatu ondoren. Prestatutako aldaketak commit berrian sar daitezke. Amend eragiketak identifikatzailea aldatzen du.'],
+        ['Eta bateratze bat edo lehen commita bada?', 'Bateratze batek hainbat guraso ditu. Desegiteko lerro nagusia aukeratu behar da eta horrek etorkizuneko bateratzeei eragiten die. Lehen commitak ez du gurasorik. `HEAD~1` adibideak ez ditu kasu horiek estaltzen.'],
+        ['Urrunegi joan banaiz, berreskura dezaket?', 'Bilatu aurreko muturra `git reflog` erabiliz jatorrizko klonean. Aztertu eta sortu hor berreskuratze-adarra beste reset bat egin aurretik. Baliteke commitik gabeko edizioak galdu izana.'],
+      ],
+      cta: 'Begiratu grafoa desegin aurretik',
+    },
+  },
+};

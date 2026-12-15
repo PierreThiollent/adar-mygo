@@ -1,6 +1,7 @@
 ---
 // "Adar + AI agents", in any of the site's languages: how Adar fits working with coding agents, step by step and
 // only with what Adar already does, with the review view and the inbox as they look in the app. Copy: i18n/agents.ts.
+import GuideLinks from '../components/GuideLinks.astro';
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
 import { Picture } from 'astro:assets';
@@ -118,6 +119,7 @@ const NOTES = [
       </div>
     </section>
 
+    <GuideLinks lang={lang} pages={['parallel', 'aiReview', 'since']} />
     <section class="section ag-cta" aria-labelledby="cta-title">
       <div class="wrap ag-cta__inner reveal">
         <img src={url('assets/adar-mark.svg')} width="56" height="56" alt="" aria-hidden="true">

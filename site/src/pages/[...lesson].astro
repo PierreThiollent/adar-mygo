@@ -1,0 +1,14 @@
+---
+import { LOCALES, ROUTES, TUTORIAL_KEYS } from '../i18n/routes';
+import Library from '../views/Library.astro';
+import Tutorial from '../views/Tutorial.astro';
+
+export function getStaticPaths() {
+  const keys = [...TUTORIAL_KEYS, 'library'] as const;
+  return keys.flatMap((page) => LOCALES.map((lang) => ({
+    params: { lesson: ROUTES[page][lang] }, props: { page, lang },
+  })));
+}
+const { page, lang } = Astro.props;
+---
+{page === 'library' ? <Library lang={lang} /> : <Tutorial page={page} lang={lang} />}

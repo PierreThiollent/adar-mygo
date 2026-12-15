@@ -3,3 +3,8 @@
   X-Robots-Tag: noindex
 /llms.txt
   X-Robots-Tag: noindex
+
+/adar-lab.bundle
+  Content-Type: application/octet-stream
+  Content-Disposition: attachment; filename="adar-lab.bundle"
+  X-Robots-Tag: noindex

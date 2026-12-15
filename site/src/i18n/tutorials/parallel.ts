@@ -1,0 +1,91 @@
+import type { Tutorial } from './types';
+
+export const parallel: Tutorial = {
+  icon: 'terminal',
+  commands: ['git status --short --branch', 'git worktree add -b task/login ../app-login main', 'git worktree add -b task/tests ../app-tests main', 'git worktree list'],
+  docs: ['worktree', 'claude', 'claudeCli'],
+  related: ['worktrees', 'terminal', 'aiReview'],
+  copy: {
+    en: {
+      alt: 'Adar with a demo repository: the commit graph above and, below, two terminals side by side. One runs Claude Code, which is waiting for an answer, beside a shell; a second tab runs Codex, which is working.',
+      title: 'Run multiple Claude Code sessions in parallel | Adar',
+      description: 'Give each Claude Code session its own Git worktree. Separate files, dependencies and ports, then review and integrate one branch at a time.',
+      question: 'How do I run multiple Claude Code sessions in parallel?',
+      answer: 'Give each task a branch and a separate Git worktree. Start Claude Code in each folder, with its own local configuration and development port. The sessions share Git history but have separate files and staging areas. Two terminals in one folder still edit the same files.',
+      prompt: 'Three sessions, one checkout project. What can each touch?',
+      rows: [
+        ['task/login  ·  3001', 'Claude adds sign-in to the checkout. Ask it to keep the public cart API unchanged. Its server reads the local configuration in app-login.'],
+        ['task/tests  ·  3002', 'A second Claude session tests guest orders in app-tests. It cannot see the first session’s uncommitted code. Integrate login before testing both features together.'],
+        ['main  ·  3000', 'Keep the original folder for a read-only comparison. If a third agent needs to edit code, create a third branch and folder for it first.'],
+      ],
+      steps: [
+        ['Define the boundary', 'Check that Claude Code is installed and signed in on this machine. Write down the files and acceptance test for each task. If both agents need to change the same API, agree on the contract or run those tasks in order.'],
+        ['Create two worktrees', 'In Adar, choose + beside Worktrees, then New branch. Start both from the same known commit on main. Use different paths outside the original folder and open each in a tab.'],
+        ['Prepare each folder', 'Install dependencies according to the project. Recreate required local settings from a template. Pick different ports and test databases. Confirm the branch in each tab before launching Claude Code from Terminal.'],
+        ['Integrate in stages', 'Use Review its work on each worktree. Run the tests, merge one approved change, then bring the latest base into the other branch and run the combined tests. Remove the extra folders only after checking for local files.'],
+      ],
+      before: 'Start in the original repository. Use two new paths and unused branch names. Replace main with your local base before running the commands. Skip creation if Adar already did it.',
+      after: 'The list should show three paths with different branches. Open a shell in each new path and run `git status --short --branch` before starting claude.',
+      faq: [
+        ['Can both agents use one branch?', 'Git normally prevents checking out a branch twice. Give each agent a different branch. A second terminal alone provides no file isolation.'],
+        ['Why does the second app still fail to start?', 'A worktree does not copy ignored dependencies or local configuration. Check the missing settings and the port in the server log. Separate any shared database or cache that the tests modify.'],
+        ['Does this prevent merge conflicts?', 'No. Branches may still edit the same lines. Worktrees separate files during development, not external services, permissions or the final merge.'],
+      ],
+      cta: 'Give each session its own tab',
+    },
+    es: {
+      alt: 'Adar con un repositorio de ejemplo: arriba el grafo de commits y, debajo, dos terminales en paralelo. En una está Claude Code, que espera una respuesta, junto a una shell; en otra pestaña trabaja Codex.',
+      title: 'Varias sesiones de Claude Code en paralelo con Git | Adar',
+      description: 'Separa archivos, puertos y dependencias con un worktree por sesión de Claude Code. Revisa cada rama y comprueba el resultado al integrarlas.',
+      question: '¿Cómo ejecuto varias sesiones de Claude Code en paralelo?',
+      answer: 'Crea una rama y un worktree de Git por tarea. Inicia Claude Code en cada carpeta con su propia configuración local y un puerto distinto. Las sesiones comparten el historial, pero cada una tiene sus archivos y su área de preparación. Dos terminales en la misma carpeta siguen editando los mismos archivos.',
+      prompt: 'Tres sesiones en una tienda. ¿Qué puede tocar cada una?',
+      rows: [
+        ['task/login  ·  3001', 'Claude añade el inicio de sesión al pago. Pídele que conserve la API pública del carrito. Su servidor lee la configuración local de app-login.'],
+        ['task/tests  ·  3002', 'Otra sesión de Claude prueba pedidos de invitados en app-tests. No ve los cambios sin commit de la primera. Integra el inicio de sesión antes de probar ambas cosas juntas.'],
+        ['main  ·  3000', 'Reserva la carpeta original para comparar el comportamiento sin editar nada. Si un tercer agente necesita escribir, dale antes otra rama y otra carpeta.'],
+      ],
+      steps: [
+        ['Delimita las tareas', 'Comprueba que tienes Claude Code instalado y la sesión iniciada en el equipo. Anota los archivos y la prueba de aceptación de cada tarea. Si los dos agentes van a cambiar la misma API, acuerda primero el contrato o ejecuta las tareas en orden.'],
+        ['Crea dos worktrees', 'En Adar, pulsa + junto a Worktrees y elige New branch. Parte del mismo commit de main en ambos casos. Usa dos rutas distintas fuera de la carpeta original y abre cada una en una pestaña.'],
+        ['Prepara cada carpeta', 'Instala las dependencias del proyecto. Reconstruye la configuración local a partir de una plantilla. Usa puertos y bases de datos de prueba diferentes. Comprueba la rama de cada pestaña antes de iniciar Claude Code desde Terminal.'],
+        ['Integra por etapas', 'Usa Review its work en cada worktree. Ejecuta las pruebas e integra un cambio aprobado. Actualiza la otra rama con la nueva base y prueba el conjunto. Antes de quitar las carpetas, comprueba si quedan archivos locales.'],
+      ],
+      before: 'Desde el repositorio original, elige dos nombres de rama libres y dos rutas nuevas. Sustituye main por tu base local antes de ejecutar los comandos. Omite la creación si ya lo hiciste en Adar.',
+      after: 'La lista debe mostrar tres rutas con ramas distintas. Entra en cada carpeta nueva y ejecuta `git status --short --branch` antes de lanzar claude.',
+      faq: [
+        ['¿Pueden usar los dos agentes la misma rama?', 'Git normalmente impide abrir la misma rama en dos worktrees. Asigna una rama a cada agente. Abrir otra terminal por sí solo no aísla los archivos.'],
+        ['¿Por qué no arranca la segunda aplicación?', 'Un worktree no copia las dependencias ignoradas ni la configuración local. Comprueba las variables que faltan y el puerto en el registro del servidor. Separa las bases de datos o cachés que modifiquen las pruebas.'],
+        ['¿Así evito los conflictos al fusionar?', 'Las dos ramas aún pueden editar las mismas líneas. Los worktrees separan los archivos durante el desarrollo. Los servicios externos, los permisos y la integración final requieren su propia revisión.'],
+      ],
+      cta: 'Una pestaña para cada sesión',
+    },
+    eu: {
+      alt: 'Adar adibide-biltegi batekin: goian commit grafoa eta, behean, bi terminal alboz albo. Batean Claude Code dago, erantzun baten zain, shell baten ondoan; beste fitxa batean Codex lanean ari da.',
+      title: 'Claude Code saioak paraleloan Git bidez | Adar',
+      description: 'Eman worktree bat Claude Code saio bakoitzari. Bereizi atakak eta mendekotasunak, berrikusi adarrak eta probatu aldaketak batera.',
+      question: 'Nola erabili Claude Code saio bat baino gehiago aldi berean?',
+      answer: 'Sortu Git adar bat eta worktree bat ataza bakoitzeko. Abiarazi Claude Code karpeta bakoitzean, tokiko ezarpen eta ataka desberdinekin. Saioek historia partekatzen dute, baina bakoitzak bere fitxategiak eta prestaketa-eremua ditu. Karpeta bereko bi terminalek fitxategi berak aldatzen dituzte.',
+      prompt: 'Hiru saio denda batean. Zer alda dezake bakoitzak?',
+      rows: [
+        ['task/login  ·  3001', 'Claudek ordainketan saioa hasteko aukera gehituko du. Eskatu saskiaren API publikoa bere horretan uzteko. Zerbitzariak app-login karpetako tokiko ezarpenak irakurtzen ditu.'],
+        ['task/tests  ·  3002', 'Beste Claude saio batek gonbidatuen eskaerak probatuko ditu app-tests karpetan. Ez ditu lehenengoaren commitik gabeko aldaketak ikusiko. Integratu saio-hasiera biak batera probatu aurretik.'],
+        ['main  ·  3000', 'Erabili jatorrizko karpeta portaerak ezer aldatu gabe alderatzeko. Hirugarren agente batek idatzi behar badu, eman beste adar eta karpeta bana.'],
+      ],
+      steps: [
+        ['Zehaztu ataza bakoitzaren mugak', 'Egiaztatu Claude Code instalatuta eta saioa hasita dituzula. Idatzi ataza bakoitzaren fitxategiak eta onarpen-proba. Bi agenteek API bera aldatu behar badute, adostu interfazea edo egin atazak bata bestearen ondoren.'],
+        ['Sortu bi worktree', 'Adarren, sakatu Worktrees ondoko + eta aukeratu New branch. Hasi biak main adarreko commit beretik. Aukeratu jatorrizko karpetatik kanpoko bi bide eta ireki bakoitza fitxa batean.'],
+        ['Prestatu karpeta bakoitza', 'Instalatu proiektuaren mendekotasunak. Sortu tokiko ezarpenak txantiloi batetik. Erabili ataka eta probetarako datu-base desberdinak. Egiaztatu fitxa bakoitzaren adarra Terminal ikuspegitik Claude Code abiatu aurretik.'],
+        ['Integratu banan-banan', 'Aukeratu Review its work worktree bakoitzean. Egin probak eta bateratu onartutako aldaketa bat. Eguneratu beste adarra oinarri berriarekin eta probatu bi aldaketak batera. Karpeta gehigarriak kendu aurretik, bilatu tokiko fitxategiak.'],
+      ],
+      before: 'Jatorrizko biltegian, aukeratu erabili gabeko bi adar-izen eta bi bide berri. Ordeztu main zure tokiko oinarriarekin komandoak exekutatu aurretik. Adarren sortu badituzu, saltatu urrats hori.',
+      after: 'Zerrendan hiru bide eta hiru adar agertu behar dira. Sartu karpeta berri bakoitzean eta exekutatu `git status --short --branch` claude abiatu aurretik.',
+      faq: [
+        ['Bi agenteek adar bera erabil dezakete?', 'Gitek normalean ez du uzten adar bera bi worktreetan irekitzen. Eman adar bana agenteei. Beste terminal bat irekitzeak ez ditu fitxategiak bereizten.'],
+        ['Zergatik ez da bigarren aplikazioa abiatzen?', 'Worktreeak ez ditu kopiatzen baztertutako mendekotasunak edo tokiko ezarpenak. Begiratu zer aldagai falta diren eta zer ataka ageri den zerbitzariaren erregistroan. Bereizi probek aldatzen dituzten datu-baseak eta cacheak.'],
+        ['Bateratzean gatazkak saihestuko ditut?', 'Bi adarrek lerro berak alda ditzakete oraindik. Worktreeek garapeneko fitxategiak bereizten dituzte. Kanpoko zerbitzuak, baimenak eta azken bateratzea ere aztertu behar dira.'],
+      ],
+      cta: 'Saio bakoitza bere fitxan',
+    },
+  },
+};

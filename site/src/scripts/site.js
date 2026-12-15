@@ -112,6 +112,7 @@ document.addEventListener('click', async (e) => {
     try { copied = document.execCommand('copy'); } finally { ta.remove(); btn.focus({ preventScroll: true }); }
     if (!copied) { announce(t('copyFailed', 'Couldn’t copy to the clipboard.')); return; }
   }
+  if (e.isTrusted && btn.closest('.guide-command')) document.dispatchEvent(new Event('guide:copy'));
   const label = btn.querySelector('[data-label]');
   btn.classList.add('is-done');
   announce(t('copiedAnnounce', 'Copied to clipboard'));

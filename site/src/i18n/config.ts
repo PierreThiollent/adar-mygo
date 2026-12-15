@@ -1,8 +1,8 @@
 // Languages, localized routes and localized in-page anchors. English is the default and lives at the root;
 // Spanish and Basque live under /es and /eu, with page slugs and anchors in their own language.
 import { url, SITE_URL } from '../lib/url';
-import { PLATFORMS, ROUTES, type GuideKey, type Locale, type PageKey } from './routes';
-export { GUIDE_KEYS, LOCALES, ROUTES, type GuideKey, type Locale, type PageKey } from './routes';
+import { PLATFORMS, ROUTES, type Edition, type Locale, type PageKey } from './routes';
+export { isTutorial, EDITIONS, TUTORIAL_KEYS, type TutorialKey, type Edition, GUIDE_KEYS, LOCALES, ROUTES, type GuideKey, type Locale, type PageKey } from './routes';
 export const DEFAULT_LOCALE: Locale = 'en';
 
 export const LOCALE_INFO: Record<Locale, { name: string; short: string; og: string; intl: string }> = {
@@ -24,6 +24,12 @@ export const ANCHORS = {
   loop: { en: 'loop', es: 'ciclo', eu: 'zikloa' },
   how: { en: 'how-it-works', es: 'como-funciona', eu: 'nola-dabilen' },
   compare: { en: 'comparison', es: 'comparativa', eu: 'alderaketa' },
+  example: { en: 'example', es: 'ejemplo', eu: 'adibidea' },
+  practice: { en: 'practice', es: 'practica', eu: 'praktika' },
+  steps: { en: 'steps', es: 'pasos', eu: 'urratsak' },
+  commands: { en: 'commands', es: 'comandos', eu: 'komandoak' },
+  questions: { en: 'questions', es: 'preguntas', eu: 'galderak' },
+  notifications: { en: 'notifications', es: 'notificaciones', eu: 'jakinarazpenak' },
   reminders: { en: 'reminders', es: 'recordatorios', eu: 'gogorarazleak' },
   editor: { en: 'editor', es: 'editor', eu: 'editorea' },
   logo: { en: 'logo', es: 'logo', eu: 'logoa' },
@@ -40,7 +46,7 @@ export function pageUrl(page: PageKey, lang: Locale, section?: AnchorKey) {
 
 /** Absolute URL of a page in a language (canonical, hreflang, sitemap). */
 export const absoluteUrl = (page: PageKey, lang: Locale) => SITE_URL + ROUTES[page][lang];
-export const markdownUrl = (page: GuideKey, lang: Locale) => SITE_URL + 'markdown/' + ROUTES[page][lang] + '.md';
+export const markdownUrl = (page: Edition, lang: Locale) => SITE_URL + 'markdown/' + ROUTES[page][lang] + '.md';
 
 /** A platform guide can be read on a different device from the one being set up. */
 export function downloadUrl(page: PageKey, lang: Locale) {

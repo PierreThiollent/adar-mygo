@@ -7,7 +7,7 @@ import type { Locale } from './config';
 const en = {
   meta: {
     title: 'Run Claude Code and Codex inside a Git client | Adar',
-    description: 'Start Claude Code or Codex in a terminal inside Adar. See when an agent needs you, read what it wrote and fix the small things without leaving your Git client.',
+    description: 'Run Claude Code or Codex inside Adar. Get notified when a task finishes or needs approval, review the changes and edit files in the same Git client.',
     ogTitle: 'Claude Code and Codex, inside your Git client.',
     ogDescription: 'A terminal in every project, a dot that says when an agent needs you, and an editor for the line you would rather fix yourself.',
   },
@@ -29,7 +29,7 @@ const en = {
     text: 'The same window from the first prompt to the last commit, whether one agent is running or several.',
     items: [
       ['Start it where the code is', 'Switch a project’s tab to <i>Terminal</i>, or to <i>Both</i> to keep the graph above it, and choose what to start: your shell, Claude Code or Codex. It runs in your own login shell, in the repository’s folder, with the accounts you are already signed in to.', 'Terminal ⌘E'],
-      ['Know when it needs you', 'A dot on the tab says what the agent is doing: working, waiting for your answer, or finished. A notification tells you when it stops to ask or is done, and a click on it takes you to that terminal. Claude Code and an up-to-date Codex report all three.', 'Needs you'],
+      ['Know when it needs you', 'A dot on the tab says what the agent is doing: working, waiting for your answer, or finished. A notification tells you when it stops to ask or is done, and a click on it takes you to that terminal. On macOS and Linux, the default Claude Code launcher and an up-to-date Codex can report all three.', 'Needs you'],
       ['Run as many as you need', 'Split a terminal into panes or open more tabs: one agent building, another testing, your own shell beside them. Give each agent a worktree of its own and each gets its tab, side by side in the project’s group.', 'Split Right ⌘D'],
       ['Hand it a screenshot', 'Drop a picture or any file on a terminal and its path is typed there for the agent to read. Adar uploads nothing: it is the file on your disk.', 'Drag & drop'],
       ['Read what it wrote', '⌘-click a path the agent printed. A plan in Markdown opens as it will look and follows the file while it is being written, a picture shows over its link, and a file of code opens at the line it names.', '⌘-click'],
@@ -80,7 +80,7 @@ const en = {
 const es: typeof en = {
   meta: {
     title: 'Claude Code y Codex dentro de tu cliente Git | Adar',
-    description: 'Lanza Claude Code o Codex en una terminal dentro de Adar. Sabe cuándo te necesita un agente, lee lo que ha escrito y arregla lo pequeño sin salir de tu cliente Git.',
+    description: 'Usa Claude Code y Codex en Adar. Activa los avisos cuando una tarea termina o requiere tu permiso, revisa los cambios y edita archivos en tu cliente Git.',
     ogTitle: 'Claude Code y Codex, dentro de tu cliente Git.',
     ogDescription: 'Una terminal en cada proyecto, un punto que avisa cuando un agente te necesita y un editor para la línea que prefieres arreglar tú.',
   },
@@ -102,7 +102,7 @@ const es: typeof en = {
     text: 'La misma ventana desde el primer prompt hasta el último commit, con un agente o con varios.',
     items: [
       ['Lánzalo donde está el código', 'Cambia la pestaña del proyecto a <i lang="en">Terminal</i>, o a <i lang="en">Both</i> para dejar el grafo encima, y elige qué lanzar: tu shell, Claude Code o Codex. Se ejecuta en tu propia shell de inicio de sesión, en la carpeta del repositorio y con las cuentas en las que ya has iniciado sesión.', 'Terminal ⌘E'],
-      ['Sabe cuándo te necesita', 'Un punto en la pestaña dice qué hace el agente: trabajando, esperando tu respuesta o terminado. Una notificación te avisa cuando se para a preguntar o cuando acaba, y al hacer clic en ella vas a esa terminal. Claude Code y un Codex actualizado informan de los tres estados.', 'Needs you'],
+      ['Sabe cuándo te necesita', 'Un punto en la pestaña dice qué hace el agente: trabajando, esperando tu respuesta o terminado. Una notificación te avisa cuando se para a preguntar o cuando acaba, y al hacer clic en ella vas a esa terminal. En macOS y Linux, el lanzador predeterminado de Claude Code y un Codex actualizado pueden informar de los tres estados.', 'Needs you'],
       ['Lanza los que necesites', 'Divide una terminal en paneles o abre más pestañas: un agente construyendo, otro probando y tu shell al lado. Dale a cada agente su propio worktree y cada uno tendrá su pestaña, una junto a otra en el grupo del proyecto.', 'Split Right ⌘D'],
       ['Pásale una captura', 'Suelta una imagen o cualquier archivo sobre una terminal y se escribe su ruta para que el agente lo lea. Adar no sube nada: es el archivo de tu disco.', 'Drag & drop'],
       ['Lee lo que ha escrito', 'Haz ⌘-clic sobre una ruta que haya impreso el agente. Un plan en Markdown se abre con formato y sigue al archivo mientras se escribe, una imagen se muestra sobre su enlace y un archivo de código se abre en la línea que indica.', '⌘-click'],
@@ -153,7 +153,7 @@ const es: typeof en = {
 const eu: typeof en = {
   meta: {
     title: 'Claude Code eta Codex zure Git bezeroaren barruan | Adar',
-    description: 'Abiarazi Claude Code edo Codex Adarren barruko terminal batean. Jakin agente batek zure beharra noiz duen, irakurri idatzi duena eta konpondu txikikeriak Git bezerotik irten gabe.',
+    description: 'Erabili Claude Code eta Codex Adarren. Jaso abisuak ataza amaitu edo baimena behar duenean, berrikusi aldaketak eta editatu fitxategiak Git bezeroan.',
     ogTitle: 'Claude Code eta Codex, zure Git bezeroaren barruan.',
     ogDescription: 'Terminal bat proiektu bakoitzean, agente batek zure beharra duenean abisatzen duen puntu bat, eta editore bat zuk zeuk konpondu nahiago duzun lerrorako.',
   },
@@ -175,7 +175,7 @@ const eu: typeof en = {
     text: 'Leiho bera lehen promptetik azken commitera, agente bakarrarekin edo hainbatekin.',
     items: [
       ['Abiarazi kodea dagoen tokian', 'Aldatu proiektuaren fitxa <i lang="en">Terminal</i> ikuspegira, edo <i lang="en">Both</i> ikuspegira grafoa gainean uzteko, eta aukeratu zer abiarazi: zure shella, Claude Code edo Codex. Zure saio-hasierako shellean exekutatzen da, biltegiaren karpetan eta dagoeneko saioa hasita duzun kontuekin.', 'Terminal ⌘E'],
-      ['Jakin noiz behar zaituen', 'Fitxako puntu batek esaten du agentea zertan ari den: lanean, zure erantzunaren zain edo amaituta. Jakinarazpen batek abisatzen dizu galdetzeko gelditzen denean edo amaitzen duenean, eta haren gainean klik eginda terminal horretara joango zara. Claude Codek eta Codex eguneratu batek hiru egoerak jakinarazten dituzte.', 'Needs you'],
+      ['Jakin noiz behar zaituen', 'Fitxako puntu batek esaten du agentea zertan ari den: lanean, zure erantzunaren zain edo amaituta. Jakinarazpen batek abisatzen dizu galdetzeko gelditzen denean edo amaitzen duenean, eta haren gainean klik eginda terminal horretara joango zara. macOSen eta Linuxen, Claude Coderen ohiko abiarazleak eta Codex eguneratu batek hiru egoerak jakinaraz ditzakete.', 'Needs you'],
       ['Abiarazi behar adina', 'Zatitu terminal bat paneletan edo ireki fitxa gehiago: agente bat eraikitzen, beste bat probatzen eta zure shella ondoan. Eman agente bakoitzari bere worktreea eta bakoitzak bere fitxa izango du, bata bestearen ondoan proiektuaren taldean.', 'Split Right ⌘D'],
       ['Eman pantaila-argazki bat', 'Jaregin irudi bat edo edozein fitxategi terminal baten gainean eta haren bidea idatziko da, agenteak irakur dezan. Adarrek ez du ezer igotzen: zure diskoko fitxategia da.', 'Drag & drop'],
       ['Irakurri idatzi duena', 'Egin ⌘-klik agenteak idatzitako bide batean. Markdown plan bat formatuarekin irekiko da eta fitxategiari jarraituko dio idazten den bitartean, irudi bat bere estekaren gainean erakutsiko da, eta kode-fitxategi bat adierazitako lerroan irekiko da.', '⌘-click'],

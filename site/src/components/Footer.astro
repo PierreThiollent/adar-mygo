@@ -11,7 +11,7 @@ const guides = ui[lang].guides;
 const to = (target: PageKey, section?: AnchorKey) => (target === page && section ? `#${anchor(section, lang)}` : pageUrl(target, lang, section));
 const columns: [string, [string, string][]][] = [
   [f.product, [[f.features, to('home', 'features')], [f.agents, pageUrl('agents', lang)], [f.terminal, pageUrl('terminal', lang)], [f.download, page === 'home' ? to('home', 'download') : downloadUrl(page, lang)], [f.changelog, to('roadmap', 'changelog')], [f.roadmap, pageUrl('roadmap', lang)]]],
-  [guides.title, GUIDE_KEYS.map((key): [string, string] => [guides[key], pageUrl(key, lang)])],
+  [guides.title, [[guides.title, pageUrl('library', lang)], ...GUIDE_KEYS.map((key): [string, string] => [guides[key], pageUrl(key, lang)])]],
   [f.project, [[f.github, REPO_URL], [f.issues, `${REPO_URL}/issues`], [f.contributing, `${REPO_URL}/blob/main/CONTRIBUTING.md`], [f.security, `${REPO_URL}/blob/main/SECURITY.md`]]],
   [f.brand, [[f.design, pageUrl('design', lang)], [f.logo, to('design', 'logo')], [f.colour, to('design', 'color')], [f.license, `${REPO_URL}/blob/main/LICENSE`]]],
 ];

@@ -23,13 +23,13 @@ if (!response.ok) {
   process.exit(1);
 }
 const { data } = await response.json();
-console.log('Adar · last ' + days + ' days · page views, download CTAs and installer clicks');
+console.log('Adar · last ' + days + ' days · page views, guide activity, download CTAs and installer clicks');
 for (const dimensions of [['page', 'lang'], ['source'], ['os', 'installer']]) {
   const groups = new Map();
   for (const row of data) {
     if (dimensions.includes('os') && row.action !== 'download') continue;
     const label = dimensions.map((key) => row[key]).join(' / ');
-    const counts = groups.get(label) ?? { view: 0, cta: 0, download: 0 };
+    const counts = groups.get(label) ?? { view: 0, scroll75: 0, demo: 0, exercise: 0, command_copy: 0, cta: 0, download: 0 };
     counts[row.action] += Number(row.hits);
     groups.set(label, counts);
   }

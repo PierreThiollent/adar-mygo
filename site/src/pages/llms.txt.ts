@@ -1,14 +1,15 @@
 // An experimental index of public documentation, built from the same localized copy as the site.
-import { absoluteUrl, GUIDE_KEYS, LOCALES, LOCALE_INFO, markdownUrl } from '../i18n/config';
+import { absoluteUrl, EDITIONS, isTutorial, LOCALES, LOCALE_INFO, markdownUrl } from '../i18n/config';
 import { guides } from '../i18n/guides';
 import { home } from '../i18n/home';
 import { agents } from '../i18n/agents';
+import { library, tutorials } from '../i18n/tutorials';
 import { terminal } from '../i18n/terminal';
 import { roadmap } from '../i18n/roadmap';
 import { design } from '../i18n/design';
 import { REPO_URL } from '../lib/url';
 
-const pages = { home, agents, terminal, roadmap, design };
+const pages = { home, agents, roadmap, design };
 const link = (name: string, href: string, note: string) => `- [${name}](${href}): ${note}`;
 
 export function GET() {
@@ -17,8 +18,11 @@ export function GET() {
       const { title, description } = pages[page][lang].meta;
       return link(title, absoluteUrl(page, lang), description);
     });
-    for (const key of GUIDE_KEYS) {
-      const { title, description } = guides[key][lang];
+    for (const key of EDITIONS) {
+      const { title, description } = key === 'terminal' ? terminal[lang].meta
+        : key === 'library' ? library[lang]
+        : isTutorial(key) ? tutorials[key].copy[lang]
+        : guides[key][lang];
       links.push(link(title, markdownUrl(key, lang), description));
     }
     return `## ${LOCALE_INFO[lang].name}\n\n${links.join('\n')}`;

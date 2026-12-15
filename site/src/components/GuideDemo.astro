@@ -1,0 +1,115 @@
+---
+import { type Locale, type TutorialKey } from '../i18n/routes';
+import { words } from '../i18n/tutorials/labels';
+import { outcomes, providers } from '../i18n/tutorials/lab';
+import { undoCommands } from '../i18n/tutorials/commands';
+import GuideCommands from './GuideCommands.astro';
+import GuidePractice from './GuidePractice.astro';
+
+interface Props { lang: Locale; page: TutorialKey }
+const { lang, page } = Astro.props;
+const w = words(lang);
+const rules = ['return nights >= 2', 'return holiday ? nights >= 3 : nights >= 1', 'return nights >= (holiday ? 3 : 2)'];
+const patches = ['return nights >= 2', 'return nights >= (weekend ? 2 : 1)'];
+const changes = [
+  ['11f73bd', 'Ship guest cart', '+ export const cart = []'],
+  ['212eae1', 'Accept exactly two nights', '− return nights > 2\n+ return nights >= 2'],
+  ['47be868', 'Change minimum stay', '− export const minNights = 1\n+ export const minNights = 2'],
+  ['0619e96', 'Add booking rules', '+ export const minNights = 1\n+ return nights > 2'],
+];
+const status = [w('idle'), w('working'), w('waiting'), w('done')];
+const decisions = outcomes(lang);
+const columns = [w('action'), w('files'), w('staged'), w('history')];
+const graphs = ['A ─ B ← HEAD   ·   C → index', 'A ─ B ← HEAD   ·   C → ' + w('task'), 'A ─ B ─ C ─ D ← HEAD', 'A ─ B ─ C′ ← HEAD'];
+---
+{page === 'undo' && <>
+  <p>{w('safety')}</p>
+  <div class="guide-table" tabindex="0" role="region" aria-label={w('choose')}>
+    <table>
+      <thead><tr>{columns.map(col => <th scope="col">{col}</th>)}</tr></thead>
+      <tbody>{decisions.map(([name, ...cells]) =>
+        <tr><th scope="row">{name}</th>{cells.map((cell, i) => <td><span aria-hidden="true">{columns[i+1]}</span>{cell}</td>)}</tr>)}</tbody>
+    </table>
+  </div>
+</>}
+{page === 'inbox' && <div class="guide-auth">{providers(lang).map(([name, how], i) =>
+  <details open={i === 0}><summary>{name}</summary><p>{how}</p></details>)}</div>}
+{page !== 'inbox' && page !== 'cleanup' && <div class="guide-demo" data-demo={page} hidden>
+  <div class="demo-head"><span>{w('demo')}</span><button type="button" data-reset>{w('again')}</button></div>
+  {page === 'undo' && <>
+    {(['shared', 'message', 'keep'] as const).map((question, i) => <fieldset hidden={i !== 0}>
+      <legend>{w(question)}</legend>
+      {[w('yes'), w('no')].map((answer, j) => <label><input autocomplete="off" type="radio" name={question} value={j}/>{answer}</label>)}
+    </fieldset>)}
+    <div aria-live="polite">
+      <code class="demo-graph">A ─ B ─ C ← HEAD</code>
+      {decisions.map(([name, ...effects], i) => <div data-choice hidden>
+        <code class="demo-graph">→ {graphs[i]}</code>
+        <p><b>{name}</b> · {effects.join(' · ')}</p>
+        <GuideCommands lang={lang} commands={[undoCommands[i]]}/>
+      </div>)}
+    </div>
+  </>}
+  {page === 'parallel' && <>
+    <div class="demo-jobs" aria-live="polite">
+      {['login', 'tests', 'docs'].map((job, i) => <div>
+        <code>app-{job} · {3001+i}</code>
+        <strong>task/{job}</strong>
+        {status.map((label, index) => <span data-state={index} hidden={index !== 0}>{label}</span>)}
+      </div>)}
+    </div>
+    {[w('start'), w('allow'), w('finish')].map((title, i) => <button type="button" data-phase={i} hidden={i !== 0}>{title}</button>)}
+  </>}
+  {page === 'partial' && <>
+    <div class="demo-grid">
+      <fieldset><legend>{w('task')} · src/checkout.ts</legend>
+        {['− return nights > 2', '+ console.log(nights)', '+ return nights >= 2'].map(line =>
+          <label><input type="checkbox" autocomplete="off"/><code>{line}</code></label>)}
+      </fieldset>
+      <div aria-live="polite"><strong>{w('staged')} · src/checkout.ts</strong>
+        <pre><code data-staged></code></pre>
+        <p data-ok hidden>{w('partialOk')}</p><p data-retry-stage>{w('partialWarn')}</p>
+      </div>
+    </div>
+  </>}
+  {page === 'since' && <>
+    <div class="demo-options" lang="en">{['All changes · 2', 'Since your review · 1'].map((label, i) =>
+      <button type="button" data-option={i} aria-pressed={i === 0}>{label}</button>)}</div>
+    <div aria-live="polite" lang="en">
+      <pre data-pane>new-base → current{'\n\nsrc/tax.ts\n+ export const tax = 0.1\n\nsrc/currency.ts\n+ export const currency = "GBP"'}</pre>
+      <pre data-pane hidden>rebased → current{'\n\nsrc/currency.ts\n− export const currency = "EUR"\n+ export const currency = "GBP"'}</pre>
+    </div>
+  </>}
+  {page === 'history' && <>
+    <label class="demo-query">{w('filter')}<input type="search" value="minNights" autocomplete="off" maxlength="80" spellcheck="false"/></label>
+    <div aria-live="polite">
+      {changes.map(([id, name, diff]) => <div class="demo-match"><strong><code>{id}</code> {name}</strong><pre>{diff}</pre></div>)}
+      <p data-none hidden>{w('none')}</p>
+    </div>
+  </>}
+  {page === 'conflicts' && <>
+    <div class="demo-grid">
+      {rules.slice(0, 2).map((rule, i) => <div><strong>{i ? 'B · holiday' : 'A · main'}</strong>
+        <pre>{rule}</pre><button type="button" data-option={i}>{i ? w('useB') : w('useA')}</button></div>)}
+      <div><label for="resolution">{w('output')}</label>
+        <textarea id="resolution" rows="3" spellcheck="false" autocomplete="off">{rules[0]}</textarea>
+        <button type="button" data-option="2">{w('compare')}</button></div>
+    </div>
+  </>}
+  {page === 'aiReview' && <>
+    <div class="demo-options">{[w('before'),w('fixed')].map((label, i) =>
+      <button type="button" data-option={i} aria-pressed={i === 0}>{label}</button>)}</div>
+    {patches.map((code, i) => <pre data-pane hidden={i !== 0}>{code}</pre>)}
+  </>}
+  {(page === 'conflicts' || page === 'aiReview') && <div class="demo-tests" data-rules={JSON.stringify(rules)} aria-live="polite">
+    <strong>{w('check')}</strong>
+    <p data-unknown hidden>{w('unknown')}</p>
+    {(page === 'conflicts' ? [[w('ordinary'),1],[w('ordinary'),2],[w('holiday'),2],[w('holiday'),3]]
+      : [[w('weekday'),1],[w('weekend'),1],[w('weekend'),2]]).map(([day, nights]) =>
+      <div>{day} · {nights} <span data-pass>✓ {w('pass')}</span><span data-fail>× {w('fail')}</span></div>)}
+  </div>}
+</div>}
+{(page === 'cleanup' || page === 'aiReview') && <GuidePractice page={page} lang={lang}/>}
+<script>
+  import '../scripts/guide-demo';
+</script>

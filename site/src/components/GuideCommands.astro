@@ -1,0 +1,28 @@
+---
+import type { Locale } from '../i18n/routes';
+import { words } from '../i18n/tutorials/labels';
+import { describeCommand } from '../i18n/tutorials/commands';
+import { ui } from '../i18n/ui';
+import Icon from './Icon.astro';
+
+interface Props { lang: Locale; commands: string[] }
+const { lang, commands } = Astro.props;
+const w = words(lang);
+const copy = ui[lang].client.copy;
+---
+<div class="guide-commands">
+  {commands.map(command => {
+    const { effect, detail } = describeCommand(command, lang);
+    return (
+      <div class="guide-command" data-effect={effect}>
+        <div>
+          <code dir="ltr">{command}</code>
+          <button type="button" disabled data-copy={command} aria-label={copy + ' · ' + command}>
+            <Icon name="copy" size={15}/><span data-label={copy}>{copy}</span>
+          </button>
+        </div>
+        <p><strong>{w(effect)}</strong> {detail}</p>
+      </div>
+    );
+  })}
+</div>

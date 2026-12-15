@@ -2,11 +2,18 @@
 
 Astro builds the site in `dist`. Cloudflare Pages deploys the `site` directory of this repository. Use Node 22.18+ and run `npm ci`, `npm run build` and `npm test` here. `npm run dev` serves the website without production analytics.
 
+## Practice repository
+
+Run `sh scripts/guide-repository.sh` from `site/` to regenerate the synthetic Git bundle. The script constructs all refs in a disposable repository. Keep the hashes, terminal samples and tests in sync. The bundle contains example TypeScript files and local tags. It has no hosting service, live reviews or agent sessions.
+
 ## What the website counts
 
 Only `POST /metrics` on adargit.com runs a Pages Function. Static pages and links to GitHub Releases keep working independently of it. Production binds `SITE_METRICS` to the [Workers Analytics Engine](https://developers.cloudflare.com/analytics/analytics-engine/get-started/) dataset `adar_site`. Cloudflare creates the dataset on first write. Preview builds do not write to it.
 
 - `view` counts a page load. Internal navigation can generate another page view.
+- On practical guides, `scroll75` counts reaching 75% of the distance from the headline to the final download section, at most once per load. Jump links can trigger this. It does not measure comprehension or time spent reading.
+- `demo` counts the first interaction with a simulation, checklist or service selector. `exercise` counts the first completed decision, correct patch, conflict resolution, cleanup simulation, three-session simulation or completed review checklist per page load.
+- `command_copy` counts each successful copy from a guide command button. No clipboard contents, answers, search text, project names or file paths are collected.
 - `cta` counts a click leading to the download section.
 - `download` counts a click on an installer. It cannot confirm a completed transfer, installation or first launch.
 - Referrals from ChatGPT, Claude, Gemini, Perplexity and Copilot have separate source categories when the browser sends a recognized referring host. These count visits from links, not mentions in answers.
@@ -65,3 +72,9 @@ The directory filters official builds and ongoing commercial use with private re
 The canonical HTML includes the article, its questions and answers, and links to translations. The build also generates an experimental [llms.txt](https://adargit.com/llms.txt) index and a Markdown edition of each guide from the same copy. Each guide advertises its text edition with a `text/markdown` alternate link. These static files need no extra Worker or paid conversion service. Only HTML pages belong in the sitemap. The `_headers` file sets `noindex` on the text editions and index to avoid duplicate search results.
 
 The wildcard in `robots.txt` allows search crawlers to read the public site and excludes the metrics endpoint. Cloudflare’s crawler policies are separate. Check **adargit.com → AI Crawl Control → Security** if search crawlers start receiving blocks. Publishing text editions does not guarantee citations or search rankings.
+
+### Practical Git guides
+
+The [guide index](https://adargit.com/guides) links each task to a tutorial or to a section of the worktree, recovery or terminal page. Keep the localized slugs in `src/i18n/routes.ts`. Static paths for the index and tutorials come from `src/pages/[...lesson].astro`. The tutorial modules in `src/i18n/tutorials/` supply the article, case study, questions, related links and references. In prose, backticks mark inline code. The optional exercises live in `practice.ts`. The sample branch exercise is local to the page and never runs Git.
+
+Use a separate demo repository for screenshots. Before marking a tutorial reviewed, verify commands against the intended starting state and check the visible labels in the desktop app. The Markdown editions use the same material through `src/lib/tutorial-text.ts`. Build before running the tests so that the link, language, structured data and text comparisons read the latest output.

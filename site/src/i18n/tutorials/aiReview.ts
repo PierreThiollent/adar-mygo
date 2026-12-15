@@ -1,0 +1,91 @@
+import type { Tutorial } from './types';
+
+export const aiReview: Tutorial = {
+  icon: 'eye',
+  commands: ['git status --short --untracked-files=all', 'git diff main...HEAD', 'git diff --cached', 'git diff'],
+  docs: ['diff', 'status'],
+  related: ['parallel', 'since', 'partial'],
+  copy: {
+    en: {
+      alt: 'Review of two uncommitted files on agent/weekends in Adar. The reviewer asks for a weekday regression test with Copy for the agent.',
+      title: 'Review AI-generated code before committing | Adar',
+      description: 'Check a coding agent’s committed, staged and untracked changes. Leave line notes before opening a PR and verify the next revision against your feedback.',
+      question: 'How do I review AI-generated code before committing?',
+      answer: 'Pause the agent and compare its worktree with the intended base branch. Review changed and new files, check the behavior against the task and run a test that would catch a bad implementation. In Adar, Review its work includes uncommitted changes and lets you comment before opening a pull request.',
+      prompt: 'A booking needs two nights on weekends. What would you check?',
+      rows: [
+        ['checkout.ts  ·  nights >= 2', 'Read the caller too. If the check applies every day, a valid one-night Wednesday stay will fail. Ask for the weekend condition on that line.'],
+        ['checkout.test.ts  ·  +3', 'Cover a rejected Saturday night, two accepted Saturday nights and a one-night weekday stay. Confirm the test fails against the old rule for the right reason.'],
+        ['.env.local  ·  +1', 'Check for accidental secrets without pasting them into feedback. Ignored settings may affect the test while remaining outside the diff. Keep personal configuration out of the commit.'],
+      ],
+      steps: [
+        ['Freeze the version', 'Ask the agent to stop editing. Confirm the worktree and base, then write down the expected behavior and anything that should stay unchanged. Separate any edits that were already yours.'],
+        ['Read the complete change', 'Right-click the worktree and pick Review its work. Start with behavior and tests, then check new dependencies, permissions, migrations and generated files. Read scripts before running unfamiliar code.'],
+        ['Send actionable notes', 'Comment on the line. For example, “A Wednesday stay of one night must still pass. Add a regression test.” Use Copy for the agent and paste the summary into the correct chat. This also records the reviewed version.'],
+        ['Verify the correction', 'Reopen the review and inspect what changed since your last pass. Run the boundary tests and the relevant suite. Recheck the full change if the agent switched direction. Stage only the intended lines.'],
+      ],
+      before: 'From the agent’s folder, use the actual local base instead of main if needed. These commands inspect four different parts of the change.',
+      after: 'Status lists files, including untracked ones. The first diff covers commits since the common ancestor. The next two show staged and unstaged edits. Open untracked files separately. An empty final diff alone proves very little.',
+      faq: [
+        ['Can I review work before the first agent commit?', 'Yes, for a worktree with an existing base commit. The comparison can include working files even if the agent has yet to commit. A brand new repository needs a starting commit first.'],
+        ['Are these comments sent to GitHub?', 'The worktree review keeps notes locally. Copy for the agent puts them on the clipboard. Publishing a review on a pull request is a separate action.'],
+        ['What if the agent already committed everything?', 'Compare its branch with the intended base. A clean working tree can still contain several commits to review. Check the commit range before pushing.'],
+      ],
+      cta: 'Review the next change in Adar',
+    },
+    es: {
+      alt: 'Revisión de dos archivos sin commit en agent/weekends. La nota de Copy for the agent pide una prueba de regresión para un día entre semana.',
+      title: 'Revisar código generado por IA antes del commit | Adar',
+      description: 'Comprueba los cambios de un agente, incluidos los archivos nuevos y los que aún no tienen commit. Deja notas por línea y verifica la siguiente versión.',
+      question: '¿Cómo reviso el código generado por IA antes del commit?',
+      answer: 'Pide al agente que pare y compara su worktree con la rama base prevista. Lee los archivos modificados y los nuevos, contrasta el comportamiento con la tarea y ejecuta una prueba que detecte una implementación incorrecta. En Adar, Review its work incluye cambios sin commit y permite comentarlos antes de abrir una PR.',
+      prompt: 'La reserva exige dos noches en fin de semana. ¿Qué revisarías?',
+      rows: [
+        ['checkout.ts  ·  nights >= 2', 'Lee también dónde se llama a la función. Si la regla se aplica todos los días, fallará una reserva válida de una noche en miércoles. Pide la condición de fin de semana en esa línea.'],
+        ['checkout.test.ts  ·  +3', 'Prueba que se rechaza una noche en sábado y se aceptan dos, y que sigue siendo válida una noche entre semana. Confirma que la prueba falla con la regla antigua por el motivo esperado.'],
+        ['.env.local  ·  +1', 'Comprueba si se han colado secretos sin pegarlos en los comentarios. La configuración ignorada puede afectar a las pruebas aunque quede fuera del diff. Deja los ajustes personales fuera del commit.'],
+      ],
+      steps: [
+        ['Fija la versión', 'Pide al agente que deje de editar. Confirma el worktree y la base. Anota qué debe cambiar y qué debe seguir igual. Identifica las ediciones tuyas que ya existían.'],
+        ['Lee el cambio completo', 'Haz clic derecho en el worktree y elige Review its work. Empieza por el comportamiento y las pruebas. Comprueba dependencias nuevas, permisos, migraciones y archivos generados. Lee los scripts antes de ejecutar código desconocido.'],
+        ['Pide una corrección concreta', 'Comenta la línea. Por ejemplo, «Una noche en miércoles debe seguir siendo válida. Añade una prueba de regresión». Pulsa Copy for the agent y pega el resumen en el chat correcto. Así también queda registrada la versión revisada.'],
+        ['Verifica la corrección', 'Vuelve a abrir la revisión y mira qué ha cambiado desde la ronda anterior. Ejecuta las pruebas de los casos límite y las del módulo. Si el agente cambió de enfoque, repasa el conjunto. Prepara solo las líneas que quieras incluir.'],
+      ],
+      before: 'Desde la carpeta del agente, sustituye main por tu base local si es distinta. Estos comandos inspeccionan cuatro partes del cambio.',
+      after: 'El estado enumera también los archivos sin seguimiento. El primer diff cubre los commits desde el ancestro común. Los otros dos muestran cambios preparados y pendientes de preparar. Abre aparte los archivos nuevos sin seguimiento. El último diff puede estar vacío y quedar trabajo por revisar.',
+      faq: [
+        ['¿Puedo revisar antes del primer commit del agente?', 'Sí, si el worktree ya tiene un commit de base. La comparación puede incluir sus archivos de trabajo. En un repositorio recién creado necesitas primero un commit inicial.'],
+        ['¿Se publican los comentarios en GitHub?', 'La revisión del worktree guarda las notas en local. Copy for the agent las copia al portapapeles. Publicar una revisión en una pull request es una acción independiente.'],
+        ['¿Y si el agente ya ha hecho todos los commits?', 'Compara su rama con la base prevista. El directorio puede estar limpio y quedar varios commits por revisar. Comprueba el intervalo antes de hacer push.'],
+      ],
+      cta: 'Revisa el siguiente cambio en Adar',
+    },
+    eu: {
+      alt: 'Commitik gabeko bi fitxategiren berrikuspena agent/weekends adarrean. Copy for the agent oharrean astegun baterako erregresio-proba eskatu da.',
+      title: 'AAk sortutako kodea commit aurretik berrikusi | Adar',
+      description: 'Aztertu agentearen aldaketak, fitxategi berriak eta commitik gabekoak barne. Utzi oharrak lerroetan eta egiaztatu hurrengo bertsioa.',
+      question: 'Nola berrikusi AAk sortutako kodea commita egin aurretik?',
+      answer: 'Eskatu agenteari gelditzeko eta alderatu haren worktreea dagokion oinarrizko adarrarekin. Irakurri fitxategi aldatuak eta berriak, alderatu portaera eskakizunekin eta egin akatsa atzemango lukeen proba bat. Adarren, Review its work aukerak commitik gabeko aldaketak ere erakusten ditu eta PRa ireki aurretik iruzkinak uzteko aukera ematen du.',
+      prompt: 'Asteburuko erreserbak bi gau eskatzen ditu. Zer aztertuko zenuke?',
+      rows: [
+        ['checkout.ts  ·  nights >= 2', 'Begiratu funtzioari nondik deitzen zaion. Araua egunero aplikatuz gero, asteazkeneko gau bakarreko erreserbak huts egingo du. Eskatu lerro horretan asteburua egiaztatzeko.'],
+        ['checkout.test.ts  ·  +3', 'Egiaztatu larunbatean gau bakarra baztertzen dela, bi gau onartzen direla eta astegun batean gau bakarra onartzen dela. Ziurtatu arau zaharrak espero den arrazoiagatik huts egiten duela.'],
+        ['.env.local  ·  +1', 'Begiratu ea sekreturik ageri den, iruzkinetara kopiatu gabe. Baztertutako ezarpenek probetan eragin dezakete diffetik kanpo egon arren. Utzi ezarpen pertsonalak commitetik kanpo.'],
+      ],
+      steps: [
+        ['Finkatu bertsioa', 'Eskatu agenteari editatzeari uzteko. Egiaztatu worktreea eta oinarria. Idatzi zer aldatu behar den eta zerk berdin jarraitu behar duen. Bereizi lehendik zeuden zure aldaketak.'],
+        ['Irakurri aldaketa osoa', 'Egin eskuineko klik worktreean eta aukeratu Review its work. Hasi portaeratik eta probetatik. Begiratu mendekotasun berriak, baimenak, migrazioak eta sortutako fitxategiak. Irakurri scriptak kode ezezaguna exekutatu aurretik.'],
+        ['Eskatu zuzenketa zehatza', 'Utzi iruzkina lerroan. Adibidez, «Asteazkenean gau bakarra onartu behar da oraindik. Gehitu erregresio-proba bat». Sakatu Copy for the agent eta itsatsi laburpena dagokion txatean. Berrikusitako bertsioa ere gordeko da.'],
+        ['Egiaztatu zuzenketa', 'Ireki berrikuspena berriz eta aztertu aurreko alditik gertatutako aldaketak. Egin muga-kasuen eta moduluaren probak. Agenteak ikuspegia aldatu badu, berrikusi dena. Prestatu sartu nahi dituzun lerroak soilik.'],
+      ],
+      before: 'Agentearen karpetan, ordeztu main dagokion tokiko adarrarekin, beste bat bada. Komando hauek aldaketaren lau alderdi erakusten dituzte.',
+      after: 'Egoerak jarraipenik gabeko fitxategiak ere zerrendatzen ditu. Lehen diffak arbaso komunetik egindako commitak erakusten ditu. Beste biek prestatutako eta prestatu gabeko aldaketak erakusten dituzte. Ireki fitxategi berriak bereiz. Azken diffa hutsik egonda ere, aztertzeko lana egon daiteke.',
+      faq: [
+        ['Agentearen lehen commita baino lehen berrikus dezaket?', 'Bai, worktreeak oinarrizko commit bat badu. Konparazioak laneko fitxategiak ere har ditzake. Biltegi sortu berri batek hasierako commit bat behar du.'],
+        ['GitHuben argitaratzen dira iruzkinak?', 'Worktreearen berrikuspenak lokalean gordetzen ditu oharrak. Copy for the agent aukerak arbelean kopiatzen ditu. Pull request batean berrikuspena argitaratzea beste ekintza bat da.'],
+        ['Eta agenteak commit guztiak egin baditu?', 'Alderatu haren adarra dagokion oinarriarekin. Laneko karpeta garbi egon daiteke eta hainbat commit oraindik berrikusteke. Egiaztatu tartea push egin aurretik.'],
+      ],
+      cta: 'Berrikusi hurrengo aldaketa Adarren',
+    },
+  },
+};

@@ -32,6 +32,34 @@ function start() {
   }
 
   count('view');
+
+  // A scroll threshold describes the viewport, not proof someone read the text.
+  const guide = document.querySelector('.guide-lab');
+  if (guide) {
+    const start = document.querySelector('main h1');
+    const end = document.querySelector('.learn-cta, .ag-cta');
+    if (start && end) {
+      function progress() {
+        const top = start.getBoundingClientRect().top;
+        const height = end.getBoundingClientRect().top - top;
+        if (height <= 0 || innerHeight - top < height * .75) return;
+        window.removeEventListener('scroll', progress);
+        count('scroll75');
+      }
+      window.addEventListener('scroll', progress, { passive: true });
+    }
+    function interact(e) {
+      if (!e.isTrusted || !e.target.closest('.guide-demo, .guide-auth, .learn-practice')) return;
+      if (e.type === 'click' && !e.target.closest('button, summary, input[type=checkbox], input[type=radio]')) return;
+      guide.removeEventListener('click', interact);
+      guide.removeEventListener('input', interact);
+      count('demo');
+    }
+    guide.addEventListener('click', interact);
+    guide.addEventListener('input', interact);
+    document.addEventListener('guide:copy', () => count('command_copy'));
+    document.addEventListener('guide:complete', () => count('exercise'), { once: true });
+  }
   function follow(e) {
     if (!e.isTrusted || e.defaultPrevented || (e.type === 'auxclick' && e.button !== 1)) return;
     const link = e.target.closest?.('a[href]');

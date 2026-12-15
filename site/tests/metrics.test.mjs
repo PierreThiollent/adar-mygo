@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { LOCALES, TUTORIAL_KEYS } from '../src/i18n/routes.ts';
 import { onRequest } from '../functions/metrics.js';
 import { referrerSource } from '../src/lib/metrics.js';
 
@@ -60,4 +61,30 @@ test('rejects unknown values, other origins and mismatched metrics', () => {
   assert.deepEqual(send(input, {}, 'GET'), [405, []]);
   assert.deepEqual(send(input, {}, 'POST', 'https://preview.pages.dev'), [403, []]);
   for (const signal of ['DNT', 'Sec-GPC']) assert.deepEqual(send(input, { [signal]: '1' }), [204, []]);
+});
+
+test('the guide index and tutorial routes accept the existing privacy-preserving metrics', () => {
+  for (const page of ['library', ...TUTORIAL_KEYS]) {
+    for (const lang of LOCALES) {
+      const [status, [point]] = send('download,' + page + ',' + lang + ',chatgpt,dmg');
+      assert.equal(status, 204);
+      assert.deepEqual(point.blobs, ['download', page, lang, 'chatgpt', 'dmg', 'macos']);
+    }
+  }
+});
+
+test('guide events only accept applicable routes and never carry free text or installer IDs', () => {
+  for (const [event, page] of [['scroll75','worktrees'], ['command_copy','terminal'], ['demo','history'], ['exercise','undo']]) {
+    const data = [event, page, 'es', 'direct', '-'];
+    const metric = data.join(',');
+    assert.deepEqual(send(metric), [204, [{ indexes: [page], blobs: [...data, '-'] }]]);
+    assert.deepEqual(send(metric, { 'Sec-GPC': '1' }), [204, []]);
+    assert.deepEqual(send(metric, { 'DNT': '1' }), [204, []]);
+    for (const value of ['dmg', 'private', 'query,private']) {
+      assert.deepEqual(send(metric.slice(0, -1) + value), [400, []]);
+    }
+    assert.deepEqual(send(metric.replace(page, 'home')), [400, []]);
+  }
+  assert.deepEqual(send('exercise,inbox,en,google,-'), [400, []]);
+  assert.deepEqual(send('demo,recovery,en,google,-'), [400, []]);
 });

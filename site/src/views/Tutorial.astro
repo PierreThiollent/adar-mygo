@@ -1,0 +1,118 @@
+---
+import GuideText from '../components/GuideText.astro';
+import { Picture } from 'astro:assets';
+import Base from '../layouts/Base.astro';
+import GuideLab from '../components/GuideLab.astro';
+import GuideCommands from '../components/GuideCommands.astro';
+import GuideMeta from '../components/GuideMeta.astro';
+import GuideFAQ from '../components/GuideFAQ.astro';
+import { field } from '../i18n/tutorials/field';
+import { words } from '../i18n/tutorials/labels';
+import { answerSchema } from '../lib/guide-faq';
+import GuideCase from '../components/GuideCase.astro';
+import GuideLinks from '../components/GuideLinks.astro';
+import Icon from '../components/Icon.astro';
+import aiReview from '../assets/aiReview.png';
+import cleanup from '../assets/cleanup.png';
+import conflicts from '../assets/conflicts.png';
+import history from '../assets/history.png';
+import partial from '../assets/partial.png';
+import undo from '../assets/undo.png';
+import review from '../assets/review.png';
+import inbox from '../assets/inbox.png';
+import term from '../assets/terminal.png';
+import { SITE_URL } from '../lib/url';
+import { absoluteUrl, anchor, downloadUrl, markdownUrl, pageUrl, type Locale, type TutorialKey } from '../i18n/config';
+import { groups, library, references, reviewed, tutorials } from '../i18n/tutorials';
+import { home } from '../i18n/home';
+import { ui } from '../i18n/ui';
+import '../styles/tutorials.css';
+
+interface Props { lang: Locale; page: TutorialKey }
+const { lang, page } = Astro.props;
+const lesson = tutorials[page];
+const t = lesson.copy[lang];
+const l = library[lang];
+const canonical = absoluteUrl(page, lang);
+const group = l.groups[groups.findIndex(group => group.includes(page))];
+const refs = references(lesson.docs, lang);
+const commands = page === 'inbox' ? l.search : l.commands;
+const download = downloadUrl(page, lang);
+const index = pageUrl('library', lang);
+const w = words(lang);
+const f = field(page, lang);
+const faq = [...t.faq, ...f.questions];
+const sections = [['practice', w('practice')], ['steps', l.steps], ['commands', commands], ['questions', l.faq]] as const;
+const image = { parallel: term, since: review, inbox, aiReview, cleanup, conflicts, history, partial, undo }[page];
+const article = JSON.stringify({
+  '@context': 'https://schema.org', '@type': 'TechArticle', '@id': canonical + '#article',
+  headline: t.question, description: t.description, abstract: t.answer.replaceAll('`', ''),
+  inLanguage: lang, url: canonical, mainEntityOfPage: canonical,
+  author: { '@type': 'Organization', name: 'Adar', url: SITE_URL },
+  dateModified: reviewed, image: new URL(image.src, SITE_URL).href,
+  isPartOf: { '@type': 'CollectionPage', url: absoluteUrl('library', lang), name: l.title },
+  about: { '@type': 'SoftwareApplication', '@id': SITE_URL + '#adar', name: 'Adar', url: absoluteUrl('home', lang) },
+  citation: [...refs.map(([, href]) => href), f.source],
+  hasPart: answerSchema(faq, canonical, lang),
+}).replace(/</g, '\\u003c');
+const crumbs = JSON.stringify({
+  '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+  itemListElement: [['Adar', absoluteUrl('home', lang)], [ui[lang].guides.title, absoluteUrl('library', lang)], [t.question, canonical]]
+    .map(([name, item], i) => ({ '@type': 'ListItem', name, item, position: i + 1 })),
+}).replace(/</g, '\\u003c');
+---
+<Base lang={lang} page={page} title={t.title} description={t.description}>
+  <link slot="head" rel="alternate" type="text/markdown" href={markdownUrl(page, lang)} />
+  <script slot="head" type="application/ld+json" is:inline set:html={article} />
+  <script slot="head" type="application/ld+json" is:inline set:html={crumbs} />
+  <main class="learn" id="main" tabindex="-1">
+    <article class="wrap">
+      <header class="learn-top">
+        <div>
+          <div class="learn-crumb"><a href={pageUrl('home', lang)}>Adar</a> / <a href={index}>{ui[lang].guides.title}</a> / <span>{group}</span></div>
+          <h1>{t.question}</h1>
+          <p><GuideText text={t.answer} /></p>
+          <GuideMeta page={page} lang={lang}/>
+          <nav aria-label={l.contents}>{sections.map(([key, title]) =>
+            <a href={`#${anchor(key, lang)}`}>{title}<Icon name="arrow-down" size={14} /></a>)}
+          </nav>
+        </div>
+        <GuideCase lang={lang} exercise={t} icon={lesson.icon} heading />
+      </header>
+      <GuideLab lang={lang} page={page}/>
+      <section class="learn-procedure" id={anchor('steps', lang)}>
+        <div>
+          <h2>{l.steps}</h2>
+          <ol>{t.steps.map(([name, body]) =>
+            <li><h3>{name}</h3><p><GuideText text={body} /></p></li>)}</ol>
+        </div>
+        <div class="learn-side">
+          <a class="learn-shot" href={image.src}>
+            <Picture src={image} formats={['avif','webp']} widths={[540, 900, 1440]}
+              sizes="(max-width: 880px) 100vw, 46vw" loading="lazy" decoding="async" alt={t.alt} />
+            <span>{l.shot}<Icon name="arrow-up-right" size={16} /></span>
+          </a>
+          <a href={download} class="btn btn--primary"><Icon name="download"/>{home[lang].hero.download}</a>
+        </div>
+      </section>
+      <section class="learn-command" id={anchor('commands', lang)}>
+        <div>
+          <h2>{commands}</h2>
+          <p><GuideText text={t.before} /></p>
+          {page !== 'inbox' && <p class="lab-note">{w('shell')}</p>}
+          <GuideCommands lang={lang} commands={lesson.commands}/>
+        </div>
+        <div class="learn-result"><h3><Icon name="check" size={20}/>{l.check}</h3><p><GuideText text={t.after} /></p></div>
+      </section>
+      <GuideFAQ lang={lang} questions={faq}/>
+      <div class="learn-cta">
+        <div><h2>{t.cta}</h2><p>{w('free')}</p></div>
+        <a href={download} class="btn btn--primary btn--lg"><Icon name="download"/>{home[lang].hero.download}</a>
+      </div>
+    </article>
+    <GuideLinks lang={lang} pages={lesson.related} />
+  </main>
+</Base>
+<script>
+  import '../scripts/site.js';
+</script>
