@@ -1,0 +1,107 @@
+import { identity } from './identity';
+import type { Translations } from './types';
+
+export const about: Translations = {
+  en: {
+    title: "About Adar · The open-source Git client by Mikel García",
+    description: "Meet the creator of Adar, learn what the Basque name means and trace the project from its first commit to worktrees, agent reviews and terminals.",
+    heading: "What is Adar?",
+    answer: identity.en.summary,
+    caption: "In Basque, adar means both a branch and an antler.",
+    highlights: [
+      ["Creator", "Mikel García"],
+      ["First commit", "19 Oct 2026"],
+      ["License", "MIT"],
+    ],
+    tableTitle: "Five commits that shaped Adar",
+    columns: ["Date","Commit","What changed in the project"],
+    rows: [
+      ["19 Oct 2026","71e9cdb","Mikel García committed the first version of the visual Git client. The project uses the Git installed on the developer’s machine."],
+      ["27 Oct 2026","2f120c7","Worktrees made it possible to open a second branch in its own folder and leave unfinished edits in the first."],
+      ["3 Nov 2026","6c06687","The reflog view brought lost commits back into view after a reset, rebase or deleted branch."],
+      ["6 Nov 2026","5f5ed64","Developers could review an agent’s work locally and send line-by-line feedback before opening a pull request."],
+      ["22 Nov 2026","4948e13","Built-in terminals put a shell or an agent beside the Git graph. You can now watch the branch change while the task runs."],
+    ],
+    detailTitle: "How the project works",
+    sections: [
+      ["One name, two shapes", "A tree branch forks. A deer’s antler does too. Look closely at the Adar mark and you can follow the same paths as in a Git graph, with a dot wherever a commit would sit. The logo and the colours are part of Adar’s Basoa design system.", "design"],
+      ["Your existing Git workflow", "Open a folder you already use in the terminal. Adar reads its branches, remotes and local changes through your installed Git. You can move between the graph, editor and terminal without importing the project into a separate service.", "features"],
+      ["An independent open-source project", "Mikel García created Adar and published its source under the MIT license. The code, roadmap and release notes are public. To propose a change, check existing GitHub issues first and include a small example that others can reproduce.", "roadmap"],
+    ],
+    faq: [
+      ["Is Adar affiliated with GitKraken?", "Adar is an independent project. GitKraken’s user experience inspired its visual approach. Adar uses its own implementation, artwork and branding and has no affiliation with GitKraken or Axosoft."],
+      ["Is Adar a Git hosting service?", "Adar is a desktop client. Your repository stays in the folder you open. You choose where to host the remote and which services to connect for code reviews."],
+      ["Where are the official builds?", "The download section on adargit.com links to releases of mikelgarciaurbina/adar on GitHub. Match the operating system and processor to your computer before downloading."],
+      ["How can I help?", "Report reproducible bugs, improve documentation or propose changes through GitHub. Remove private data from examples. Report vulnerabilities through the private security channel."],
+    ],
+    cta: "Explore the project behind Adar",
+  },
+  es: {
+    title: "Sobre Adar · El cliente Git de código abierto de Mikel García",
+    description: "Conoce al creador de Adar, el significado de su nombre en euskera y su evolución desde el primer commit hasta los worktrees y la revisión de agentes.",
+    heading: "¿Qué es Adar?",
+    answer: identity.es.summary,
+    caption: "En euskera, adar puede referirse a la rama de un árbol o al asta de un ciervo.",
+    highlights: [
+      ["Creador", "Mikel García"],
+      ["Primer commit", "19 oct 2026"],
+      ["Licencia", "MIT"],
+    ],
+    tableTitle: "Cinco commits que dieron forma a Adar",
+    columns: ["Fecha","Commit","Qué cambió en el proyecto"],
+    rows: [
+      ["19 oct 2026","71e9cdb","Mikel García hizo el primer commit del cliente visual. El proyecto utiliza el Git instalado en el equipo de cada desarrollador."],
+      ["27 oct 2026","2f120c7","Los worktrees permitieron abrir una segunda rama en su propia carpeta sin tocar los cambios pendientes de la primera."],
+      ["3 nov 2026","6c06687","La vista del reflog permitió localizar commits que habían quedado fuera del grafo tras un reset, un rebase o el borrado de una rama."],
+      ["6 nov 2026","5f5ed64","Se incorporó la revisión local del trabajo de un agente, con comentarios por línea antes de abrir una pull request."],
+      ["22 nov 2026","4948e13","Las terminales integradas situaron una shell o un agente junto al grafo de Git. Así puedes seguir los cambios de la rama mientras se ejecuta una tarea."],
+    ],
+    detailTitle: "Cómo funciona el proyecto",
+    sections: [
+      ["Un nombre, dos formas", "Una rama de árbol se bifurca, igual que la cornamenta de un ciervo. Si sigues las líneas del símbolo de Adar, verás los recorridos de un grafo de Git con puntos donde irían los commits. Tanto el símbolo como los colores forman parte de Basoa, el sistema de diseño del proyecto.", "design"],
+      ["Tu forma de trabajar con Git", "Abre una carpeta que ya utilices en la terminal. Adar lee las ramas, los remotos y los cambios locales a través de tu propio Git. Puedes pasar del grafo al editor o a la terminal sin importar el proyecto a otro servicio.", "features"],
+      ["Un proyecto independiente y abierto", "Mikel García creó Adar y publicó el código bajo licencia MIT. El código, la hoja de ruta y las notas de cada versión son públicos. Si quieres proponer una mejora, revisa las incidencias de GitHub e incluye un ejemplo pequeño que otros puedan reproducir.", "roadmap"],
+    ],
+    faq: [
+      ["¿Tiene Adar relación con GitKraken?", "Adar es un proyecto independiente. La experiencia de uso de GitKraken inspiró su enfoque visual. Adar tiene implementación, recursos gráficos y marca propios. No está afiliado a GitKraken ni a Axosoft."],
+      ["¿Adar aloja repositorios de Git?", "Adar es un cliente de escritorio. Tu repositorio sigue en la carpeta que abres. Tú decides dónde alojar el remoto y qué servicios conectar para revisar código."],
+      ["¿Dónde están las versiones oficiales?", "La sección de descarga de adargit.com enlaza a las versiones del repositorio mikelgarciaurbina/adar en GitHub. Comprueba el sistema operativo y el procesador antes de descargar."],
+      ["¿Cómo puedo colaborar?", "Puedes comunicar fallos reproducibles, mejorar documentación o proponer cambios en GitHub. Quita los datos privados de tus ejemplos. Utiliza el canal privado de seguridad para informar de vulnerabilidades."],
+    ],
+    cta: "Conoce el proyecto detrás de Adar",
+  },
+  eu: {
+    title: "Adarri buruz · Mikel Garcíaren kode irekiko Git bezeroa",
+    description: "Ezagutu Adarren sortzailea, izenaren esanahia eta lehen commitetik worktreeetaraino eta agenteen berrikuspenetaraino egindako ibilbidea.",
+    heading: "Zer da Adar?",
+    answer: identity.eu.summary,
+    caption: "Adar hitzak zuhaitzaren adarra zein oreinarena izendatzen ditu.",
+    highlights: [
+      ["Sortzailea", "Mikel García"],
+      ["Lehen commita", "2026/10/19"],
+      ["Lizentzia", "MIT"],
+    ],
+    tableTitle: "Adarri forma eman dioten bost commit",
+    columns: ["Data","Commita","Zer aldatu zen proiektuan"],
+    rows: [
+      ["2026/10/19","71e9cdb","Mikel Garcíak bezero bisualaren lehen commita egin zuen. Proiektuak garatzaile bakoitzaren ordenagailuan instalatutako Git erabiltzen du."],
+      ["2026/10/27","2f120c7","Worktreeei esker bigarren adarra bere karpetan ireki zitekeen, lehenengoan bukatu gabeko lana ukitu gabe."],
+      ["2026/11/03","6c06687","Reflog ikuspegiak reset, rebase edo adar bat ezabatu ondoren grafotik kanpo geratutako commitak aurkitzea ahalbidetu zuen."],
+      ["2026/11/06","5f5ed64","Agentearen lana lokalean berrikusteko eta lerroz lerro iruzkinak egiteko aukera gehitu zen, pull requesta ireki aurretik."],
+      ["2026/11/22","4948e13","Terminal integratuek shell bat edo agente bat jarri zuten Git grafoaren ondoan. Orain adarraren aldaketak ikus ditzakezu zeregina martxan dagoen bitartean."],
+    ],
+    detailTitle: "Nola funtzionatzen du proiektuak?",
+    sections: [
+      ["Izen bat, bi forma", "Zuhaitzaren adarra bitan banatzen da, oreinaren adarra bezala. Adarren ikurraren lerroei jarraituz gero, Git grafo bateko bideak ikusiko dituzu, commiten lekuan puntuak dituztela. Ikurra eta koloreak Basoa diseinu-sistemaren parte dira.", "design"],
+      ["Git erabiltzeko zure modua", "Ireki terminalean erabiltzen duzun karpeta bat. Adarrek adarrak, urrunekoak eta tokiko aldaketak irakurtzen ditu zure Git bidez. Grafotik editorera edo terminalera joan zaitezke proiektua beste zerbitzu batera inportatu gabe.", "features"],
+      ["Kode irekiko proiektu independentea", "Mikel Garcíak Adar sortu eta kodea MIT lizentziarekin argitaratu zuen. Kodea, bide-orria eta bertsioen oharrak publikoak dira. Aldaketa bat proposatzeko, begiratu GitHubeko gaiak eta gehitu besteek errepika dezaketen adibide txiki bat.", "roadmap"],
+    ],
+    faq: [
+      ["Adarrek loturarik du GitKrakenekin?", "Adar proiektu independentea da. GitKrakenen erabiltzaile-esperientziak inspiratu zuen ikuspegi bisuala. Adarrek bere kodea, irudiak eta marka ditu. Ez du loturarik GitKrakenekin edo Axosoftekin."],
+      ["Adarrek Git biltegiak ostatatzen ditu?", "Adar mahaigaineko bezeroa da. Biltegia irekitzen duzun karpetan geratzen da. Zuk erabakitzen duzu urrunekoa non ostatatu eta zer zerbitzu konektatu kodea berrikusteko."],
+      ["Non daude bertsio ofizialak?", "adargit.com webguneko deskarga-atalak GitHubeko mikelgarciaurbina/adar biltegiaren bertsioetara darama. Egiaztatu sistema eragilea eta prozesadorea deskargatu aurretik."],
+      ["Nola lagundu dezaket?", "Jakinarazi errepika daitezkeen akatsak, hobetu dokumentazioa edo proposatu aldaketak GitHub bidez. Kendu datu pribatuak adibideetatik. Jakinarazi ahultasunak segurtasun-kanal pribatuaren bidez."],
+    ],
+    cta: "Ezagutu Adarren atzean dagoen proiektua",
+  },
+};

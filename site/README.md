@@ -61,6 +61,10 @@ Verify the domain `adargit.com` in [Search Console](https://search.google.com/se
 
 The Linux, Mac and Windows guides use the same layout as the comparisons. Their links open the download section with the requested platform selected, even when the reader is using another device. Regular homepage visits still select the current device.
 
+### Product pages
+
+Pricing, features, security and the project history share the translations in `src/i18n/product/` and the sources in `src/lib/product.ts`. Check the license, supported installers, network defaults and credential storage against the desktop app before updating `reviewed`. Keep the introduction in `identity.ts` aligned with both repository READMEs. The homepage, About page and text index use it directly.
+
 ### Git client comparisons
 
 The [client directory](https://adargit.com/git-client-alternatives) uses the same sources as the individual comparisons. When reviewing prices or features, check the links in `src/i18n/comparisons.ts` and update the three translations in `alternatives.ts`, `clients.ts` and `guides.ts` together. Advance `checkedOn` only after a source review. Use standard rates in the quoted currency and check billing periods, seat limits and renewal prices.
@@ -69,7 +73,7 @@ The directory filters official builds and ongoing commercial use with private re
 
 ### Text editions and AI search
 
-The canonical HTML includes the article, its questions and answers, and links to translations. The build also generates an experimental [llms.txt](https://adargit.com/llms.txt) index and a Markdown edition of each guide from the same copy. Each guide advertises its text edition with a `text/markdown` alternate link. These static files need no extra Worker or paid conversion service. Only HTML pages belong in the sitemap. The `_headers` file sets `noindex` on the text editions and index to avoid duplicate search results.
+The canonical HTML includes the article, its questions and answers, and links to translations. The build also generates an experimental [llms.txt](https://adargit.com/llms.txt) index and a Markdown edition of each guide and product page from the same copy. Each page advertises its text edition with a `text/markdown` alternate link. These static files need no extra Worker or paid conversion service. Only HTML pages belong in the sitemap. The `_headers` file sets `noindex` on the text editions and index to avoid duplicate search results.
 
 The wildcard in `robots.txt` allows search crawlers to read the public site and excludes the metrics endpoint. Cloudflare’s crawler policies are separate. Check **adargit.com → AI Crawl Control → Security** if search crawlers start receiving blocks. Publishing text editions does not guarantee citations or search rankings.
 

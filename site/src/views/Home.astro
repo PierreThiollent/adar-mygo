@@ -17,6 +17,8 @@ import { url, REPO_URL, SITE_URL } from '../lib/url';
 import { getReleases, getLatest, formatSize, type Asset } from '../lib/releases';
 import { chaptersFor } from '../lib/story';
 import { DEFAULT_LOCALE, LOCALES, absoluteUrl, formatDateIn, pageUrl, type Locale } from '../i18n/config';
+import { application, author, offer, latestReleaseUrl } from '../lib/product';
+import { identity } from '../i18n/product/identity';
 import { home } from '../i18n/home';
 import { ui } from '../i18n/ui';
 
@@ -64,25 +66,17 @@ const self = absoluteUrl('home', lang);
 // Structured data for search engines: Adar as a free developer application for the systems it has builds for.
 const jsonLd = JSON.stringify({
   '@context': 'https://schema.org',
-  '@type': 'SoftwareApplication',
-  '@id': SITE_URL + '#adar',
+  ...application,
   mainEntityOfPage: self,
-  name: 'Adar',
-  description: t.meta.description,
+  description: t.hero.lede,
   url: self,
   image: new URL('assets/og.jpg', SITE_URL).href,
   screenshot: new URL(screenshotWebp.src, self).href,
   inLanguage: 'en',
-  applicationCategory: 'DeveloperApplication',
-  applicationSubCategory: 'Git GUI',
   softwareRequirements: 'Git 2.26+',
-  operatingSystem: ['macOS (Apple Silicon)', 'Windows (x64)', 'Linux (x64)'],
-  isAccessibleForFree: true,
-  offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
-  license: `${REPO_URL}/blob/main/LICENSE`,
-  author: { '@type': 'Person', name: 'Mikel García' },
-  sameAs: [REPO_URL],
-  downloadUrl: latest?.url ?? `${REPO_URL}/releases/latest`,
+  offers: offer(lang),
+  author,
+  downloadUrl: latest?.url ?? latestReleaseUrl,
   ...(latest && { softwareVersion: latest.version }),
 }).replace(/</g, '\\u003c');
 ---
@@ -617,7 +611,7 @@ $ adar ~/code/shop</code></pre>
           <div class="dl__main">
             <div class="dl__icon" aria-hidden="true"><img src={url('assets/favicon.svg')} width="96" height="96" alt=""></div>
             <p class="eyebrow">{t.dawn.eyebrow}</p>
-            {!builds.length && <a class="btn btn--primary" href={`${REPO_URL}/releases/latest`}><Icon name="download" />{t.dawn.releasesLink}</a>}
+            {!builds.length && <a class="btn btn--primary" href={latestReleaseUrl}><Icon name="download" />{t.dawn.releasesLink}</a>}
             {builds.map((b) => <h3 data-os={b.os} set:html={t.dawn.card[b.os]} />)}
             <p class="dl__meta">{latest ? <><span>Adar {latest.version}</span><span>{formatDateIn(latest.date, lang)}</span></> : <span>{t.dawn.latest}</span>}</p>
             {several && (
@@ -692,6 +686,10 @@ $ adar ~/code/shop</code></pre>
           <p class="chapter__story" set:html={t.together.story} />
           <h2 id="oss-title" set:html={t.together.title} />
           <p>{t.together.text}</p>
+          <nav class="oss__product" aria-label={identity[lang].more}>
+            {(['about', 'features', 'pricing', 'security'] as const).map(key =>
+              <a class="link" href={pageUrl(key, lang)}>{identity[lang][key]}<Icon name="arrow-right" size={14}/></a>)}
+          </nav>
           <dl class="oss__stats">
             <div><dt>{t.together.stats[0]}</dt><dd>{latest?.version ?? '—'}</dd></div>
             <div><dt>{t.together.stats[1]}</dt><dd>{releases.length || '—'}</dd></div>

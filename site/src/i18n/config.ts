@@ -2,7 +2,7 @@
 // Spanish and Basque live under /es and /eu, with page slugs and anchors in their own language.
 import { url, SITE_URL } from '../lib/url';
 import { PLATFORMS, ROUTES, type Edition, type Locale, type PageKey } from './routes';
-export { isTutorial, EDITIONS, TUTORIAL_KEYS, type TutorialKey, type Edition, GUIDE_KEYS, LOCALES, ROUTES, type GuideKey, type Locale, type PageKey } from './routes';
+export { PRODUCT_KEYS, type ProductKey, isProduct, isTutorial, EDITIONS, TUTORIAL_KEYS, type TutorialKey, type Edition, GUIDE_KEYS, LOCALES, ROUTES, type GuideKey, type Locale, type PageKey } from './routes';
 export const DEFAULT_LOCALE: Locale = 'en';
 
 export const LOCALE_INFO: Record<Locale, { name: string; short: string; og: string; intl: string }> = {
@@ -28,6 +28,7 @@ export const ANCHORS = {
   practice: { en: 'practice', es: 'practica', eu: 'praktika' },
   steps: { en: 'steps', es: 'pasos', eu: 'urratsak' },
   commands: { en: 'commands', es: 'comandos', eu: 'komandoak' },
+  details: { en: 'details', es: 'detalles', eu: 'xehetasunak' },
   questions: { en: 'questions', es: 'preguntas', eu: 'galderak' },
   notifications: { en: 'notifications', es: 'notificaciones', eu: 'jakinarazpenak' },
   reminders: { en: 'reminders', es: 'recordatorios', eu: 'gogorarazleak' },

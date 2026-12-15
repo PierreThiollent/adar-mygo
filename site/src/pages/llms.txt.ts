@@ -1,5 +1,6 @@
 // An experimental index of public documentation, built from the same localized copy as the site.
-import { absoluteUrl, EDITIONS, isTutorial, LOCALES, LOCALE_INFO, markdownUrl } from '../i18n/config';
+import { product } from '../i18n/product';
+import { isProduct, absoluteUrl, EDITIONS, isTutorial, LOCALES, LOCALE_INFO, markdownUrl } from '../i18n/config';
 import { guides } from '../i18n/guides';
 import { home } from '../i18n/home';
 import { agents } from '../i18n/agents';
@@ -19,7 +20,8 @@ export function GET() {
       return link(title, absoluteUrl(page, lang), description);
     });
     for (const key of EDITIONS) {
-      const { title, description } = key === 'terminal' ? terminal[lang].meta
+      const { title, description } = isProduct(key) ? product[key][lang]
+        : key === 'terminal' ? terminal[lang].meta
         : key === 'library' ? library[lang]
         : isTutorial(key) ? tutorials[key].copy[lang]
         : guides[key][lang];

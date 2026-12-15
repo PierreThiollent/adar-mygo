@@ -1,14 +1,15 @@
 ---
-import { LOCALES, ROUTES, TUTORIAL_KEYS } from '../i18n/routes';
+import { LOCALES, ROUTES, TUTORIAL_KEYS, PRODUCT_KEYS, isProduct } from '../i18n/routes';
+import Product from '../views/Product.astro';
 import Library from '../views/Library.astro';
 import Tutorial from '../views/Tutorial.astro';
 
 export function getStaticPaths() {
-  const keys = [...TUTORIAL_KEYS, 'library'] as const;
+  const keys = [...PRODUCT_KEYS, ...TUTORIAL_KEYS, 'library'] as const;
   return keys.flatMap((page) => LOCALES.map((lang) => ({
     params: { lesson: ROUTES[page][lang] }, props: { page, lang },
   })));
 }
 const { page, lang } = Astro.props;
 ---
-{page === 'library' ? <Library lang={lang} /> : <Tutorial page={page} lang={lang} />}
+{isProduct(page) ? <Product page={page} lang={lang} /> : page === 'library' ? <Library lang={lang} /> : <Tutorial page={page} lang={lang} />}

@@ -1,5 +1,6 @@
 // Static, readable alternatives to the visual guides. Only the HTML URLs go into the sitemap.
-import { absoluteUrl, downloadUrl, formatDateIn, EDITIONS, LOCALES, ROUTES, type Edition, type GuideKey, isTutorial, type Locale } from '../../i18n/config';
+import { productText } from '../../lib/product';
+import { isProduct, absoluteUrl, downloadUrl, formatDateIn, EDITIONS, LOCALES, ROUTES, type Edition, type GuideKey, isTutorial, type Locale } from '../../i18n/config';
 import { clients, products } from '../../i18n/alternatives';
 import { checkedOn, comparisonPages, comparisonUI, names, sourcesFor, type Client } from '../../i18n/comparisons';
 import { ui } from '../../i18n/ui';
@@ -21,7 +22,8 @@ export function getStaticPaths() {
 const inline = (s: string) => plainText(s.replace(/<\/?code>/g, '`').replace(/<\/?i>/g, '*'));
 
 export function GET({ props: { page, lang } }: { props: Props }) {
-  const parts = page === 'library' ? libraryText(lang)
+  const parts = isProduct(page) ? productText(page, lang)
+    : page === 'library' ? libraryText(lang)
     : page === 'terminal' ? terminalText(lang)
     : isTutorial(page) ? tutorialText(page, lang) : guideText(page, lang);
   return new Response(parts.join('\n\n') + '\n', { headers: { 'Content-Type': 'text/markdown; charset=utf-8' } });

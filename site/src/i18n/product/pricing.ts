@@ -1,0 +1,100 @@
+import type { Translations } from './types';
+
+export const pricing: Translations = {
+  en: {
+    title: "Adar pricing · Free for private repositories and teams",
+    description: "Adar costs €0 for personal and commercial use. See what the MIT license covers and when a Git host or AI provider may charge you separately.",
+    heading: "How much does Adar cost?",
+    answer: "Adar is free for individuals and teams, including commercial work on private repositories. Everyone gets the same desktop app under the MIT license. There is no trial period or paid tier.",
+    caption: "No payment details or Adar account required.",
+    highlights: [
+      ["Public and private repositories", "Included"],
+      ["Personal and commercial use", "Included"],
+      ["All desktop features", "Included"],
+    ],
+    tableTitle: "What could still cost money?",
+    columns: ["What you use","Adar fee","What to expect"],
+    rows: [
+      ["Local Git","€0","Work on existing clones, stage lines, resolve conflicts and recover commits with your installed Git."],
+      ["Private repositories","€0","Your hosting provider manages access, storage and any subscription fees. Existing credentials still apply."],
+      ["Team reviews","€0 per seat","Adar charges nothing for the review inbox. Your organization decides who can read, comment or merge."],
+      ["Claude Code and Codex","€0 for the terminal","You install and authorize each agent separately. Its provider may charge for a subscription or usage. Adar includes no model credits."],
+    ],
+    detailTitle: "Two ways to use the same license",
+    sections: [
+      ["A team of ten with private repositories", "Ten developers can install Adar and work on the same private GitLab project for a combined Adar cost of €0 per month. Each developer needs project access. Adding an eleventh person does not change the price of Adar.", "inbox"],
+      ["One developer with two agents", "Create separate worktrees, start a terminal in each and review the patches locally. Adar adds no fee for extra sessions. Check the usage and concurrency limits of each agent before launching several jobs.", "parallel"],
+    ],
+    faq: [
+      ["Does Adar require a subscription or a license key?", "No. Download the build for your computer and open a repository. There is no activation step, trial countdown or card form."],
+      ["Can I use Adar for paid client work?", "Yes. The MIT license permits commercial use. Working on a private project with Adar does not change the license of that project."],
+      ["Can my company redistribute a modified build?", "The MIT license allows modification and distribution. Keep the copyright and permission notice in copies or substantial portions of Adar. Check the licenses of bundled dependencies as well."],
+      ["Do I need GitHub or an AI account?", "You can use a local repository without either. A private remote requires permission from its host. Only connect a review service or start an agent if you want to use it."],
+    ],
+    cta: "Open your first repository for free",
+  },
+  es: {
+    title: "Precios de Adar · Gratis para repositorios privados y equipos",
+    description: "Adar cuesta 0 € para uso personal y comercial. Consulta qué incluye la licencia MIT y qué costes dependen del alojamiento Git o de los agentes de IA.",
+    heading: "¿Cuánto cuesta Adar?",
+    answer: "Adar es gratis para particulares y equipos, también para uso comercial con repositorios privados. Todo el mundo usa la misma aplicación de escritorio bajo licencia MIT. No hay periodo de prueba ni plan de pago.",
+    caption: "Sin tarjeta ni cuenta de Adar.",
+    highlights: [
+      ["Repositorios públicos y privados", "Incluidos"],
+      ["Uso personal y comercial", "Incluido"],
+      ["Todas las funciones de escritorio", "Incluidas"],
+    ],
+    tableTitle: "¿Qué puede tener un coste adicional?",
+    columns: ["Qué utilizas","Coste de Adar","Qué incluye y de qué depende"],
+    rows: [
+      ["Git local","0 €","Trabaja con tus clones, prepara líneas, resuelve conflictos y recupera commits con el Git de tu equipo."],
+      ["Repositorios privados","0 €","Tu proveedor gestiona el acceso, el almacenamiento y las posibles cuotas. Puedes seguir usando tus credenciales habituales."],
+      ["Revisiones en equipo","0 € por usuario","Adar incluye la bandeja de revisiones. Tu organización decide quién puede leer, comentar o integrar cambios."],
+      ["Claude Code y Codex","0 € por la terminal","Instalas y autorizas cada agente por separado. Su proveedor puede cobrar por suscripción o consumo. Adar no incluye créditos para modelos."],
+    ],
+    detailTitle: "Dos formas de usar la misma licencia",
+    sections: [
+      ["Un equipo de diez personas con repositorios privados", "Diez personas pueden instalar Adar y trabajar en el mismo proyecto privado de GitLab por un total de 0 € al mes en licencias de Adar. Cada una necesita acceso al proyecto. Incorporar a otra persona no cambia ese coste.", "inbox"],
+      ["Una persona con dos agentes", "Crea worktrees separados, abre una terminal en cada uno y revisa los parches en local. Adar no cobra por sesiones adicionales. Consulta los límites de consumo y concurrencia de cada agente antes de lanzar varias tareas.", "parallel"],
+    ],
+    faq: [
+      ["¿Necesito una suscripción o una clave de licencia?", "No. Descarga la versión para tu equipo y abre un repositorio. No hay activación, límite de días ni formulario de pago."],
+      ["¿Puedo usar Adar en proyectos de pago para clientes?", "Sí. La licencia MIT permite el uso comercial. Trabajar en un proyecto privado con Adar no cambia la licencia de ese proyecto."],
+      ["¿Puede mi empresa redistribuir una versión modificada?", "La licencia MIT permite modificar y distribuir Adar. Conserva los avisos de autoría y permiso en las copias o porciones sustanciales del software. Revisa también las licencias de las dependencias incluidas."],
+      ["¿Necesito una cuenta de GitHub o de IA?", "Puedes trabajar en un repositorio local sin ninguna de las dos. Un remoto privado requiere permisos de su servidor. Conecta un servicio de revisiones o inicia un agente solo si quieres usarlo."],
+    ],
+    cta: "Abre tu primer repositorio gratis",
+  },
+  eu: {
+    title: "Adarren prezioak · Doan biltegi pribatuentzat eta taldeentzat",
+    description: "Adar doakoa da erabilera pertsonalerako eta komertzialerako. Ikusi zer hartzen duen MIT lizentziak eta zer kobra dezaketen kanpoko zerbitzuek.",
+    heading: "Zenbat balio du Adarrek?",
+    answer: "Adar doakoa da norbanakoentzat eta taldeentzat, baita biltegi pribatuetako lan komertzialerako ere. Denek mahaigaineko aplikazio bera erabiltzen dute MIT lizentziarekin. Ez dago proba-aldirik edo ordainpeko planik.",
+    caption: "Ez da txartelik edo Adar konturik behar.",
+    highlights: [
+      ["Biltegi publiko eta pribatuak", "Barne"],
+      ["Erabilera pertsonala eta komertziala", "Barne"],
+      ["Mahaigaineko funtzio guztiak", "Barne"],
+    ],
+    tableTitle: "Zerk izan dezake aparteko kostua?",
+    columns: ["Zer erabiltzen duzun","Adarren prezioa","Zer hartzen duen barne"],
+    rows: [
+      ["Tokiko Git","0 €","Erabili instalatuta duzun Git klonekin lan egiteko, lerroak prestatzeko, gatazkak ebazteko eta commitak berreskuratzeko."],
+      ["Biltegi pribatuak","0 €","Hornitzaileak kudeatzen ditu sarbidea, biltegiratzea eta harpidetza-kostuak. Ohiko kredentzialak erabil ditzakezu."],
+      ["Taldeko berrikuspenak","0 € erabiltzaileko","Adarrek berrikuspenen sarrera-ontzia barne hartzen du. Erakundeak erabakitzen du nork irakurri, iruzkindu edo bateratu dezakeen."],
+      ["Claude Code eta Codex","0 € terminalagatik","Agente bakoitza bereiz instalatu eta baimendu behar duzu. Hornitzaileak harpidetza edo erabilera kobra dezake. Adarrek ez dakar modeloetarako krediturik."],
+    ],
+    detailTitle: "Lizentzia bera erabiltzeko bi modu",
+    sections: [
+      ["Hamar laguneko taldea biltegi pribatuekin", "Hamar garatzailek Adar instalatu eta GitLabeko proiektu pribatu berean lan egin dezakete. Adarren lizentzien guztizkoa hileko 0 € da. Bakoitzak proiekturako sarbidea behar du. Beste pertsona bat gehitzeak ez du prezioa aldatzen.", "inbox"],
+      ["Garatzaile bat bi agenterekin", "Sortu worktree bereiziak, ireki terminal bat bakoitzean eta berrikusi adabakiak lokalean. Adarrek ez du saio gehigarriengatik kobratzen. Egiaztatu agente bakoitzaren erabilera eta aldiberekotasun mugak hainbat lan hasi aurretik.", "parallel"],
+    ],
+    faq: [
+      ["Harpidetza edo lizentzia-gakoa behar dut?", "Ez. Deskargatu zure ordenagailurako bertsioa eta ireki biltegi bat. Ez dago aktibaziorik, egun-mugarik edo ordainketa-inprimakirik."],
+      ["Adar erabil dezaket bezeroentzako ordainpeko lanetan?", "Bai. MIT lizentziak erabilera komertziala baimentzen du. Proiektu pribatu batean Adar erabiltzeak ez du proiektu horren lizentzia aldatzen."],
+      ["Enpresak aldatutako bertsioa banatu dezake?", "MIT lizentziak Adar aldatzea eta banatzea baimentzen du. Mantendu egile-eskubideen eta baimenaren oharrak kopietan edo softwarearen zati esanguratsuetan. Begiratu barne hartutako mendekotasunen lizentziak ere."],
+      ["GitHubeko edo AAko kontu bat behar dut?", "Tokiko biltegi batean biak gabe lan egin dezakezu. Urruneko biltegi pribatu batek zerbitzariaren baimenak eskatzen ditu. Konektatu berrikuspen-zerbitzua edo abiarazi agentea erabili nahi baduzu soilik."],
+    ],
+    cta: "Ireki lehen biltegia doan",
+  },
+};

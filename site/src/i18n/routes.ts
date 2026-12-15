@@ -7,7 +7,12 @@ export const GUIDE_KEYS = ['freeGit', 'alternatives', 'githubDesktop', 'sourcetr
 export type GuideKey = (typeof GUIDE_KEYS)[number];
 export const TUTORIAL_KEYS = ['parallel', 'aiReview', 'since', 'cleanup', 'inbox', 'partial', 'undo', 'conflicts', 'history'] as const;
 export type TutorialKey = (typeof TUTORIAL_KEYS)[number];
-export const EDITIONS = [...GUIDE_KEYS, ...TUTORIAL_KEYS, 'terminal', 'library'] as const;
+export const PRODUCT_KEYS = ['pricing', 'features', 'security', 'about'] as const;
+export type ProductKey = (typeof PRODUCT_KEYS)[number];
+export function isProduct(key: Edition): key is ProductKey {
+  return PRODUCT_KEYS.some(page => page === key);
+}
+export const EDITIONS = [...PRODUCT_KEYS, ...GUIDE_KEYS, ...TUTORIAL_KEYS, 'terminal', 'library'] as const;
 export type Edition = (typeof EDITIONS)[number];
 export function isTutorial(key: Edition): key is TutorialKey {
   return TUTORIAL_KEYS.some(page => page === key);
@@ -15,6 +20,10 @@ export function isTutorial(key: Edition): key is TutorialKey {
 export type PageKey = 'home' | 'agents' | 'roadmap' | 'design' | Edition;
 export const ROUTES: Record<PageKey, Record<Locale, string>> = {
   home: { en: '', es: 'es', eu: 'eu' },
+  pricing: { en: 'pricing', es: 'es/precios', eu: 'eu/prezioak' },
+  features: { en: 'features', es: 'es/funcionalidades', eu: 'eu/ezaugarriak' },
+  security: { en: 'security', es: 'es/seguridad', eu: 'eu/segurtasuna' },
+  about: { en: 'about', es: 'es/sobre-adar', eu: 'eu/adarri-buruz' },
   library: { en: 'guides', es: 'es/guias', eu: 'eu/gidak' },
   parallel: { en: 'run-multiple-claude-code-sessions', es: 'es/varias-sesiones-claude-code', eu: 'eu/claude-code-saioak-paraleloan' },
   aiReview: { en: 'review-ai-generated-code', es: 'es/revisar-codigo-generado-por-ia', eu: 'eu/aak-sortutako-kodea-berrikusi' },

@@ -1,5 +1,6 @@
 // Landing page copy in English, Spanish and Basque. Strings may contain trusted inline HTML (set:html).
 // The app's own interface is English, so the illustrations of it (menus, diffs, the terminal) stay English.
+import { identity } from './product/identity';
 import type { Locale } from './config';
 
 const en = {
@@ -10,7 +11,7 @@ const en = {
   hero: {
     newIn: 'New in', latest: 'Latest release', whatsNew: 'What’s new',
     title: 'Your Git branches, <span class="serif">at a glance.</span>',
-    lede: 'Adar is a visual Git client for public and private repositories. Follow a branch through the commit graph, stage the lines you want and review what your teammates or coding agents changed.',
+    lede: identity.en.summary,
     agents: 'Working with AI agents',
     download: 'Download Adar', star: 'View on GitHub',
     fine: 'Free &amp; open source · MIT · No account · No telemetry',
@@ -165,7 +166,7 @@ const es: HomeContent = {
   hero: {
     newIn: 'Nuevo en', latest: 'Última versión', whatsNew: 'Novedades',
     title: 'Tus ramas de Git, <span class="serif">de un vistazo.</span>',
-    lede: 'Adar es un cliente visual de Git para repositorios públicos y privados. Sigue una rama en el grafo de commits, elige qué líneas incluir y revisa los cambios de tu equipo o de tus agentes de IA.',
+    lede: identity.es.summary,
     agents: 'Trabajar con agentes de IA',
     download: 'Descargar Adar', star: 'Ver en GitHub',
     fine: 'Gratis y de código abierto · MIT · Sin cuenta · Sin telemetría',
@@ -317,7 +318,7 @@ const eu: HomeContent = {
   hero: {
     newIn: 'Berria:', latest: 'Azken bertsioa', whatsNew: 'Berritasunak',
     title: 'Zure Git adarrak, <span class="serif">begi-bistan.</span>',
-    lede: 'Adar biltegi publiko zein pribatuetarako Git bezero bisuala da. Jarraitu adar baten ibilbidea commit-grafoan, aukeratu zein lerro sartu commitean eta berrikusi taldekideen edo AAko agenteen aldaketak.',
+    lede: identity.eu.summary,
     agents: 'AA agenteekin lan egin',
     download: 'Deskargatu Adar', star: 'Ikusi GitHuben',
     fine: 'Doakoa eta kode irekikoa · MIT · Konturik gabe · Telemetriarik gabe',

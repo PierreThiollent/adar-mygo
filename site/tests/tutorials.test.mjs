@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { LOCALES, ROUTES, TUTORIAL_KEYS } from '../src/i18n/routes.ts';
+import { LOCALES, ROUTES, TUTORIAL_KEYS, PRODUCT_KEYS } from '../src/i18n/routes.ts';
 
 const site = new URL(process.env.SITE_URL || 'https://adargit.com/').href.replace(/\/?$/, '/');
 const file = path => new URL('../dist/' + path, import.meta.url);
@@ -109,10 +109,10 @@ test('each practical guide has matching examples and references in HTML and Mark
   }
 });
 
-test('every internal guide link and fragment resolves within its own language', () => {
+test('every internal guide and product page link or fragment resolves within its own language', () => {
   for (const lang of LOCALES) {
     const routes = new Map(Object.values(ROUTES).map(r => [new URL(r[lang], site).pathname, r[lang]]));
-    for (const key of ['library', 'agents', ...topics]) {
+    for (const key of ['library', 'agents', ...topics, ...PRODUCT_KEYS]) {
       const path = ROUTES[key][lang];
       const page = read(path + '.html');
       const body = page.match(/<main\b.*?<\/main>/s)[0];
@@ -124,6 +124,10 @@ test('every internal guide link and fragment resolves within its own language', 
         if (dest.href === site + 'adar-lab.bundle') {
           assert.ok(existsSync(file('adar-lab.bundle')));
           assert.ok(read('markdown/' + path + '.md').includes(dest.href));
+          continue;
+        }
+        if (PRODUCT_KEYS.includes(key) && dest.href === site + 'markdown/' + path + '.md') {
+          assert.ok(existsSync(file('markdown/' + path + '.md')));
           continue;
         }
         const target = routes.get(dest.pathname);

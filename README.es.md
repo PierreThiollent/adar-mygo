@@ -5,11 +5,13 @@
 <h1 align="center">Adar</h1>
 
 <p align="center">
-  <b>Cliente visual de Git gratuito y de código abierto para macOS, Windows y Linux.</b><br>
+  <b>Adar es un cliente visual de Git gratuito y de código abierto para macOS, Windows y Linux, pensado para desarrolladores que trabajan con Git, pull requests y agentes de IA como Claude Code y Codex.</b><br>
   GitHub, GitLab, Bitbucket, Azure DevOps o tu propio servidor.
 </p>
 
 <p align="center"><a href="https://adargit.com/es">adargit.com</a> · <a href="https://adargit.com/es/hoja-de-ruta">Hoja de ruta</a> · <a href="README.md">Read in English</a></p>
+
+[Funciones](https://adargit.com/es/funcionalidades) · [Precios](https://adargit.com/es/precios) · [Seguridad y privacidad](https://adargit.com/es/seguridad) · [Sobre Adar](https://adargit.com/es/sobre-adar)
 
 > *Adar* significa **rama** —y también **cuerna**— en euskera. El logo es las dos cosas: una cornamenta dibujada con carriles de git.
 

@@ -730,3 +730,6 @@ html:not(.no-js) .term__example { position: absolute; clip-path: inset(50%); wid
   .oss__stats > div:nth-child(3) { border-left: 0; }
   .oss__stats > div:nth-child(n + 3) { border-top: 1px solid var(--line); }
 }
+
+.oss__product { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-top: 20px; font-size: var(--text-sm); }
+.oss__product a { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }

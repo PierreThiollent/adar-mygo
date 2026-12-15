@@ -5,7 +5,7 @@
 <h1 align="center">Adar</h1>
 
 <p align="center">
-  <b>Free, open-source Git GUI for macOS, Windows and Linux.</b><br>
+  <b>Adar is a free, open-source Git GUI for macOS, Windows and Linux, built for developers working with Git, pull requests and AI coding agents like Claude Code and Codex.</b><br>
   GitHub, GitLab, Bitbucket, Azure DevOps or your own server.
 </p>
 
@@ -16,6 +16,8 @@
 </p>
 
 <p align="center"><a href="https://adargit.com">adargit.com</a> · <a href="https://adargit.com/roadmap">Roadmap</a> · <a href="README.es.md">Leer en castellano</a></p>
+
+[Features](https://adargit.com/features) · [Pricing](https://adargit.com/pricing) · [Security and privacy](https://adargit.com/security) · [About Adar](https://adargit.com/about)
 
 > *Adar* means **branch** — and **antler** — in Basque (euskara). The logo is both: antlers drawn with git lanes.
 
