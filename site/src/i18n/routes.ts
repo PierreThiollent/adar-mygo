@@ -3,7 +3,7 @@ export const LOCALES = ['en', 'es', 'eu'] as const;
 export type Locale = (typeof LOCALES)[number];
 export const PLATFORMS = ['linux', 'mac', 'win'] as const;
 export type Platform = (typeof PLATFORMS)[number];
-export const GUIDE_KEYS = ['freeGit', 'githubDesktop', 'sourcetree', 'comparison', 'worktrees', 'recovery', ...PLATFORMS] as const;
+export const GUIDE_KEYS = ['freeGit', 'alternatives', 'githubDesktop', 'sourcetree', 'comparison', 'worktrees', 'recovery', ...PLATFORMS] as const;
 export type GuideKey = (typeof GUIDE_KEYS)[number];
 export type PageKey = 'home' | 'agents' | 'terminal' | 'roadmap' | 'design' | GuideKey;
 export const ROUTES: Record<PageKey, Record<Locale, string>> = {
@@ -12,6 +12,7 @@ export const ROUTES: Record<PageKey, Record<Locale, string>> = {
   linux: { en: 'git-gui-for-linux', es: 'es/interfaz-git-para-linux', eu: 'eu/git-interfazea-linuxerako' },
   mac: { en: 'git-client-for-mac', es: 'es/cliente-git-para-mac', eu: 'eu/git-bezeroa-macerako' },
   win: { en: 'git-gui-for-windows', es: 'es/interfaz-git-para-windows', eu: 'eu/git-interfazea-windowserako' },
+  alternatives: { en: 'git-client-alternatives', es: 'es/alternativas-clientes-git', eu: 'eu/git-bezeroen-alternatibak' },
   githubDesktop: { en: 'github-desktop-alternative', es: 'es/alternativa-a-github-desktop', eu: 'eu/github-desktopen-alternatiba' },
   sourcetree: { en: 'sourcetree-alternative', es: 'es/alternativa-a-sourcetree', eu: 'eu/sourcetreeren-alternatiba' },
   freeGit: { en: 'free-git-client', es: 'es/cliente-git-gratis', eu: 'eu/doako-git-bezeroa' },

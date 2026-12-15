@@ -1,13 +1,16 @@
 ---
 // Use the same screenshot frame, steps and download controls as the agents and terminal pages.
-import { Picture } from 'astro:assets';
+import GuideShot from '../components/GuideShot.astro';
+import ClientDirectory from '../components/ClientDirectory.astro';
+import { checkedOn, comparisonUI, names, sourcesFor, type Client } from '../i18n/comparisons';
+import { clients } from '../i18n/alternatives';
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
 import review from '../assets/review.png';
 import graph from '../assets/screenshot.png';
 import worktrees from '../assets/worktrees.png';
 import recovery from '../assets/recover.png';
-import { absoluteUrl, anchor, downloadUrl, markdownUrl, pageUrl, type GuideKey, type Locale } from '../i18n/config';
+import { absoluteUrl, anchor, downloadUrl, formatDateIn, markdownUrl, pageUrl, type GuideKey, type Locale } from '../i18n/config';
 import { examples, guides, guideUI, plainText } from '../i18n/guides';
 import { home } from '../i18n/home';
 import { ui } from '../i18n/ui';
@@ -22,12 +25,18 @@ const t = guides[page][lang];
 const labels = guideUI[lang];
 const hero = home[lang].hero;
 const table = 'table' in t ? t.table : null;
+const directory = 'directory' in t ? t.directory : null;
+const compare = !!(table || directory);
+const copy = comparisonUI(lang);
+const products: Client[] = table ? ['adar', table.client] : directory ? clients : [];
+const sources = sourcesFor(lang);
 const terminal = 'terminal' in t ? t.terminal : null;
 const screenshot = {
-  comparison: graph, worktrees, recovery, githubDesktop: review, sourcetree: worktrees, freeGit: graph,
+  alternatives: review, comparison: graph, worktrees, recovery, githubDesktop: review, sourcetree: worktrees, freeGit: graph,
   linux: worktrees, mac: graph, win: review,
 }[page];
 const windowLabel = screenshot === graph ? 'demo — main' : screenshot === review ? 'booking-web — #42' : 'booking-web — main';
+const shot = { page, screenshot, windowLabel, alt: t.alt, caption: t.caption, isWorktree: screenshot === worktrees, lazy: compare };
 const example = page === 'worktrees' || page === 'recovery' ? examples[page] : null;
 const canonical = absoluteUrl(page, lang);
 const download = downloadUrl(page, lang);
@@ -41,7 +50,13 @@ const article = JSON.stringify({
   hasPart: t.questions.map(([name, answer]) => ({
     '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text: plainText(answer) },
   })),
-  ...(table && { citation: table.sources.map(([, href]) => href) }),
+  ...(compare && {
+    dateModified: checkedOn,
+    citation: products.flatMap((id) => sources[id].map(([, href]) => href)),
+    mentions: products.filter((id) => id !== 'adar').map((id) => ({
+      '@type': 'SoftwareApplication', name: names[id], url: sources[id][0][1],
+    })),
+  }),
   image: new URL(screenshot.src, SITE_URL).href,
   author: { '@type': 'Organization', name: 'Adar', url: SITE_URL },
 }).replace(/</g, '\\u003c');
@@ -49,52 +64,80 @@ const article = JSON.stringify({
 <Base lang={lang} page={page} title={t.title} description={t.description}>
   <link slot="head" rel="alternate" type="text/markdown" href={markdownUrl(page, lang)} />
   <script slot="head" type="application/ld+json" is:inline set:html={article} />
-  <main class="guide" id="main" tabindex="-1">
+  <main class:list={['guide', { 'guide--compare': compare }]} id="main" tabindex="-1">
     <section class="ag-hero" aria-labelledby="guide-title">
       <div class="wrap ag-hero__inner">
         <p class="eyebrow rise">{ui[lang].guides[page]}</p>
         <h1 id="guide-title" class="rise" style="--delay:80ms" set:html={t.heading} />
         <p class="ag-hero__lede rise" style="--delay:160ms">{t.intro}</p>
+        {table && (
+          <div class="guide-picks rise" style="--delay:200ms">
+            {table.picks.map((reason, i) => (
+              <div>
+                <h2>{copy.choose(i === 0 ? 'Adar' : names[table.client])}</h2>
+                <p>{reason}</p>
+              </div>
+            ))}
+          </div>
+        )}
         <div class="ag-hero__ctas rise" style="--delay:240ms">
-          <a class="btn btn--primary btn--lg" href={download}><Icon name="download" />{hero.download}</a>
-          <a class="btn btn--ghost btn--lg" href={`#${anchor(table ? 'compare' : 'how', lang)}`}><Icon name="arrow-down" />{t.jump}</a>
+          {compare ? (
+            <>
+              <a class="btn btn--primary btn--lg" href={`#${anchor('compare', lang)}`}><Icon name="arrow-down" />{t.jump}</a>
+              <a class="btn btn--ghost btn--lg" href={download}><Icon name="download" />{hero.download}</a>
+            </>
+          ) : (
+            <>
+              <a class="btn btn--primary btn--lg" href={download}><Icon name="download" />{hero.download}</a>
+              <a class="btn btn--ghost btn--lg" href={`#${anchor('how', lang)}`}><Icon name="arrow-down" />{t.jump}</a>
+            </>
+          )}
         </div>
       </div>
-      <div class="wrap">
-        <figure class="shot ag-shot rise" style="--delay:320ms">
-          <div class="shot__glow" aria-hidden="true"></div>
-          <a class:list={['shot__frame', { 'shot--worktrees': screenshot === worktrees }]} href={screenshot.src} data-shot-for={page}>
-            <div class="shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>{windowLabel}</span></div>
-            <Picture src={screenshot} formats={['avif', 'webp']} widths={[720, 1080, 1440]}
-              sizes={`${terminal || screenshot === worktrees ? '(max-width: 600px) 200vw, ' : ''}(max-width: 1240px) calc(100vw - 32px), 1180px`}
-              loading="eager" fetchpriority="high" decoding="async" alt={t.alt} />
-          </a>
-          <figcaption class="ag-caption">{t.caption}</figcaption>
-        </figure>
-      </div>
+      {!compare && <div class="wrap"><GuideShot {...shot} /></div>}
     </section>
 
-    {table && (
-      <section class="section" id={anchor('compare', lang)} aria-labelledby="compare-title">
+    {compare && (
+      <section class="section guide-matrix" id={anchor('compare', lang)} aria-labelledby="compare-title">
         <div class="wrap">
-          <header class="section-head section-head--center">
-            <p class="eyebrow">{labels.compare}</p>
-            <h2 id="compare-title" set:html={table.title} />
-          </header>
-          <div class="guide-compare card">
-            <table aria-labelledby="compare-title">
-              <thead><tr><th scope="col">{table.feature}</th><th scope="col">Adar</th><th scope="col">{table.product}</th></tr></thead>
-              <tbody>
-                {table.rows.map(([feature, adar, other]) => (
-                  <tr><th scope="row">{feature}</th><td>{adar}</td><td>{other}</td></tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p class="guide-sources">
-            {table.checked}
-            {table.sources.map(([label, href]) => <a class="link" href={href}>{label}</a>)}
-          </p>
+          {table && (
+            <>
+              <header class="section-head">
+                <h2 id="compare-title" set:html={table.title} />
+                <a class="ag-next__link" href={pageUrl('alternatives', lang)}>{copy.seeAll}<Icon name="arrow-right" size={16} /></a>
+              </header>
+              <div class="guide-compare card">
+                <table aria-labelledby="compare-title">
+                  <thead><tr><th scope="col">{copy.feature}</th><th scope="col">Adar</th><th scope="col">{names[table.client]}</th></tr></thead>
+                  <tbody>
+                    {table.rows.map(([feature, adar, other]) => (
+                      <tr>
+                        <th scope="row">{feature}</th>
+                        <td><span class="directory-key" aria-hidden="true">Adar</span>{adar}</td>
+                        <td><span class="directory-key" aria-hidden="true">{names[table.client]}</span>{other}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+          {directory && (
+            <>
+              <h2 class="visually-hidden" id="compare-title">{labels.compare}</h2>
+              <ClientDirectory lang={lang} />
+              <p class="directory-method">{directory.method}</p>
+            </>
+          )}
+          <details class="guide-sources">
+            <summary>{copy.checked} <time datetime={checkedOn}>{formatDateIn(checkedOn, lang)}</time></summary>
+            {products.map((id) => (
+              <div>
+                <strong>{names[id]}</strong>
+                {sources[id].map(([label, href]) => <a class="link" href={href}>{label}</a>)}
+              </div>
+            ))}
+          </details>
         </div>
       </section>
     )}
@@ -104,16 +147,19 @@ const article = JSON.stringify({
         <header class="section-head section-head--center">
           <h2 id="steps-title" set:html={t.stepsTitle} />
         </header>
-        <ol class="ag-steps">
-          {t.steps.map(([title, text, control], i) => (
-            <li class="ag-step card reveal" style={`--delay:${i * 70}ms;--c:var(--lane-${i + 1})`}>
-              <span class="ag-step__n mono" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
-              <h3>{title}</h3>
-              <p set:html={text} />
-              <span class="ag-step__ui mono" lang="en">{control}</span>
-            </li>
-          ))}
-        </ol>
+        <div class:list={{ 'guide-demo': compare }}>
+          {compare && <GuideShot {...shot} />}
+          <ol class="ag-steps">
+            {t.steps.map(([title, text, control], i) => (
+              <li class="ag-step card reveal" style={`--delay:${i * 70}ms;--c:var(--lane-${i + 1})`}>
+                <span class="ag-step__n mono" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+                <h3>{title}</h3>
+                <p set:html={text} />
+                <span class="ag-step__ui mono" lang="en">{control}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
         <a class="ag-next__link" href={pageUrl(t.related[0], lang)}>{t.related[1]}<Icon name="arrow-right" size={16} /></a>
       </div>
     </section>

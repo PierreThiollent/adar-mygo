@@ -1,0 +1,76 @@
+---
+import { alternatives, clients, products, systems } from '../i18n/alternatives';
+import { names, comparisonPages } from '../i18n/comparisons';
+import { pageUrl, type Locale } from '../i18n/config';
+import { ui } from '../i18n/ui';
+import Icon from './Icon.astro';
+
+interface Props { lang: Locale }
+const { lang } = Astro.props;
+const { filters: [system, all, free, count], headings, rows, more } = alternatives[lang].directory;
+---
+<div class="directory">
+  <div class="directory-filters" hidden>
+    <fieldset>
+      <legend class="visually-hidden">{system}</legend>
+      {[all, ...systems].map((label, i) => (
+        <label>
+          <input type="radio" name="system" value={i ? label : ''} checked={!i} aria-controls="clients" />
+          <span>{label}</span>
+        </label>
+      ))}
+    </fieldset>
+    <label class="directory-free"><input type="checkbox" aria-controls="clients" />{free}</label>
+    <output class="mono" aria-live="polite" aria-atomic="true">
+      <span class="visually-hidden">{count} </span><b>{clients.length}</b> / {clients.length}
+    </output>
+  </div>
+  <div class="card directory-table">
+    <table id="clients" aria-labelledby="compare-title">
+      <thead><tr>{headings.map((label) => <th scope="col">{label}</th>)}</tr></thead>
+      <tbody>
+        {clients.map((client) => {
+          const [fit, ...details] = rows[client];
+          const { systems, free } = products[client];
+          return (
+            <tr data-systems={systems.join(' ')} data-free={String(free)}>
+              <th scope="row">
+                <strong>{names[client]}</strong>
+                <span>{fit}</span>
+                <small class="mono">{systems.join(' · ')}</small>
+              </th>
+              {details.map((text, i) => <td><span class="directory-key" aria-hidden="true">{headings[i + 1]}</span>{text}</td>)}
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  </div>
+  <nav class="directory-links" aria-label={more}>
+    {comparisonPages.map((key) => (
+      <a href={pageUrl(key, lang)}>{ui[lang].guides[key]}<Icon name="arrow-right" size={16} /></a>
+    ))}
+  </nav>
+</div>
+
+<script>
+  // No filters until JS is available. The static table always contains every client.
+  const filters = document.querySelector<HTMLElement>('.directory-filters');
+  if (filters) {
+    const rows = document.querySelectorAll<HTMLTableRowElement>('#clients tbody tr');
+    const update = () => {
+      const os = filters.querySelector<HTMLInputElement>('input[type=radio]:checked')?.value;
+      const free = filters.querySelector<HTMLInputElement>('input[type=checkbox]')?.checked;
+      let shown = 0;
+      for (const row of rows) {
+        row.hidden = (!!os && !row.dataset.systems?.split(' ').includes(os)) || (!!free && row.dataset.free !== 'true');
+        if (!row.hidden) shown++;
+      }
+      filters.querySelector('output b')!.textContent = String(shown);
+    };
+    filters.addEventListener('change', update);
+    window.addEventListener('pageshow', update);
+    update();
+    filters.hidden = false;
+  }
+</script>

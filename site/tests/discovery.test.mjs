@@ -73,3 +73,70 @@ test('every platform guide points to the right localized installer selector', ()
     }
   }
 });
+
+const comparisons = {
+  githubDesktop: 'GitHub Desktop',
+  sourcetree: 'Sourcetree',
+  comparison: 'GitKraken Desktop',
+};
+const comparisonAnchors = { en: 'comparison', es: 'comparativa', eu: 'alderaketa' };
+const main = (page) => page.match(/<main\b.*?<\/main>/s)[0];
+
+test('the seven-client guide includes the full table before filtering, with matching localized links', () => {
+  for (const lang of LOCALES) {
+    const path = ROUTES.alternatives[lang];
+    const page = main(html(path));
+    const md = read('markdown/' + path + '.md');
+    const rows = [...page.matchAll(/<tr data-systems="([^"]+)" data-free="(true|false)">\s*<th scope="row">\s*<strong>([^<]+)<\/strong>/g)];
+    assert.deepEqual(rows.map(m => m[3]), ['Adar', 'Fork', 'GitHub Desktop', 'GitKraken Desktop', 'SmartGit', 'Sourcetree', 'Tower']);
+    assert.deepEqual(rows.filter(m => m[1].includes('Linux')).map(m => m[3]), ['Adar', 'GitKraken Desktop', 'SmartGit']);
+    assert.deepEqual(rows.filter(m => m[2] === 'true').map(m => m[3]), ['Adar', 'GitHub Desktop', 'Sourcetree']);
+    for (const [, platforms, , client] of rows) {
+      assert.ok(md.includes('## ' + client + '\n'));
+      assert.ok(md.includes(platforms.split(' ').join(' · ')));
+    }
+    for (const [key, name] of Object.entries(comparisons)) {
+      const pair = ROUTES[key][lang];
+      const detail = main(html(pair));
+      const text = read('markdown/' + pair + '.md');
+      for (const [content, markdown, dest] of [[page, md, pair], [detail, text, path]]) {
+        const link = new URL(dest, site);
+        assert.ok(content.includes('href="' + link.pathname + '"'));
+        assert.ok(markdown.includes('](' + link.href + ')'));
+      }
+      const picks = detail.match(/<div class="guide-picks.*?<\/div>\s*<\/div>/s)[0];
+      const choices = [...picks.matchAll(/<h2>(.*?)<\/h2>\s*<p>(.*?)<\/p>/gs)];
+      assert.equal(choices.length, 2);
+      assert.ok(choices[0][1].includes('Adar') && choices[1][1].includes(name));
+      for (const [, title, reason] of choices) assert.ok(text.includes(plain(title)) && text.includes(plain(reason)));
+      assert.ok(detail.indexOf(picks) < detail.indexOf('<table'));
+    }
+  }
+});
+
+test('comparison criteria, citations and review date agree across HTML, Markdown and JSON-LD', () => {
+  for (const lang of LOCALES) {
+    for (const key of ['alternatives', ...Object.keys(comparisons)]) {
+      const path = ROUTES[key][lang];
+      const htmlPage = html(path);
+      const page = main(htmlPage);
+      const article = schema(htmlPage);
+      const md = read('markdown/' + path + '.md');
+      const anchor = comparisonAnchors[lang];
+      assert.ok(page.includes('href="#' + anchor + '"') && page.includes('id="' + anchor + '"'));
+      assert.ok(page.includes('<time datetime="' + article.dateModified + '">'));
+      assert.equal(article.mentions.length, key === 'alternatives' ? 6 : 1);
+      const sources = page.match(/<details class="guide-sources".*?<\/details>/s)[0];
+      const links = [...sources.matchAll(/href="([^"]+)"/g)].map(m => m[1]);
+      assert.ok(links.length >= 5);
+      assert.deepEqual(links, article.citation);
+      for (const link of links) assert.ok(link.startsWith('https://') && md.includes('](' + link + ')'), link);
+      const cells = [...page.matchAll(/<td>(.*?)<\/td>/gs)];
+      assert.ok(cells.length >= 14);
+      for (const [, cell] of cells) {
+        const text = plain(cell.replace(/<span[^>]*>.*?<\/span>/s, '')).trim();
+        assert.ok(text && md.includes(text), path + ' → ' + text);
+      }
+    }
+  }
+});

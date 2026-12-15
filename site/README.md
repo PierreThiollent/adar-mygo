@@ -54,6 +54,12 @@ Verify the domain `adargit.com` in [Search Console](https://search.google.com/se
 
 The Linux, Mac and Windows guides use the same layout as the comparisons. Their links open the download section with the requested platform selected, even when the reader is using another device. Regular homepage visits still select the current device.
 
+### Git client comparisons
+
+The [client directory](https://adargit.com/git-client-alternatives) uses the same sources as the individual comparisons. When reviewing prices or features, check the links in `src/i18n/comparisons.ts` and update the three translations in `alternatives.ts`, `clients.ts` and `guides.ts` together. Advance `checkedOn` only after a source review. Use standard rates in the quoted currency and check billing periods, seat limits and renewal prices.
+
+The directory filters official builds and ongoing commercial use with private remotes. Keep the `products` flags in `alternatives.ts` aligned with those criteria. The initial HTML and Markdown include every row. The site tests compare the rendered tables, questions, links and citations across formats.
+
 ### Text editions and AI search
 
 The canonical HTML includes the article, its questions and answers, and links to translations. The build also generates an experimental [llms.txt](https://adargit.com/llms.txt) index and a Markdown edition of each guide from the same copy. Each guide advertises its text edition with a `text/markdown` alternate link. These static files need no extra Worker or paid conversion service. Only HTML pages belong in the sitemap. The `_headers` file sets `noindex` on the text editions and index to avoid duplicate search results.

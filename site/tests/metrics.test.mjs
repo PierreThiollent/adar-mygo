@@ -45,6 +45,8 @@ test('one normalized point for each view, call to action and installer click', (
   }
   assert.equal(send('view,sourcetree,eu,internal,-')[1].length, 1);
   assert.equal(send('cta,freeGit,en,direct,-')[1].length, 1);
+  assert.deepEqual(send('download,alternatives,eu,chatgpt,appimage')[1][0].blobs,
+    ['download', 'alternatives', 'eu', 'chatgpt', 'appimage', 'linux']);
 });
 
 test('rejects unknown values, other origins and mismatched metrics', () => {

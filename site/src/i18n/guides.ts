@@ -1,5 +1,7 @@
 // The app's own controls stay in English. Headings, step text and answers may contain trusted inline HTML.
 import { githubDesktop, sourcetree, freeGit } from './clients';
+import type { ComparisonPage } from './comparisons';
+import { alternatives } from './alternatives';
 import { linux, mac, win } from './platforms';
 import type { GuideKey, Locale, PageKey } from './config';
 
@@ -20,11 +22,9 @@ export interface Guide {
 export interface Comparison extends Guide {
   table: {
     title: string;
-    feature: string;
+    client: ComparisonPage;
+    picks: [adar: string, other: string];
     rows: [feature: string, adar: string, other: string][];
-    checked: string;
-    product: string;
-    sources: [label: string, href: string][];
   };
 }
 interface Tutorial extends Guide {
@@ -37,34 +37,32 @@ export const guideUI = {
   eu: { questions: 'Ohiko galderak', terminal: 'Terminalean', compare: 'Alderatu Git bezeroak' },
 } satisfies Record<Locale, unknown>;
 
-function gitKrakenSources(pricing: string, worktrees: string, launchpad: string): Comparison['table']['sources'] {
-  return [
-    [pricing, 'https://www.gitkraken.com/pricing'],
-    [worktrees, 'https://help.gitkraken.com/gitkraken-desktop/worktrees/'],
-    [launchpad, 'https://help.gitkraken.com/gitkraken-desktop/gitkraken-launchpad/'],
-  ];
-}
-
 const comparison: Record<Locale, Comparison> = {
   en: {
     title: 'Free GitKraken alternative for private repositories | Adar',
-    description: 'Compare Adar and GitKraken Desktop for private remotes, Git worktrees and code review. Try Adar with an existing clone on macOS, Windows or Linux.',
+    description: 'Adar works with private remotes for free. Compare GitKraken Desktop plans, worktrees, agent sessions and pull request reviews, then try your existing clone.',
     heading: 'A free alternative <span class="serif">to GitKraken.</span>',
-    intro: 'Already have a private repository on your machine? Open its folder in Adar. You get a visual commit graph, line staging and pull request reviews with no Adar account or subscription.',
+    intro: 'Adar is a free, open-source Git client for private repositories. Open your existing clone with the SSH keys or credentials you already use in the terminal.',
     jump: 'Compare features',
     alt: 'Adar showing a commit graph with branch labels, a branch list on the left and a staging panel on the right.',
     caption: 'Drag one branch label onto another to choose a merge or a rebase. Select a file on the right to stage individual lines.',
     table: {
-      title: 'Adar and <span class="serif">GitKraken Desktop.</span>',
-      feature: 'Workflow',
-      rows: [
-        ['Local and public repositories', 'Free, with source code under the MIT license.', 'Included in the free Community plan.'],
-        ['Private remotes', 'Free for repositories your Git credentials can access.', 'Access to private remotes requires a paid plan.'],
-        ['Git worktrees', 'Each folder opens in a tab. Review uncommitted changes against a base branch.', 'Create, switch, lock and remove worktrees in the left panel.'],
-        ['Across projects', 'The Reviews inbox follows pull requests in your open repositories.', 'Launchpad brings together pull requests, issues and work in progress for a workspace or team.'],
+      client: 'comparison', title: 'Adar and <span class="serif">GitKraken Desktop.</span>',
+      picks: [
+        'You want to review a private branch before anyone pushes it, without paying per seat or creating an Adar account.',
+        'Your team plans around issues and pull requests in Launchpad, or you want the app to create a worktree for each agent session.',
       ],
-      checked: 'Checked on 14 December 2026 against GitKraken’s documentation.',
-      product: 'GitKraken Desktop', sources: gitKrakenSources('Plans and limits', 'Worktrees', 'Launchpad'),
+      rows: [
+        ['Private remotes', 'Free for personal and commercial use under MIT. Your Git host controls access.', 'Community covers local repositories and public remotes. Private remotes require Pro or higher after the 14-day trial.'],
+        ['Cost for two developers', '€0 for both seats. Hosting and agent subscriptions are separate.', 'Pro covers up to two seats. At €8 per seat per month billed annually, two cost €192 a year before tax and promotional discounts.'],
+        ['Desktop builds', 'Apple silicon Macs, Windows x64 and Linux x64 (DEB or AppImage).', 'Intel and Apple silicon Macs, Windows and Linux (DEB or RPM).'],
+        ['Getting started', 'Uses your system Git 2.26+ and its credential helper.', 'Git is bundled. Basic operations work without a separate Git installation.'],
+        ['Worktrees', 'Open each branch in its own tab. Compare uncommitted changes with the base branch.', 'Create, switch, lock and remove worktrees in the left panel.'],
+        ['Coding agents', 'Launch Claude Code or Codex in a terminal. Leave line notes and copy them into the chat together.', 'Agents starts each session in its own worktree. Community limits the session view to public repositories.'],
+        ['Pull requests', 'Review diffs, reply to threads and submit a review inside Adar on GitHub, GitLab, Bitbucket or Azure DevOps.', 'Manage pull requests on the same four services. Open GitKraken Code Review on GitKraken.dev for reviews.'],
+        ['Self-hosted reviews', 'Connect GitHub Enterprise Server, self-managed GitLab or Bitbucket Data Center with your own credentials.', 'Self-hosted integrations and the team view in Launchpad start on Advanced.'],
+        ['Across projects', 'Reviews collects pull requests from your open repositories. Tab groups are local.', 'Launchpad groups issues, pull requests and work in progress by workspace or team.'],
+      ],
     },
     stepsTitle: 'Try Adar with <span class="serif">your existing clone.</span>',
     steps: [
@@ -78,28 +76,36 @@ const comparison: Record<Locale, Comparison> = {
       ['Do I need to migrate my repositories?', 'You can keep both apps installed and open the same clone. Finish a merge or rebase in one client before changing the same working tree in the other. App preferences and workspace layouts stay with each client.'],
       ['Which client fits my team?', 'Adar is a good fit if you need private remotes for free and want to review changes locally before a pull request. If your team plans work around issues and shared workspaces, check GitKraken Launchpad before switching.'],
       ['Will Adar run on my computer?', 'Adar needs Git 2.26 or later. Downloads cover Apple Silicon Macs, x64 Windows 10 and 11, and x64 Linux. The Mac build does not support Intel processors.'],
+      ['Does Adar include an AI subscription?', 'Bring your own installed agent and sign in with its provider. Adar can show its status and review its changes. Any usage fees come from the provider.'],
+      ['Can I keep using GitKraken for public projects?', 'Yes. You can try Adar on a single private clone without changing the remote URL, moving the repository or uninstalling GitKraken.'],
     ],
     cta: 'Open your <span class="serif">first repository.</span>',
   },
   es: {
-    title: 'Adar | Alternativa gratis a GitKraken para repositorios privados',
-    description: 'Compara Adar y GitKraken Desktop para trabajar con repositorios privados, worktrees y pull requests. Prueba Adar con tu clon en macOS, Windows o Linux.',
+    title: 'Alternativa gratis a GitKraken para repositorios privados | Adar',
+    description: 'Usa remotos privados gratis con Adar. Compara los planes de GitKraken Desktop, los worktrees, los agentes y las revisiones antes de cambiar de cliente.',
     heading: 'Una alternativa gratis <span class="serif">a GitKraken.</span>',
-    intro: '¿Ya tienes un repositorio privado en tu equipo? Abre su carpeta en Adar. Puedes ver el grafo de commits, preparar cambios por línea y revisar pull requests sin crear una cuenta de Adar ni pagar una suscripción.',
+    intro: 'Adar es un cliente Git gratuito y de código abierto para repositorios privados. Abre tu clon actual con las claves SSH o las credenciales que ya usas en la terminal.',
     jump: 'Ver comparativa',
     alt: 'Grafo de commits de Adar con las ramas a la izquierda y el panel para preparar cambios a la derecha.',
     caption: 'Arrastra una rama sobre otra para elegir entre merge y rebase. Selecciona un archivo a la derecha para preparar líneas sueltas.',
     table: {
-      title: 'Adar y <span class="serif">GitKraken Desktop.</span>',
-      feature: 'Uso',
-      rows: [
-        ['Repositorios locales y públicos', 'Gratis y de código abierto con licencia MIT.', 'Incluidos en el plan gratuito Community.'],
-        ['Remotos privados', 'Acceso gratuito con tus credenciales de Git.', 'El acceso a remotos privados requiere un plan de pago.'],
-        ['Worktrees de Git', 'Cada carpeta se abre en una pestaña. Puedes comparar cambios sin commit con la rama base.', 'Desde el panel izquierdo puedes crear, cambiar, bloquear y eliminar worktrees.'],
-        ['Varios proyectos', 'La bandeja Reviews reúne los pull requests de tus repositorios abiertos.', 'Launchpad reúne pull requests, incidencias y trabajo en curso de un espacio de trabajo o equipo.'],
+      client: 'comparison', title: 'Adar y <span class="serif">GitKraken Desktop.</span>',
+      picks: [
+        'Quieres revisar los cambios de un repositorio privado antes de subirlos, sin pagar por usuario ni crear una cuenta de Adar.',
+        'Tu equipo organiza incidencias y pull requests en Launchpad o quieres que cada sesión de un agente cree su propio worktree.',
       ],
-      checked: 'Datos contrastados con la documentación de GitKraken el 14 de diciembre de 2026.',
-      product: 'GitKraken Desktop', sources: gitKrakenSources('Planes y límites', 'Worktrees', 'Launchpad'),
+      rows: [
+        ['Remotos privados', 'Gratis para uso personal y profesional con licencia MIT. El servidor Git controla el acceso.', 'Community cubre repositorios locales y remotos públicos. Para remotos privados necesitas Pro o superior tras los 14 días de prueba.'],
+        ['Coste para dos personas', '0 € por los dos puestos. El alojamiento y los agentes se pagan aparte si corresponde.', 'Pro admite hasta dos usuarios. A 8 € por usuario al mes con pago anual, dos puestos cuestan 192 € al año antes de impuestos y descuentos.'],
+        ['Versiones', 'Mac con Apple Silicon, Windows x64 y Linux x64 (DEB o AppImage).', 'Mac con Intel o Apple Silicon, Windows y Linux (DEB o RPM).'],
+        ['Instalación de Git', 'Usa Git 2.26 o posterior del sistema y su gestor de credenciales.', 'Incluye Git. Puedes hacer las operaciones básicas sin instalarlo por separado.'],
+        ['Worktrees', 'Abre cada rama en su pestaña. Compara los cambios pendientes de commit con la rama base.', 'Crea, cambia, bloquea y elimina worktrees desde el panel izquierdo.'],
+        ['Agentes de IA', 'Lanza Claude Code o Codex en la terminal. Comenta líneas y copia todas las notas juntas al chat.', 'La vista Agents inicia cada sesión en un worktree propio. En Community, la vista de sesiones se limita a repositorios públicos.'],
+        ['Pull requests', 'Revisa cambios, responde a comentarios y envía la revisión desde Adar en GitHub, GitLab, Bitbucket o Azure DevOps.', 'Gestiona pull requests en los mismos cuatro servicios. Para revisarlas, abre GitKraken Code Review en GitKraken.dev.'],
+        ['Servidores propios', 'Conecta GitHub Enterprise Server, GitLab en tu servidor o Bitbucket Data Center con tus credenciales.', 'Las integraciones con servidores propios y la vista de equipo de Launchpad están disponibles a partir del plan Advanced.'],
+        ['Varios proyectos', 'Reviews reúne las pull requests de los repositorios abiertos. Los grupos de pestañas son locales.', 'Launchpad agrupa incidencias, pull requests y trabajo en curso por espacio de trabajo o equipo.'],
+      ],
     },
     stepsTitle: 'Prueba Adar con <span class="serif">tu clon actual.</span>',
     steps: [
@@ -111,30 +117,38 @@ const comparison: Record<Locale, Comparison> = {
     questions: [
       ['¿Hay una alternativa gratuita a GitKraken para repositorios privados?', 'Adar tiene licencia MIT y permite trabajar con repositorios privados sin pagar por usuario. Usa los permisos que ya tienes en el servidor Git. El proveedor de alojamiento mantiene sus propias tarifas.'],
       ['¿Tengo que migrar mis repositorios?', 'Puedes mantener los dos clientes instalados y abrir el mismo clon. Termina cualquier merge o rebase en un cliente antes de modificar esa carpeta desde el otro. Cada aplicación conserva sus preferencias y espacios de trabajo.'],
-      ['¿Qué cliente encaja con mi equipo?', 'Adar encaja si quieres trabajar gratis con remotos privados y revisar cambios locales antes de abrir un pull request. Si organizáis el trabajo en torno a incidencias y espacios compartidos, consulta GitKraken Launchpad antes de cambiar.'],
+      ['¿Qué cliente encaja con mi equipo?', 'Adar encaja si quieres trabajar gratis con remotos privados y revisar cambios locales antes de abrir una pull request. Si organizáis el trabajo en torno a incidencias y espacios compartidos, consulta GitKraken Launchpad antes de cambiar.'],
       ['¿Funcionará Adar en mi equipo?', 'Necesitas Git 2.26 o posterior. Hay descargas para Mac con Apple Silicon, Windows 10 y 11 de 64 bits y Linux x64. La versión de Mac no es compatible con procesadores Intel.'],
+      ['¿Incluye Adar una suscripción de IA?', 'Instala tu agente e inicia sesión con su proveedor. Adar muestra su estado y te permite revisar sus cambios. Los posibles costes de uso dependen del proveedor.'],
+      ['¿Puedo seguir usando GitKraken para los proyectos públicos?', 'Sí. Prueba Adar con un solo clon privado sin cambiar la URL del remoto, mover el repositorio ni desinstalar GitKraken.'],
     ],
     cta: 'Abre tu <span class="serif">primer repositorio.</span>',
   },
   eu: {
     title: 'GitKrakenen doako alternatiba biltegi pribatuetarako | Adar',
-    description: 'Alderatu Adar eta GitKraken Desktop biltegi pribatuak, worktreeak eta pull requestak lantzeko. Probatu Adar zure klonarekin macOS, Windows edo Linuxen.',
+    description: 'Erabili urruneko biltegi pribatuak doan Adarrekin. Alderatu GitKraken Desktopen planak, worktreeak, agenteak eta kode berrikuspenak.',
     heading: 'GitKrakenen <span class="serif">doako alternatiba.</span>',
-    intro: 'Baduzu biltegi pribaturik ordenagailuan? Ireki haren karpeta Adarren. Commiten grafoa ikusi, aldaketak lerroz lerro prestatu eta pull requestak berrikus ditzakezu, Adarren konturik sortu edo harpidetzarik ordaindu gabe.',
+    intro: 'Adar doako eta kode irekiko Git bezeroa da biltegi pribatuetarako. Ireki oraingo klona terminalean erabiltzen dituzun SSH gako edo kredentzial berberekin.',
     jump: 'Ikusi alderaketa',
     alt: 'Adarren commit-grafoa, adarren zerrenda ezkerrean eta aldaketak prestatzeko panela eskuinean.',
     caption: 'Arrastatu adar bat beste baten gainera merge edo rebase egiteko. Hautatu fitxategi bat eskuinean lerro solteak prestatzeko.',
     table: {
-      title: 'Adar eta <span class="serif">GitKraken Desktop.</span>',
-      feature: 'Erabilera',
-      rows: [
-        ['Biltegi lokalak eta publikoak', 'Doakoa eta kode irekikoa, MIT lizentziarekin.', 'Doako Community planak barne hartzen ditu.'],
-        ['Urruneko biltegi pribatuak', 'Doako sarbidea zure Git kredentzialekin.', 'Ordainpeko plana behar da urruneko biltegi pribatuetara sartzeko.'],
-        ['Git worktreeak', 'Karpeta bakoitza fitxa batean irekitzen da. Commitik egin aurretik aldera ditzakezu aldaketak oinarriko adarrarekin.', 'Ezkerreko panelean worktreeak sortu, blokeatu eta kendu ditzakezu, baita batetik bestera joan ere.'],
-        ['Hainbat proiektu', 'Reviews ikuspegian irekita dituzun biltegietako pull requestak ageri dira.', 'Launchpadek laneko eremu edo talde bateko pull requestak, zereginak eta abian diren lanak biltzen ditu.'],
+      client: 'comparison', title: 'Adar eta <span class="serif">GitKraken Desktop.</span>',
+      picks: [
+        'Adar pribatu bateko lana igo aurretik berrikusi nahi duzu, erabiltzaile bakoitzeko ordaindu edo Adarren konturik sortu gabe.',
+        'Zure taldeak zereginak eta pull requestak Launchpaden antolatzen ditu, edo agentearen saio bakoitzerako worktree bat automatikoki sortu nahi duzu.',
       ],
-      checked: 'GitKrakenen dokumentazioarekin egiaztatua 2026ko abenduaren 14an.',
-      product: 'GitKraken Desktop', sources: gitKrakenSources('Planak eta mugak', 'Worktreeak', 'Launchpad'),
+      rows: [
+        ['Urruneko biltegi pribatuak', 'Doan lanerako eta erabilera pertsonalerako, MIT lizentziarekin. Git zerbitzariak ezartzen ditu baimenak.', 'Community planak biltegi lokalak eta urruneko publikoak hartzen ditu. 14 eguneko probaldia amaituta, urruneko pribatuetarako Pro edo goragoko plan bat behar da.'],
+        ['Bi lagunentzako kostua', '0 € bi erabiltzaileentzat. Ostalaritza eta agenteak aparte ordaintzen dira, hala badagokio.', 'Pro planak gehienez bi erabiltzaile onartzen ditu. Hilean 8 € erabiltzaileko eta urtean behin ordainduta, bi lagunentzat 192 € dira urtean, zergak eta deskontuak aplikatu aurretik.'],
+        ['Bertsioak', 'Apple Silicon duen Maca, Windows x64 eta Linux x64 (DEB edo AppImage).', 'Intel edo Apple Silicon duen Maca, Windows eta Linux (DEB edo RPM).'],
+        ['Giten instalazioa', 'Sistemako Git 2.26 edo berriagoa eta haren kredentzialen kudeatzailea erabiltzen ditu.', 'Git dakar. Oinarrizko lanetarako ez duzu aparte instalatu behar.'],
+        ['Worktreeak', 'Ireki adar bakoitza bere fitxan. Alderatu commitik gabeko aldaketak oinarriko adarrarekin.', 'Sortu, aldatu, blokeatu eta kendu worktreeak ezkerreko paneletik.'],
+        ['AAko agenteak', 'Abiarazi Claude Code edo Codex terminalean. Utzi oharrak lerroetan eta kopiatu denak batera txatera.', 'Agents ikuspegiak bere worktreean abiarazten du saio bakoitza. Community planean biltegi publikoen saioak bakarrik erakusten ditu.'],
+        ['Pull requestak', 'Begiratu aldaketak, erantzun iruzkinei eta bidali berrikuspena Adarretik GitHub, GitLab, Bitbucket edo Azure DevOps zerbitzura.', 'Kudeatu pull requestak lau zerbitzu beretan. Berrikusteko, ireki GitKraken Code Review GitKraken.dev webgunean.'],
+        ['Zerbitzari propioak', 'Konektatu GitHub Enterprise Server, zerbitzari propioko GitLab edo Bitbucket Data Center zure kredentzialekin.', 'Zerbitzari propioen integrazioak eta Launchpaden talde ikuspegia Advanced planetik aurrera daude erabilgarri.'],
+        ['Hainbat proiektu', 'Reviews ikuspegiak irekitako biltegien pull requestak biltzen ditu. Fitxa taldeak lokalak dira.', 'Launchpadek zereginak, pull requestak eta abian diren lanak biltzen ditu lan eremuaren edo taldearen arabera.'],
+      ],
     },
     stepsTitle: 'Probatu Adar <span class="serif">zure klonarekin.</span>',
     steps: [
@@ -148,6 +162,8 @@ const comparison: Record<Locale, Comparison> = {
       ['Biltegiak migratu behar al ditut?', 'Bi aplikazioak instalatuta eduki eta klon bera ireki dezakezu bietan. Amaitu merge edo rebase eragiketa batean, bestean karpeta hori aldatu aurretik. Aplikazio bakoitzak bere hobespenak eta laneko eremuak gordetzen ditu.'],
       ['Zein da egokiena nire taldearentzat?', 'Adar aukera ona da urruneko biltegi pribatuak doan erabili eta tokiko aldaketak pull requesta ireki aurretik berrikusteko. Taldeak zereginak eta partekatutako laneko eremuak erabiltzen baditu lana antolatzeko, aztertu GitKraken Launchpad aldatu aurretik.'],
       ['Nire ordenagailuan ibiliko al da Adar?', 'Git 2.26 edo berriagoa behar duzu. Apple Silicon duten Macetarako, 64 biteko Windows 10 eta 11rako eta Linux x64rako bertsioak daude. Maceko bertsioak ez du Intel prozesadoreetan funtzionatzen.'],
+      ['Adarrek AAko harpidetzarik badakar?', 'Instalatu zure agentea eta hasi saioa hornitzailearekin. Adarrek haren egoera erakusten du eta aldaketak berrikusteko aukera ematen dizu. Hornitzaileak ezartzen ditu erabilera tarifak.'],
+      ['GitKraken erabiltzen jarrai dezaket proiektu publikoetarako?', 'Bai. Probatu Adar klon pribatu bakar batekin, urruneko URLa aldatu, biltegia mugitu edo GitKraken desinstalatu gabe.'],
     ],
     cta: 'Ireki zure <span class="serif">lehen biltegia.</span>',
   },
@@ -321,7 +337,7 @@ const recovery: Record<Locale, Tutorial> = {
   },
 };
 
-export const guides = { comparison, worktrees, recovery, githubDesktop, sourcetree, freeGit, linux, mac, win } satisfies Record<GuideKey, Record<Locale, Guide>>;
+export const guides = { alternatives, comparison, worktrees, recovery, githubDesktop, sourcetree, freeGit, linux, mac, win } satisfies Record<GuideKey, Record<Locale, Guide>>;
 
 // Keep the commands in the visual terminal and in the text edition identical.
 export const examples = {

@@ -1,5 +1,8 @@
 // Static, readable alternatives to the visual guides. Only the HTML URLs go into the sitemap.
-import { absoluteUrl, downloadUrl, GUIDE_KEYS, LOCALES, ROUTES, type GuideKey, type Locale } from '../../i18n/config';
+import { absoluteUrl, downloadUrl, formatDateIn, GUIDE_KEYS, LOCALES, ROUTES, type GuideKey, type Locale } from '../../i18n/config';
+import { clients, products } from '../../i18n/alternatives';
+import { checkedOn, comparisonPages, comparisonUI, names, sourcesFor, type Client } from '../../i18n/comparisons';
+import { ui } from '../../i18n/ui';
 import { examples, guides, guideUI, plainText } from '../../i18n/guides';
 import { home } from '../../i18n/home';
 import { SITE_URL } from '../../lib/url';
@@ -17,17 +20,40 @@ const inline = (s: string) => plainText(s.replace(/<\/?code>/g, '`').replace(/<\
 
 export function GET({ props: { page, lang } }: { props: Props }) {
   const t = guides[page][lang];
-  const parts = [`# [${plainText(t.heading)}](${absoluteUrl(page, lang)})`, t.intro, t.caption];
+  const parts = [`# [${plainText(t.heading)}](${absoluteUrl(page, lang)})`, t.intro];
+  const copy = comparisonUI(lang);
+  const links = sourcesFor(lang);
+  const sources = (ids: Client[]) => {
+    parts.push(`## ${copy.checked} ${formatDateIn(checkedOn, lang)}`);
+    for (const id of ids) {
+      parts.push(`**${names[id]}**\n` + links[id].map(([label, href]) => `- [${label}](${href})`).join('\n'));
+    }
+  };
 
   if ('table' in t) {
-    const { title, product, rows, checked, sources } = t.table;
+    const { title, client, picks, rows } = t.table;
+    const product = names[client];
+    parts.push(`**${copy.choose('Adar')}**\n${picks[0]}`, `**${copy.choose(product)}**\n${picks[1]}`);
     parts.push('## ' + plainText(title));
     for (const [feature, adar, other] of rows) {
       parts.push(`### ${feature}`, `- Adar: ${adar}\n- ${product}: ${other}`);
     }
-    parts.push(checked, sources.map(([label, href]) => `- [${label}](${href})`).join('\n'));
+    parts.push(`[${copy.seeAll}](${absoluteUrl('alternatives', lang)})`);
+    sources(['adar', client]);
+  }
+  if ('directory' in t) {
+    const { method, headings, rows, more } = t.directory;
+    for (const id of clients) {
+      const [fit, ...details] = rows[id];
+      parts.push(`## ${names[id]}`, `${fit} · ${products[id].systems.join(' · ')}`,
+        details.map((text, i) => `- **${headings[i + 1]}** — ${text}`).join('\n'));
+    }
+    parts.push('## ' + more, comparisonPages.map((key) =>
+      `- [${ui[lang].guides[key]}](${absoluteUrl(key, lang)})`).join('\n'), method);
+    sources(clients);
   }
 
+  parts.push(t.caption);
   parts.push('## ' + plainText(t.stepsTitle),
     t.steps.map(([title, text], i) => `${i + 1}. **${title}** ${inline(text)}`).join('\n'));
 
