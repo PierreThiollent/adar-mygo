@@ -225,6 +225,20 @@ export interface Submodule {
   status: 'initialized' | 'uninitialized' | 'modified' | 'conflict'
 }
 
+/**
+ * Another worktree whose HEAD is detached. `git log --all` walks every worktree's HEAD, so the commits
+ * it is on show in the graph even when no branch holds them: the graph names it at that commit.
+ */
+export interface WorktreeHead {
+  /** Absolute path of its folder. */
+  path: string
+  /** Folder name. */
+  name: string
+  sha: string
+  /** Its folder is gone (git still keeps its HEAD until the worktree is pruned). */
+  missing: boolean
+}
+
 export interface RefsResult {
   head: HeadInfo
   branches: Ref[]
@@ -232,6 +246,8 @@ export interface RefsResult {
   tags: Ref[]
   stashes: Stash[]
   submodules: Submodule[]
+  /** Other worktrees whose HEAD is detached; absent when there are none. */
+  worktreeHeads?: WorktreeHead[]
 }
 
 export interface Commit {

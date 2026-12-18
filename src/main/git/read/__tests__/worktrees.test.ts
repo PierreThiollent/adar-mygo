@@ -1,6 +1,6 @@
 // Worktrees on a real repository: adding (existing and new branches), listing with changes, branches
 // checked out elsewhere in refs and in the cleanup data, removing (refused with changes unless forced),
-// locking, and forgetting one whose folder is gone.
+// locking, forgetting one whose folder is gone, and the detached HEADs of other worktrees in the refs.
 
 import fs from 'node:fs'
 import path from 'node:path'
@@ -75,5 +75,31 @@ describe('worktrees', () => {
     expect((await read.getWorktrees(repo)).find((w) => w.name === 'repo-y')).toMatchObject({ missing: true, changes: null })
     await ops.pruneWorktrees(repo)
     expect((await read.getWorktrees(repo)).map((w) => w.name)).toEqual([path.basename(repo)])
+  })
+
+  it('names the detached HEADs of other worktrees in the refs', async () => {
+    const repo = fs.realpathSync(initRepo())
+    commitFile(repo, 'a.txt', 'a\n', 'first')
+    const ctx = testContext()
+    const refsOps = createRefsOps(ctx)
+    expect((await refsOps.getRefs(repo)).worktreeHeads).toBeUndefined()
+
+    const parent = fs.realpathSync(tmpDir('adar-wt-'))
+    const pre = path.join(parent, 'repo-pre')
+    git(repo, ['worktree', 'add', '--detach', pre, 'main'])
+    commitFile(pre, 'b.txt', 'b\n', 'only in the worktree')
+    const sha = git(pre, ['rev-parse', 'HEAD']).trim()
+
+    // From the main folder: the worktree's HEAD, on a commit no branch holds (and git log --all shows).
+    expect((await refsOps.getRefs(repo)).worktreeHeads).toEqual([{ path: pre, name: 'repo-pre', sha, missing: false }])
+    expect(git(repo, ['log', '--all', '--format=%H'])).toContain(sha)
+    // From the worktree itself, its HEAD is its own (head.detached), not another worktree's.
+    const own = await refsOps.getRefs(pre)
+    expect(own.head).toMatchObject({ sha, detached: true })
+    expect(own.worktreeHeads).toBeUndefined()
+
+    // Its folder gone: still named (git keeps its HEAD until the worktree is pruned).
+    fs.rmSync(pre, { recursive: true, force: true })
+    expect((await refsOps.getRefs(repo)).worktreeHeads).toEqual([{ path: pre, name: 'repo-pre', sha, missing: true }])
   })
 })

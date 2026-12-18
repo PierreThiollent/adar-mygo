@@ -10,10 +10,14 @@ import {
   isAncestor,
   lanesInRange,
   localBranchesIn,
+  looseCommits,
+  looseFrom,
   navigate,
   nearestCommitRow,
   NEUTRAL_COLOR,
   oldestFirst,
+  pillText,
+  pillTitle,
   rowSelection,
   selectionKey,
   stashKey,
@@ -397,8 +401,66 @@ describe('buildPillMap', () => {
     expect(map.get('B')!.map((p) => `${p.kind}:${p.label}`)).toEqual(['detached:HEAD', 'branch:dev'])
   })
 
+  it('names another worktree\'s detached HEAD after the local branches', () => {
+    const worktreeHeads = [{ path: '/tmp/repo-pre', name: 'repo-pre', sha: 'A', missing: false }]
+    const a = buildPillMap(refs({ worktreeHeads }), opts).get('A')!
+    expect(a.map((p) => `${p.kind}:${pillText(p)}`)).toEqual(['branch:main', 'branch:feature', 'worktree:HEAD · repo-pre', 'tag:v1.0'])
+    const w = a[2]
+    expect(w.isHead).toBe(false)
+    expect(w.key).toBe('worktree:/tmp/repo-pre')
+    expect(pillTitle(w)).toBe('HEAD of the worktree repo-pre, detached at A (no branch)\n/tmp/repo-pre')
+    expect(localBranchesIn(a).map((r) => r.name)).toEqual(['main', 'feature'])
+    const gone = buildPillMap(refs({ worktreeHeads: [{ ...worktreeHeads[0], missing: true }] }), opts).get('A')![2]
+    expect(pillTitle(gone)).toContain('/tmp/repo-pre (its folder is gone)')
+  })
+
   it('returns an empty map without refs', () => {
     expect(buildPillMap(null, opts).size).toBe(0)
+  })
+})
+
+describe('loose commits', () => {
+  // main: M → B → A. A worktree's HEAD is on L2 → L1 → B, in no branch.
+  const commits = [commit('M', 'B', 'S'), commit('L2', 'L1'), commit('S', 'B'), commit('L1', 'B'), commit('B', 'A'), commit('A')]
+  const refs = (over: Partial<RefsResult> = {}): RefsResult => ({
+    head: { sha: 'M', branch: 'main', detached: false, unborn: false },
+    branches: [{ name: 'main', fullName: 'refs/heads/main', type: 'branch', sha: 'M', isHead: true }],
+    remotes: [],
+    tags: [],
+    stashes: [],
+    submodules: [],
+    ...over
+  })
+  const worktreeHeads = [{ path: '/tmp/pre', name: 'pre', sha: 'L2', missing: false }]
+
+  it('are the commits only a detached HEAD keeps', () => {
+    expect([...looseCommits(commits, refs({ worktreeHeads }))]).toEqual(['L2', 'L1'])
+    // This repository's own detached HEAD keeps commits in no branch too.
+    expect([...looseCommits(commits, refs({ head: { sha: 'L2', branch: null, detached: true, unborn: false } }))]).toEqual(['L2', 'L1'])
+  })
+
+  it('are none without a detached HEAD, or once a ref holds them', () => {
+    expect(looseCommits(commits, refs()).size).toBe(0)
+    expect(looseCommits(commits, null).size).toBe(0)
+    const tagged = refs({ worktreeHeads, tags: [{ name: 'old', fullName: 'refs/tags/old', type: 'tag', sha: 'L1' }] })
+    expect([...looseCommits(commits, tagged)]).toEqual(['L2'])
+    const pushed = refs({ worktreeHeads, remotes: [{ name: 'origin/old', fullName: 'refs/remotes/origin/old', type: 'remote', sha: 'L2' }] })
+    expect(looseCommits(commits, pushed).size).toBe(0)
+  })
+
+  it('leave out what other refs keep (a commit no HEAD reaches)', () => {
+    // X is in the log through a ref Adar does not list (refs/pull/1/head): not a HEAD's.
+    const withPull = [commit('X', 'B'), ...commits]
+    expect([...looseCommits(withPull, refs({ worktreeHeads }))]).toEqual(['L2', 'L1'])
+  })
+
+  it('counts what one HEAD alone keeps', () => {
+    const loose = looseCommits(commits, refs({ worktreeHeads }))
+    expect(looseFrom(commits, loose, 'L2')).toBe(2)
+    expect(looseFrom(commits, loose, 'L1')).toBe(1)
+    expect(looseFrom(commits, loose, 'M')).toBe(0)
+    // Another HEAD on L1 keeps it as well: only L2 is that worktree's alone.
+    expect(looseFrom(commits, loose, 'L2', ['L1'])).toBe(1)
   })
 })
 

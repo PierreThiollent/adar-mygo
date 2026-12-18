@@ -41,6 +41,8 @@ export interface GraphRowProps {
   fresh?: boolean
   /** Part of a followed pull request: added since the user looked, or the commit they last saw. */
   mark?: ReviewMark
+  /** In no branch: only a detached HEAD keeps it (faded; its lines are dashed in the layout). */
+  loose?: boolean
   ctx: GraphCtx
 }
 
@@ -99,7 +101,7 @@ function dateText(ts: number, mode: 'relative' | 'absolute', now: number): strin
 }
 
 export const GraphRow = memo(function GraphRow(props: GraphRowProps) {
-  const { row, index, start, h, graphWidth, pinWidth, pills, selected, multi, match, dim, hl, hlField, dateMode, now, wip, fresh, mark, ctx } = props
+  const { row, index, start, h, graphWidth, pinWidth, pills, selected, multi, match, dim, hl, hlField, dateMode, now, wip, fresh, mark, loose, ctx } = props
   const color = colorOf(row.color)
   const head = row.kind === 'commit' && !!pills?.some((p) => p.isHead || p.kind === 'detached')
   const cls =
@@ -112,6 +114,7 @@ export const GraphRow = memo(function GraphRow(props: GraphRowProps) {
     (row.kind === 'commit' && row.isMerge ? ' gr-row-merge' : '') +
     (head ? ' gr-row-head' : '') +
     (fresh ? ' gr-row-fresh' : '') +
+    (loose ? ' gr-row-loose' : '') +
     (mark?.kind === 'new' ? ' gr-row-new' : mark?.kind === 'seen' ? ' gr-row-seen' : '')
 
   let message: ReactNode = null

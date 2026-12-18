@@ -201,8 +201,12 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   - `actions/worktrees.tsx` — worktrees: each tab's list (`useWorktrees`, from `getWorktrees`), opening one as a tab in
     the group of the tab it came from, creating one (dialog `components/modals/NewWorktreeDialog.tsx`, or one click for a
     pull request), removing with undo, and `finishWorktree` after its pull request is merged. Local branches checked out
-    in another worktree carry `Ref.worktree`; a linked worktree's tab has `RepoInfo.mainWorktree`. Backend:
-    `git/read/worktrees.ts`, `git/write/worktrees.ts`.
+    in another worktree carry `Ref.worktree`; a linked worktree's tab has `RepoInfo.mainWorktree`. The other worktrees
+    whose HEAD is detached are `RefsResult.worktreeHeads`: `git log --all` walks every worktree's HEAD, so the graph
+    names each one at its commit (a dashed `HEAD · <folder>` pill) and draws the commits only a detached HEAD keeps —
+    in no branch, remote branch or tag: `looseCommits` in `components/graph/model.ts` — with dashed lines and faded
+    words; removing such a worktree says how many it alone keeps. Backend: `git/read/worktrees.ts`,
+    `git/write/worktrees.ts`.
   - `actions/groups.tsx` — tab groups (open/close a group, group a folder's repositories, the grouping suggestion,
     forgetting one — `forgetGroup`: its own terminals end with it, so it asks first as closing a tab does);
     groups are saved in `settings.tabGroups`, pure helpers in `lib/tabGroups.ts`

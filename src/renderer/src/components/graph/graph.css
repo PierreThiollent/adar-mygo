@@ -229,6 +229,18 @@
 .gr-row-wip {
   background: color-mix(in srgb, var(--gr-lane) 7%, transparent);
 }
+/* Commits in no branch, kept only by a detached HEAD: their lines are dashed and their words faded. */
+.gr-row-loose .gr-c-msg,
+.gr-row-loose .gr-c-author,
+.gr-row-loose .gr-c-date,
+.gr-row-loose .gr-c-sha {
+  opacity: 0.6;
+}
+.gr-row-loose.gr-selected .gr-cell,
+.gr-row-loose:hover .gr-cell {
+  opacity: 1;
+}
+
 /* Search: non-matches are dimmed (.gr-dim); the current match gets a frame. */
 .gr-match-current {
   outline: 1px solid var(--accent);
@@ -618,8 +630,17 @@
 .gr-pill-tag:hover {
   background: color-mix(in srgb, var(--ref-tag) 16%, var(--bg-0));
 }
-.gr-pill-detached {
+/* HEAD with no branch: this repository's, or another worktree's (HEAD · its folder). */
+.gr-pill-detached,
+.gr-pill-worktree {
   border-style: dashed;
+}
+.gr-pill-worktree {
+  border-color: color-mix(in srgb, var(--gr-lane) 60%, transparent);
+}
+.gr-pill-sub {
+  color: var(--text-2);
+  font-weight: 400;
 }
 .gr-pill-icon {
   flex: none;

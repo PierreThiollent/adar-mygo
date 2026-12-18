@@ -12,7 +12,9 @@ import {
   Copy,
   Crosshair,
   Download,
+  ExternalLink,
   EyeOff,
+  FolderGit2,
   Focus,
   GitBranch,
   GitCompare,
@@ -31,13 +33,14 @@ import {
 } from 'lucide-react'
 import { keepMenuItem } from '@renderer/actions/cleanup'
 import * as git from '@renderer/actions/git'
+import { forgetMissingWorktrees, openWorktree, removeWorktreeAt, useWorktrees } from '@renderer/actions/worktrees'
 import { branchPullItems } from '@renderer/components/pulls/menus'
 import type { MenuItem } from '@renderer/components/common/ContextMenu'
 import { useMessageEdit } from '@renderer/lib/messageEdit'
 import { currentBranch, remoteBranchName } from '@renderer/lib/refs'
 import { useApp, type RepoTab } from '@renderer/store/appStore'
 import type { Commit, Ref, Stash } from '@shared/types'
-import { isAncestor, oldestFirst, type Pill } from './model'
+import { isAncestor, oldestFirst, pillText, type Pill } from './model'
 
 const I = 14
 const store = () => useApp.getState()
@@ -56,6 +59,8 @@ function pillIcon(p: Pill) {
       return <Tag size={I} />
     case 'detached':
       return <CircleDot size={I} />
+    case 'worktree':
+      return <FolderGit2 size={I} />
     default:
       return p.isHead ? <Check size={I} /> : <Monitor size={I} />
   }
@@ -76,6 +81,20 @@ export function refMenu(repo: string, pill: Pill): MenuItem[] {
       { type: 'header', label: `HEAD (detached at ${short(ref.sha)})` },
       { label: 'Create branch here…', icon: <GitBranch size={I} />, onClick: () => git.createBranch(repo, ref.sha) },
       { label: 'Copy commit SHA', icon: <Copy size={I} />, onClick: () => git.copyText(ref.sha, 'Copied commit SHA') }
+    ]
+  }
+  if (pill.kind === 'worktree' && pill.worktree) {
+    const w = pill.worktree
+    const locked = !!useWorktrees.getState().lists[repo]?.find((x) => x.path === w.path)?.locked
+    return [
+      { type: 'header', label: `HEAD of ${w.name} (detached at ${short(ref.sha)})` },
+      { label: 'Open in a new tab', icon: <ExternalLink size={I} />, disabled: w.missing, onClick: () => void openWorktree(repo, w.path) },
+      { label: 'Create branch here…', icon: <GitBranch size={I} />, onClick: () => git.createBranch(repo, ref.sha) },
+      { label: 'Copy commit SHA', icon: <Copy size={I} />, onClick: () => git.copyText(ref.sha, 'Copied commit SHA') },
+      { type: 'separator' },
+      w.missing
+        ? { label: 'Forget missing worktrees', icon: <Trash size={I} />, onClick: () => void forgetMissingWorktrees(repo) }
+        : { label: 'Remove worktree…', icon: <Trash size={I} />, danger: true, disabled: locked, onClick: () => void removeWorktreeAt(repo, w.path) }
     ]
   }
   const cur = currentBranch(refs)
@@ -155,7 +174,7 @@ export function commitMenu(repo: string, commit: Commit, pills: readonly Pill[] 
   const items: MenuItem[] = []
 
   if (pills?.length) {
-    for (const p of pills.slice(0, 8)) items.push({ label: p.label, icon: pillIcon(p), submenu: refMenu(repo, p) })
+    for (const p of pills.slice(0, 8)) items.push({ label: pillText(p), icon: pillIcon(p), submenu: refMenu(repo, p) })
     items.push({ type: 'separator' })
   }
 

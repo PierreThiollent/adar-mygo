@@ -111,6 +111,18 @@ describe('GraphRow rendering', () => {
     expect(html).toContain('gr-match-current')
   })
 
+  it('renders another worktree\'s detached HEAD and a commit in no branch', () => {
+    const withHead = buildPillMap({ ...refs, worktreeHeads: [{ path: '/tmp/repo-pre', name: 'repo-pre', sha: 'f000000000', missing: false }] }, { hidden: new Set(), showRemotes: true, showTags: true })
+    const idx = model.rows.findIndex((r) => r.key === 'f000000000')
+    const html = render(idx, { pills: withHead.get('f000000000')?.filter((p) => p.kind === 'worktree'), loose: true })
+    expect(html).toContain('gr-pill-worktree')
+    expect(html).toContain('<span class="gr-pill-sub"> · repo-pre</span>')
+    expect(html).not.toContain('gr-pill-head')
+    expect(html).not.toContain('draggable="true"')
+    expect(html).toContain('gr-row-loose')
+    expect(html).not.toContain('gr-row-head')
+  })
+
   it('renders stash rows with a dashed connector', () => {
     const idx = model.rows.findIndex((r) => r.kind === 'stash')
     const html = render(idx)

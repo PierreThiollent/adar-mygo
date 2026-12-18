@@ -174,6 +174,36 @@ describe('computeGraph', () => {
     assertContinuity(g)
   })
 
+  it('dashes the lines of loose commits down to their parents', () => {
+    // M (main) merges S, a squash of the old branch; L2 → L1 are the old commits a worktree's HEAD keeps.
+    const g = computeGraph([c('M', 'B', 'S'), c('L2', 'L1'), c('S', 'B'), c('L1', 'B'), c('B')], new Set(['L2', 'L1']))
+    const dashed = (row: number) => g.rows[row].edges.filter((e) => e.dashed).map(fmt).sort()
+    expect(lanesOf(g)).toEqual([0, 2, 1, 2, 0])
+    expect(dashed(0)).toEqual([])
+    expect(dashed(1)).toEqual(['o2>2'])
+    expect(dashed(2)).toEqual(['p2'])
+    expect(dashed(3)).toEqual(['i2>2', 'o2>2'])
+    // The line from L1 into B is still the loose one's; B's own lines are solid.
+    expect(dashed(4)).toEqual(['i2>0'])
+    // Solid edges keep the plain shape.
+    expect(g.rows[0].edges[0]).toEqual({ type: 'out', from: 0, to: 0, color: 0 })
+    assertContinuity(g)
+    // Without the set nothing is dashed.
+    expect(computeGraph([c('L2', 'L1'), c('L1')]).rows.flatMap((r) => r.edges).some((e) => e.dashed)).toBe(false)
+  })
+
+  it('draws a lane solid once a held commit also leads into it', () => {
+    // L (loose) and M (held, a merge) both lead to P: L's lane carries on solid below M.
+    const g = computeGraph([c('L', 'P'), c('M', 'A', 'P'), c('A', 'P'), c('P')], new Set(['L']))
+    const dashed = (row: number) => g.rows[row].edges.filter((e) => e.dashed).map(fmt).sort()
+    expect(lanesOf(g)).toEqual([0, 1, 1, 0])
+    expect(dashed(0)).toEqual(['o0>0'])
+    expect(dashed(1)).toEqual(['p0'])
+    expect(dashed(2)).toEqual([])
+    expect(dashed(3)).toEqual([])
+    assertContinuity(g)
+  })
+
   it('ignores duplicated parents', () => {
     const g = computeGraph([c('M', 'A', 'A'), c('A')])
     expect(edges(g, 0)).toEqual(['o0>0'])

@@ -17,6 +17,8 @@
 //    lane running to the bottom of the list.
 // Lanes never move sideways, so a line keeps its column — and its colour — from
 // the row it starts in until the row it ends in.
+// Lines that leave a "loose" commit (one only a detached HEAD keeps) are dashed down
+// to the parent; a lane that a held commit also leads into is solid from there on.
 
 export interface LayoutCommit {
   sha: string
@@ -36,7 +38,7 @@ export interface Edge {
   to: number
   /** Colour index (see lib/colors laneColor); negative = neutral (stash). */
   color: number
-  /** Dashed line (connectors of virtual nodes: WIP, stashes). */
+  /** Dashed line (connectors of virtual nodes: WIP, stashes; lines of commits in no branch). */
   dashed?: boolean
 }
 
@@ -64,9 +66,16 @@ function firstFree(lanes: Array<string | null>): number {
   return lanes.length
 }
 
-export function computeGraph(commits: readonly LayoutCommit[]): GraphLayout {
+/** Edge with `dashed` only when true (solid edges keep the plain shape). */
+function edge(type: Edge['type'], from: number, to: number, color: number, dashed: boolean): Edge {
+  return dashed ? { type, from, to, color, dashed } : { type, from, to, color }
+}
+
+/** `loose`: commits whose lines down to their parents are dashed (in no branch). */
+export function computeGraph(commits: readonly LayoutCommit[], loose?: ReadonlySet<string>): GraphLayout {
   const lanes: Array<string | null> = []
   const colors: number[] = []
+  const dashes: boolean[] = []
   const rows: LayoutRow[] = new Array(commits.length)
   let maxLanes = 0
 
@@ -90,6 +99,7 @@ export function computeGraph(commits: readonly LayoutCommit[]): GraphLayout {
       if (node === lanes.length) {
         lanes.push(null)
         colors.push(0)
+        dashes.push(false)
       }
       nodeColor = colorForLane(node)
       colors[node] = nodeColor
@@ -102,18 +112,20 @@ export function computeGraph(commits: readonly LayoutCommit[]): GraphLayout {
       const expected = lanes[l]
       if (expected === null) continue
       if (expected === sha) {
-        edges.push({ type: 'in', from: l, to: node, color: colors[l] })
+        edges.push(edge('in', l, node, colors[l], dashes[l]))
         lanes[l] = null
       } else {
-        edges.push({ type: 'pass', from: l, to: l, color: colors[l] })
+        edges.push(edge('pass', l, l, colors[l], dashes[l]))
       }
     }
 
     // 3. Bottom half: parents.
+    const dashed = !!loose?.has(sha)
     if (parents.length > 0) {
       lanes[node] = parents[0]
       colors[node] = nodeColor
-      edges.push({ type: 'out', from: node, to: node, color: nodeColor })
+      dashes[node] = dashed
+      edges.push(edge('out', node, node, nodeColor, dashed))
       for (let p = 1; p < parents.length; p++) {
         const parent = parents[p]
         // Ignore duplicated parents (malformed input).
@@ -137,11 +149,15 @@ export function computeGraph(commits: readonly LayoutCommit[]): GraphLayout {
           if (target === lanes.length) {
             lanes.push(null)
             colors.push(0)
+            dashes.push(false)
           }
           lanes[target] = parent
           colors[target] = colorForLane(target)
+          dashes[target] = dashed
+        } else if (!dashed) {
+          dashes[target] = false
         }
-        edges.push({ type: 'out', from: node, to: target, color: colors[target] })
+        edges.push(edge('out', node, target, colors[target], dashed))
       }
     }
 
@@ -150,6 +166,7 @@ export function computeGraph(commits: readonly LayoutCommit[]): GraphLayout {
     while (lanes.length && lanes[lanes.length - 1] === null) {
       lanes.pop()
       colors.pop()
+      dashes.pop()
     }
 
     rows[i] = { lane: node, color: nodeColor, edges }

@@ -4,7 +4,7 @@
 
 import { remoteBranchName } from '@renderer/lib/refs'
 import type { Selection } from '@renderer/store/appStore'
-import type { Commit, Ref, RefsResult, Stash, WorkingStatus } from '@shared/types'
+import type { Commit, Ref, RefsResult, Stash, WorkingStatus, WorktreeHead } from '@shared/types'
 import type { Edge, GraphLayout, LayoutRow } from './layout'
 
 // ── Display rows ───────────────────────────────────────────────────────────
@@ -376,12 +376,17 @@ export function wipCounts(status: WorkingStatus | null | undefined): WipCounts {
 
 export interface Pill {
   key: string
-  kind: 'branch' | 'remote' | 'tag' | 'detached'
-  /** Primary ref (the local branch for merged local+remote pills). Synthetic for 'detached'. */
+  /** 'worktree': another worktree's detached HEAD. */
+  kind: 'branch' | 'remote' | 'tag' | 'detached' | 'worktree'
+  /** Primary ref (the local branch for merged local+remote pills). Synthetic for 'detached' and 'worktree'. */
   ref: Ref
   /** Remote branches with the same name at the same commit, merged into a local pill. */
   remotes: Ref[]
   label: string
+  /** Quieter words after the label: the worktree a 'worktree' pill's HEAD is in. */
+  sub?: string
+  /** The worktree of a 'worktree' pill. */
+  worktree?: WorktreeHead
   isHead: boolean
 }
 
@@ -393,7 +398,8 @@ export interface PillOptions {
 
 /**
  * Pills per commit sha: checked-out branch first, then local branches (merged with
- * same-named remote branches at the same commit), remote-only branches, then tags.
+ * same-named remote branches at the same commit), other worktrees' detached HEADs,
+ * remote-only branches, then tags.
  */
 export function buildPillMap(refs: RefsResult | null, opts: PillOptions): Map<string, Pill[]> {
   const map = new Map<string, Pill[]>()
@@ -432,6 +438,11 @@ export function buildPillMap(refs: RefsResult | null, opts: PillOptions): Map<st
     for (const r of remotes) consumed.add(r.fullName)
     push(b.sha, { key: b.fullName, kind: 'branch', ref: b, remotes, label: b.name, isHead: !!b.isHead })
   }
+  for (const w of refs.worktreeHeads ?? []) {
+    const key = `worktree:${w.path}`
+    const ref: Ref = { name: 'HEAD', fullName: key, type: 'branch', sha: w.sha, isHead: false }
+    push(w.sha, { key, kind: 'worktree', ref, remotes: [], label: 'HEAD', sub: w.name, worktree: w, isHead: false })
+  }
   for (const r of visibleRemotes) {
     if (consumed.has(r.fullName)) continue
     push(r.sha, { key: r.fullName, kind: 'remote', ref: r, remotes: [], label: r.name, isHead: false })
@@ -450,6 +461,11 @@ export function pillTitle(p: Pill): string {
   switch (p.kind) {
     case 'detached':
       return `HEAD (detached) at ${p.ref.sha.slice(0, 7)}`
+    case 'worktree': {
+      const w = p.worktree
+      const where = w ? `${w.path}${w.missing ? ' (its folder is gone)' : ''}` : ''
+      return `HEAD of the worktree ${p.sub ?? ''}, detached at ${p.ref.sha.slice(0, 7)} (no branch)\n${where}`.trimEnd()
+    }
     case 'tag':
       return `Tag ${p.ref.name}${p.ref.tagMessage ? ` — ${p.ref.tagMessage}` : ''}`
     case 'remote':
@@ -465,6 +481,70 @@ export function pillTitle(p: Pill): string {
       return parts.join(' · ')
     }
   }
+}
+
+/** A pill's words as one line (labels of the "+N" badge). */
+export function pillText(p: Pill): string {
+  return p.sub ? `${p.label} · ${p.sub}` : p.label
+}
+
+// ── Commits in no branch ───────────────────────────────────────────────────
+
+const NO_LOOSE: ReadonlySet<string> = new Set()
+
+/**
+ * Commits of the graph that no branch, remote branch or tag holds: only a detached
+ * HEAD keeps them, this repository's or another worktree's (`git log --all` walks
+ * every worktree's HEAD). Their lines are drawn dashed and their rows faded. One pass:
+ * the log lists every child before its parents, so a commit is held when a ref points
+ * at it or a held commit has it as a parent — exact for the commits loaded so far.
+ */
+export function looseCommits(commits: readonly Pick<Commit, 'sha' | 'parents'>[], refs: RefsResult | null): ReadonlySet<string> {
+  if (!refs) return NO_LOOSE
+  const heads: string[] = []
+  if (refs.head.detached && refs.head.sha) heads.push(refs.head.sha)
+  for (const w of refs.worktreeHeads ?? []) heads.push(w.sha)
+  if (!heads.length) return NO_LOOSE
+  const held = new Set<string>()
+  for (const list of [refs.branches, refs.remotes, refs.tags]) for (const r of list) held.add(r.sha)
+  // Reached from a detached HEAD: commits only other refs keep (refs/pull/…) are not counted.
+  const reached = new Set(heads)
+  const out = new Set<string>()
+  for (const c of commits) {
+    if (held.has(c.sha)) {
+      for (const p of c.parents) held.add(p)
+    } else if (reached.has(c.sha)) {
+      out.add(c.sha)
+      for (const p of c.parents) reached.add(p)
+    }
+  }
+  return out.size ? out : NO_LOOSE
+}
+
+/**
+ * How many of the loose commits a detached HEAD at `sha` leads to, leaving out the ones the HEADs at
+ * `others` lead to as well: what only that HEAD keeps (and a branch there would keep).
+ */
+export function looseFrom(
+  commits: readonly Pick<Commit, 'sha' | 'parents'>[],
+  loose: ReadonlySet<string>,
+  sha: string,
+  others: readonly string[] = []
+): number {
+  if (!loose.has(sha)) return 0
+  const bySha = new Map(commits.map((c) => [c.sha, c]))
+  const walk = (from: readonly string[], skip: ReadonlySet<string>): Set<string> => {
+    const seen = new Set<string>()
+    const todo = [...from]
+    while (todo.length) {
+      const at = todo.pop() as string
+      if (seen.has(at) || skip.has(at) || !loose.has(at)) continue
+      seen.add(at)
+      for (const p of bySha.get(at)?.parents ?? []) todo.push(p)
+    }
+    return seen
+  }
+  return walk([sha], walk(others, new Set())).size
 }
 
 /** Local branches at a commit that are visible (used for double-click checkout). */

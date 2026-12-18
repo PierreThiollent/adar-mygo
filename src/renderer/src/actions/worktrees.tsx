@@ -7,6 +7,7 @@ import { TriangleAlert } from 'lucide-react'
 import { create } from 'zustand'
 import { api } from '@renderer/api/client'
 import { confirm } from '@renderer/components/common/dialogs'
+import { looseCommits, looseFrom } from '@renderer/components/graph/model'
 import { toast } from '@renderer/components/common/toast'
 import { pullRef } from '@renderer/lib/pulls'
 import { folderName, groupOf } from '@renderer/lib/tabGroups'
@@ -116,9 +117,22 @@ async function closeTabOf(path: string): Promise<void> {
   if (tabAt(path)) await store().closeTab(path)
 }
 
-/** Remove a worktree after one confirmation (which names the files it would lose). */
+/**
+ * Commits a detached worktree's HEAD alone keeps (in no branch, and no other HEAD on them), as far
+ * as the graph of `repo`'s tab has loaded them.
+ */
+function straysOf(repo: string, wt: Worktree): number {
+  const tab = tabOf(repo)
+  if (!wt.detached || !wt.sha || !tab?.refs) return 0
+  const others = (tab.refs.worktreeHeads ?? []).filter((w) => w.path !== wt.path).map((w) => w.sha)
+  if (tab.refs.head.detached && tab.refs.head.sha) others.push(tab.refs.head.sha)
+  return looseFrom(tab.commits, looseCommits(tab.commits, tab.refs), wt.sha, others)
+}
+
+/** Remove a worktree after one confirmation (which names the files and the commits it would lose). */
 export async function removeWorktree(repo: string, wt: Worktree): Promise<void> {
   const dirty = (wt.changes ?? 0) > 0
+  const strays = straysOf(repo, wt)
   const ok = await confirm({
     title: `Remove worktree ${wt.name}?`,
     message: (
@@ -136,9 +150,18 @@ export async function removeWorktree(repo: string, wt: Worktree): Promise<void> 
             <span>{changesText(wt)} Removing the worktree loses them.</span>
           </span>
         )}
+        {strays > 0 && wt.sha && (
+          <span className="md-cleanup-warn" role="alert" style={{ marginTop: 12 }}>
+            <TriangleAlert size={15} />
+            <span>
+              {strays === 1 ? '1 commit at its HEAD is' : `${strays} commits at its HEAD are`} in no branch: without the worktree, git
+              deletes {strays === 1 ? 'it' : 'them'} in time. Create a branch on {wt.sha.slice(0, 7)} first to keep {strays === 1 ? 'it' : 'them'}.
+            </span>
+          </span>
+        )}
       </>
     ),
-    confirmLabel: dirty ? 'Remove anyway' : 'Remove',
+    confirmLabel: dirty || strays > 0 ? 'Remove anyway' : 'Remove',
     danger: true
   })
   if (!ok) return
@@ -170,6 +193,14 @@ export async function removeWorktree(repo: string, wt: Worktree): Promise<void> 
   toast.success(`Removed worktree ${wt.name}`, { detail: branch ? `${branch} stays` : undefined, actions: branch ? [{ label: 'Undo', onClick: () => void git.undo(main) }] : undefined })
   reloadAll(main)
   void git.refresh(main, ['refs'])
+}
+
+/** Remove the worktree at `path` (one of `repo`'s, as the graph names it). */
+export async function removeWorktreeAt(repo: string, path: string): Promise<void> {
+  const list = useWorktrees.getState().lists[repo] ?? (await useWorktrees.getState().load(repo))
+  const wt = list.find((w) => w.path === path) ?? (await useWorktrees.getState().load(repo)).find((w) => w.path === path)
+  if (wt) await removeWorktree(repo, wt)
+  else toast.error(`The worktree ${path} is no longer there`)
 }
 
 /** "2 files have changes that are not committed: a.ts, b.ts." */

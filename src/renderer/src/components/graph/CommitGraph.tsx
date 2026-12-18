@@ -9,6 +9,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { AlertTriangle, ArrowUpRight, EyeOff, FileDiff, Focus, GitCommitHorizontal } from 'lucide-react'
 import * as git from '@renderer/actions/git'
+import { openWorktree } from '@renderer/actions/worktrees'
 import { Button, EmptyState, Spinner } from '@renderer/components/common/Button'
 import { showContextMenu } from '@renderer/components/common/ContextMenu'
 import { toast } from '@renderer/components/common/toast'
@@ -44,6 +45,7 @@ import {
   hasWorkingChanges,
   lanesInRange,
   localBranchesIn,
+  looseCommits,
   navigate,
   nearestCommitRow,
   rowSelection,
@@ -89,6 +91,14 @@ function useStableCommits(commits: Commit[]): Commit[] {
     for (let i = 0; same && i < commits.length; i++) if (prev[i].sha !== commits[i].sha) same = false
     if (!same) ref.current = commits
   }
+  return ref.current
+}
+
+/** Same members → same set, so the layout is not computed again on every refs refresh. */
+function useStableSet(set: ReadonlySet<string>): ReadonlySet<string> {
+  const ref = useRef(set)
+  const prev = ref.current
+  if (prev !== set && (prev.size !== set.size || [...set].some((s) => !prev.has(s)))) ref.current = set
   return ref.current
 }
 
@@ -179,7 +189,9 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
     const t = setTimeout(() => setFresh(NO_FRESH), 900)
     return () => clearTimeout(t)
   }, [fresh])
-  const layout = useMemo(() => computeGraph(commits), [commits])
+  // Commits in no branch (only a detached HEAD keeps them, here or in another worktree): dashed and faded.
+  const loose = useStableSet(useMemo(() => looseCommits(commits, tab.refs), [commits, tab.refs]))
+  const layout = useMemo(() => computeGraph(commits, loose), [commits, loose])
   const rowCache = useMemo(() => new WeakMap<LayoutRow, CommitRow>(), [])
   const head = tab.refs?.head ?? tab.info?.head ?? null
   const headSha = head?.sha ?? null
@@ -482,6 +494,10 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
         st().select(repo(), { kind: 'pull', number })
       },
       onPillDoubleClick(pill: Pill) {
+        if (pill.kind === 'worktree') {
+          if (pill.worktree && !pill.worktree.missing) void openWorktree(repo(), pill.worktree.path)
+          return
+        }
         if (pill.kind === 'detached' || pill.isHead) return
         void git.checkoutRef(repo(), pill.ref)
       },
@@ -489,7 +505,7 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
         showContextMenu(e, refMenu(repo(), pill))
       },
       onRefDrop(source, target, at) {
-        if (target.kind === 'detached') return
+        if (target.kind === 'detached' || target.kind === 'worktree') return
         const r = target.ref
         git.handleRefDrop(repo(), source, { name: r.name, fullName: r.fullName, type: r.type, sha: r.sha }, at)
       }
@@ -660,6 +676,7 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
                   wip={row.kind === 'wip' ? wipInfo : undefined}
                   fresh={!!sha && fresh.has(sha)}
                   mark={sha ? reviewMarks.get(sha) : undefined}
+                  loose={!!sha && loose.has(sha)}
                   ctx={ctx}
                 />
               )

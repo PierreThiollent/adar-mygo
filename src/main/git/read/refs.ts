@@ -1,4 +1,4 @@
-// getRefs: branches, remote branches, tags, stashes, submodules and HEAD.
+// getRefs: branches, remote branches, tags, stashes, submodules, HEAD and other worktrees' detached HEADs.
 
 import { existsSync } from 'node:fs'
 import path from 'node:path'
@@ -26,7 +26,7 @@ import {
 } from '../parsers/refs'
 import { chunkedPathspecs, gitAtLeast } from '../write/util'
 import { assertRepo, failed, invalidArgument, notFound, readHead } from './common'
-import { otherWorktreeBranches } from './worktrees'
+import { otherWorktreeBranches, otherWorktrees, type OtherWorktrees } from './worktrees'
 
 /** Upstream names safe to embed in a %(ahead-behind:...) atom. */
 const SIMPLE_REF = /^refs\/(heads|remotes|tags)\/[\w./-]+$/
@@ -193,14 +193,14 @@ export function createRefsOps(ctx: GitContext): Pick<ReadOps, 'getRefs' | 'getBr
         ctx.git(repo, ['stash', 'list', `--format=${STASH_FORMAT}`], { allowFailure: true }),
         readHead(ctx, repo),
         readSubmodules(ctx, repo).catch(() => [] as Submodule[]),
-        otherWorktreeBranches(ctx, repo).catch(() => new Map<string, string>())
+        otherWorktrees(ctx, repo).catch((): OtherWorktrees => ({ branches: new Map(), heads: [] }))
       ])
       if (refsRes.code !== 0) failed(refArgs, refsRes)
       const remoteNames = remotesRes.code === 0 ? remotesRes.stdout.split('\n').map((s) => s.trim()).filter(Boolean) : []
       const parsed = parseForEachRef(refsRes.stdout, remoteNames)
       if (batched && parsed.upstreamOf.size) applyTracking(parsed.branches, await computeTracking(ctx, repo, parsed))
       for (const b of parsed.branches) {
-        const at = elsewhere.get(b.name)
+        const at = elsewhere.branches.get(b.name)
         if (at) b.worktree = at
       }
       return {
@@ -209,7 +209,8 @@ export function createRefsOps(ctx: GitContext): Pick<ReadOps, 'getRefs' | 'getBr
         remotes: sortByName(parsed.remotes),
         tags: sortByName(parsed.tags),
         stashes: stashRes.code === 0 ? parseStashList(stashRes.stdout) : [],
-        submodules
+        submodules,
+        ...(elsewhere.heads.length ? { worktreeHeads: elsewhere.heads } : {})
       }
     }
   }

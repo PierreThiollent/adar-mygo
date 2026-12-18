@@ -1,6 +1,7 @@
 // BRANCH / TAG cell: ref pills (local, remote, merged local+remote, tag, detached
-// HEAD), a "+N" overflow badge with a popover, and the thin connector line that
-// links the label area to the commit node. Pills are drag sources and drop targets.
+// HEAD, another worktree's detached HEAD), a "+N" overflow badge with a popover, and
+// the thin connector line that links the label area to the commit node. Branch and
+// tag pills are drag sources and drop targets; HEAD pills are neither.
 
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
@@ -8,7 +9,7 @@ import { Check, CircleDot, Cloud, FolderGit2, Monitor, Tag } from 'lucide-react'
 import { PullChip } from '@renderer/components/pulls/PullChip'
 import { usePullForRefs } from '@renderer/components/pulls/pullStore'
 import { getRefDragData, hasRefDragData, setRefDragData } from '@renderer/lib/dnd'
-import { pillTitle, type Pill } from './model'
+import { pillText, pillTitle, type Pill } from './model'
 import type { GraphCtx } from './types'
 
 const ICON = 12
@@ -21,6 +22,8 @@ function PillIcons({ pill }: { pill: Pill }) {
       return <Tag size={ICON} className="gr-pill-icon" />
     case 'detached':
       return <CircleDot size={ICON} className="gr-pill-icon" />
+    case 'worktree':
+      return <FolderGit2 size={ICON} className="gr-pill-icon" />
     default:
       return (
         <>
@@ -38,8 +41,8 @@ function PillIcons({ pill }: { pill: Pill }) {
 }
 
 export function PillView({ pill, ctx, onDragState }: { pill: Pill; ctx: GraphCtx; onDragState?: (dragging: boolean) => void }) {
-  const draggable = pill.kind !== 'detached'
-  const droppable = pill.kind !== 'detached'
+  const draggable = pill.kind !== 'detached' && pill.kind !== 'worktree'
+  const droppable = draggable
   return (
     <span
       className={`gr-pill gr-pill-${pill.kind}${pill.isHead ? ' gr-pill-head' : ''}`}
@@ -93,7 +96,10 @@ export function PillView({ pill, ctx, onDragState }: { pill: Pill; ctx: GraphCtx
       }}
     >
       <PillIcons pill={pill} />
-      <span className="gr-pill-label">{pill.label}</span>
+      <span className="gr-pill-label">
+        {pill.label}
+        {pill.sub && <span className="gr-pill-sub"> · {pill.sub}</span>}
+      </span>
     </span>
   )
 }
@@ -183,7 +189,7 @@ function MoreBadge({ pills, ctx, color }: { pills: readonly Pill[]; ctx: GraphCt
       <span
         ref={badge}
         className={`gr-pill-more${open ? ' gr-open' : ''}`}
-        title={pills.map((p) => p.label).join('\n')}
+        title={pills.map(pillText).join('\n')}
         onMouseEnter={openSoon}
         onMouseLeave={closeSoon}
         onClick={() => {

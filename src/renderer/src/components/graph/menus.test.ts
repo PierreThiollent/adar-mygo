@@ -16,8 +16,18 @@ vi.mock('@renderer/actions/git', () => ({
   copyText: vi.fn()
 }))
 
+const worktreeLists: { lists: Record<string, Array<{ path: string; locked: boolean }>> } = { lists: {} }
+vi.mock('@renderer/actions/worktrees', () => ({
+  openWorktree: vi.fn(),
+  removeWorktreeAt: vi.fn(),
+  forgetMissingWorktrees: vi.fn(),
+  useWorktrees: { getState: () => worktreeLists }
+}))
+
 const git = await import('@renderer/actions/git')
-const { commitMenu } = await import('./menus')
+const worktrees = await import('@renderer/actions/worktrees')
+const { commitMenu, refMenu } = await import('./menus')
+const { buildPillMap } = await import('./model')
 
 function commit(sha: string, ...parents: string[]): Commit {
   return {
@@ -97,5 +107,40 @@ describe('commitMenu — interactive rebase', () => {
     setTab([b, a, x, root, orphan], b.sha)
     const m = commitMenu('/repo', orphan, undefined)
     expect(labels(m).some((l) => l.startsWith('Interactive rebase'))).toBe(false)
+  })
+})
+
+describe('refMenu — another worktree\'s detached HEAD', () => {
+  const head = { path: '/tmp/repo-pre', name: 'repo-pre', sha: b.sha, missing: false }
+  const pillOf = (w: typeof head) =>
+    buildPillMap({ ...refs(a.sha), worktreeHeads: [w] }, { hidden: new Set(), showRemotes: true, showTags: true }).get(b.sha)![0]
+
+  it('opens the worktree, makes a branch there or removes it', () => {
+    setTab([b, a, root], a.sha)
+    const m = refMenu('/repo', pillOf(head))
+    expect(m[0]).toEqual({ type: 'header', label: `HEAD of repo-pre (detached at ${b.sha.slice(0, 7)})` })
+    expect(labels(m)).toEqual(['Open in a new tab', 'Create branch here…', 'Copy commit SHA', 'Remove worktree…'])
+    void find(m, 'Open in a new tab')!.onClick!()
+    expect(worktrees.openWorktree).toHaveBeenCalledWith('/repo', '/tmp/repo-pre')
+    void find(m, 'Create branch here…')!.onClick!()
+    expect(git.createBranch).toHaveBeenCalledWith('/repo', b.sha)
+    void find(m, 'Remove worktree…')!.onClick!()
+    expect(worktrees.removeWorktreeAt).toHaveBeenCalledWith('/repo', '/tmp/repo-pre')
+  })
+
+  it('is not removed while locked, and is forgotten once its folder is gone', () => {
+    setTab([b, a, root], a.sha)
+    worktreeLists.lists = { '/repo': [{ path: '/tmp/repo-pre', locked: true }] }
+    expect(find(refMenu('/repo', pillOf(head)), 'Remove worktree…')!.disabled).toBe(true)
+    worktreeLists.lists = {}
+    const gone = refMenu('/repo', pillOf({ ...head, missing: true }))
+    expect(find(gone, 'Open in a new tab')!.disabled).toBe(true)
+    expect(labels(gone)).toContain('Forget missing worktrees')
+    expect(labels(gone)).not.toContain('Remove worktree…')
+  })
+
+  it('is listed in the commit\'s menu as HEAD · its folder', () => {
+    setTab([b, a, root], a.sha)
+    expect(labels(commitMenu('/repo', b, [pillOf(head)]))[0]).toBe('HEAD · repo-pre')
   })
 })

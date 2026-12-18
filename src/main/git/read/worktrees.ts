@@ -3,7 +3,7 @@
 
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import type { Worktree } from '@shared/types'
+import type { Worktree, WorktreeHead } from '@shared/types'
 import type { GitContext } from '../context'
 import { nativePath } from '../runner'
 import type { ReadOps } from '../ops'
@@ -49,14 +49,30 @@ export async function listWorktrees(ctx: GitContext, repo: string): Promise<List
   return res.code === 0 ? parseWorktreeList(res.stdout).map((w) => ({ ...w, path: nativePath(repo, w.path) })) : []
 }
 
-/** Branches checked out in a worktree other than `repo`'s, by name → that worktree's path. */
-export async function otherWorktreeBranches(ctx: GitContext, repo: string): Promise<Map<string, string>> {
+export interface OtherWorktrees {
+  /** Branches checked out in them, by name → that worktree's path. */
+  branches: Map<string, string>
+  /** The ones whose HEAD is detached. */
+  heads: WorktreeHead[]
+}
+
+/** The worktrees other than `repo`'s: the branch each one has checked out, or where its detached HEAD is. */
+export async function otherWorktrees(ctx: GitContext, repo: string): Promise<OtherWorktrees> {
   const list = await listWorktrees(ctx, repo)
-  const out = new Map<string, string>()
+  const out: OtherWorktrees = { branches: new Map(), heads: [] }
   if (list.length < 2) return out
   const here = await real(repo)
-  for (const w of list) if (w.branch && (await real(w.path)) !== here) out.set(w.branch, w.path)
+  for (const w of list) {
+    if (w.bare || (await real(w.path)) === here) continue
+    if (w.branch) out.branches.set(w.branch, w.path)
+    else if (w.sha) out.heads.push({ path: w.path, name: path.basename(w.path) || w.path, sha: w.sha, missing: w.prunable })
+  }
   return out
+}
+
+/** Branches checked out in a worktree other than `repo`'s, by name → that worktree's path. */
+export async function otherWorktreeBranches(ctx: GitContext, repo: string): Promise<Map<string, string>> {
+  return (await otherWorktrees(ctx, repo)).branches
 }
 
 /** Changed files of a worktree: how many, and the first few by name. */
