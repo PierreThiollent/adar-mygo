@@ -94,7 +94,8 @@ Open the `.dmg` and drag **Adar** to **Applications**. Adar is signed with an Ap
 first time macOS only asks whether to open an app downloaded from the Internet: click **Open**. After that, Adar keeps
 itself up to date (*Adar → Check for Updates…*).
 
-Requirements: a recent macOS on Apple Silicon and Git 2.26+ (`xcode-select --install` or `brew install git`).
+Adar requires a Mac with Apple Silicon, **macOS 13 Ventura or later** and Git 2.26+.
+Install Git with `xcode-select --install` or `brew install git`.
 
 ### Windows
 

@@ -91,7 +91,8 @@ Abre el `.dmg` y arrastra **Adar** a **Aplicaciones**. Adar está firmada con un
 así que la primera vez macOS solo pregunta si quieres abrir una app descargada de Internet: pulsa **Abrir**. A partir
 de ahí, Adar se actualiza sola (*Adar → Check for Updates…*).
 
-Requisitos: un macOS reciente con Apple Silicon y Git 2.26+ (`xcode-select --install` o `brew install git`).
+Adar requiere un Mac con Apple Silicon, **macOS 13 Ventura o posterior** y Git 2.26+.
+Instala Git con `xcode-select --install` o `brew install git`.
 
 ### Windows
 

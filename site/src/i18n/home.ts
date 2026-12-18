@@ -116,7 +116,7 @@ const en = {
     arch: { mac: 'Apple Silicon · M1 and newer', win: 'x64 · Windows 10 and 11', linux: 'x64 · AppImage or .deb' },
     download: (file: string) => `Download ${file}`,
     req: {
-      mac: 'Needs a recent macOS on Apple Silicon and Git 2.26 or newer (<code>xcode-select --install</code> or <code>brew install git</code>).',
+      mac: 'Requires macOS 13 Ventura or later on Apple Silicon and Git 2.26+. Install Git with <code>xcode-select --install</code> or <code>brew install git</code>.',
       win: 'Needs 64-bit Windows 10 or 11 and Git for Windows 2.26 or newer (<a class="link" href="https://git-scm.com/downloads/win">git-scm.com</a> or <code>winget install Git.Git</code>). Repositories inside WSL use the git of their distribution.',
       linux: 'Needs a 64-bit (x86-64) distribution and Git 2.26 or newer (<code>sudo apt install git</code> or your package manager’s equivalent). The AppImage also needs FUSE 2 (<code>libfuse2</code>).',
     },
@@ -270,7 +270,7 @@ const es: HomeContent = {
     arch: { mac: 'Apple Silicon · M1 o posterior', win: 'x64 · Windows 10 y 11', linux: 'x64 · AppImage o .deb' },
     download: (file: string) => `Descargar ${file}`,
     req: {
-      mac: 'Necesita un macOS reciente en Apple Silicon y Git 2.26 o posterior (<code>xcode-select --install</code> o <code>brew install git</code>).',
+      mac: 'Requiere un Mac con Apple Silicon, macOS 13 Ventura o posterior y Git 2.26+. Instala Git con <code>xcode-select --install</code> o <code>brew install git</code>.',
       win: 'Necesita Windows 10 u 11 de 64 bits y Git for Windows 2.26 o posterior (<a class="link" href="https://git-scm.com/downloads/win">git-scm.com</a> o <code>winget install Git.Git</code>). Los repositorios dentro de WSL usan el git de su distribución.',
       linux: 'Necesita una distribución de 64 bits (x86-64) y Git 2.26 o posterior (<code>sudo apt install git</code> o el equivalente de tu gestor de paquetes). El AppImage también necesita FUSE 2 (<code>libfuse2</code>).',
     },
@@ -422,7 +422,7 @@ const eu: HomeContent = {
     arch: { mac: 'Apple Silicon · M1 edo berriagoa', win: 'x64 · Windows 10 eta 11', linux: 'x64 · AppImage edo .deb' },
     download: (file: string) => `Deskargatu ${file}`,
     req: {
-      mac: 'Apple Silicon duen macOS berri bat eta Git 2.26 edo berriagoa behar ditu (<code>xcode-select --install</code> edo <code>brew install git</code>).',
+      mac: 'Apple Silicon duen Mac bat, macOS 13 Ventura edo berriagoa eta Git 2.26+ behar dituzu. Git instalatzeko, erabili <code>xcode-select --install</code> edo <code>brew install git</code>.',
       win: '64 biteko Windows 10 edo 11 eta Git for Windows 2.26 edo berriagoa behar ditu (<a class="link" href="https://git-scm.com/downloads/win">git-scm.com</a> edo <code>winget install Git.Git</code>). WSL barruko biltegiek beren banaketako git-a erabiltzen dute.',
       linux: '64 biteko (x86-64) banaketa bat eta Git 2.26 edo berriagoa behar ditu (<code>sudo apt install git</code> edo zure pakete-kudeatzailearen baliokidea). AppImage-ak FUSE 2 ere behar du (<code>libfuse2</code>).',
     },

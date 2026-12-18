@@ -85,7 +85,7 @@ export const mac: Record<Locale, Guide> = {
     caption: 'Select a commit in the graph to see the files it changed. The branch labels show where local and remote history diverge.',
     stepsTitle: 'From Applications <span class="serif">to the menu bar.</span>',
     steps: [
-      ['Check your Mac', 'Open <i>Apple menu → About This Mac</i> and look for an Apple chip. In Terminal, run <code>git --version</code>. Adar needs Git 2.26 or later on a recent version of macOS.', 'git --version'],
+      ['Check your Mac', 'Adar requires Apple Silicon, macOS 13 Ventura or later and Git 2.26+. Check the chip and macOS version in <i>Apple menu → About This Mac</i>. Run <code>git --version</code> in Terminal to check Git.', 'git --version'],
       ['Install and open a project', 'Open the DMG in Finder and drag Adar into Applications. Launch it and select the folder of your existing clone with <i>File → Open Repository…</i>.', 'Open Repository…'],
       ['Watch for new commits', 'Select <i>Fetch All</i>. The antlers in the menu bar light up during the fetch. Click the icon to see the active branch and recent commits, or switch projects from the panel.', 'Fetch All'],
     ],
@@ -108,7 +108,7 @@ export const mac: Record<Locale, Guide> = {
     caption: 'Selecciona un commit en el grafo para ver qué archivos cambió. Las etiquetas de las ramas indican dónde se separan el historial local y el remoto.',
     stepsTitle: 'De Aplicaciones <span class="serif">a la barra de menús.</span>',
     steps: [
-      ['Comprueba tu Mac', 'En el menú Apple, abre <i>Acerca de este Mac</i> y busca el nombre del chip de Apple. Ejecuta <code>git --version</code> en Terminal. Adar necesita Git 2.26 o posterior y una versión reciente de macOS.', 'git --version'],
+      ['Comprueba tu Mac', 'Adar requiere Apple Silicon, macOS 13 Ventura o posterior y Git 2.26+. Consulta el chip y la versión de macOS en <i>Menú Apple → Acerca de este Mac</i>. Para ver la versión de Git, ejecuta <code>git --version</code> en Terminal.', 'git --version'],
       ['Instala y abre el proyecto', 'Abre el DMG en Finder y arrastra Adar a Aplicaciones. Inicia la aplicación y selecciona la carpeta de tu clon desde <i>File → Open Repository…</i>.', 'Open Repository…'],
       ['Consulta los commits nuevos', 'Pulsa <i>Fetch All</i>. El icono de las astas se ilumina durante la consulta. Haz clic en él para ver la rama activa, leer los últimos commits o cambiar de proyecto desde la barra de menús.', 'Fetch All'],
     ],
@@ -131,7 +131,7 @@ export const mac: Record<Locale, Guide> = {
     caption: 'Hautatu commit bat grafoan zer fitxategi aldatu dituen ikusteko. Adarren etiketek tokiko eta urruneko historiak non bereizten diren erakusten dute.',
     stepsTitle: 'Aplikazioetatik <span class="serif">menu-barrara.</span>',
     steps: [
-      ['Egiaztatu Maca', 'Apple menuan, ireki <i>About This Mac</i> eta bilatu Apple txiparen izena. Exekutatu <code>git --version</code> Terminal aplikazioan. Adarrek Git 2.26 edo berriagoa eta macOSen azken bertsioetako bat behar ditu.', 'git --version'],
+      ['Egiaztatu Maca', 'Adarrek Apple Silicon txipa, macOS 13 Ventura edo berriagoa eta Git 2.26+ behar ditu. Txipa eta macOS bertsioa ikusteko, ireki <i>About This Mac</i> Apple menuan. Giten bertsioa ikusteko, exekutatu <code>git --version</code> Terminal aplikazioan.', 'git --version'],
       ['Instalatu eta ireki proiektua', 'Ireki DMG fitxategia Finder aplikazioan eta arrastatu Adar Applications karpetara. Abiarazi aplikazioa eta hautatu zure klonaren karpeta <i>File → Open Repository…</i> aukerarekin.', 'Open Repository…'],
       ['Ikusi commit berriak', 'Sakatu <i>Fetch All</i>. Menu-barrako adarren ikonoa piztuko da datuak jaso bitartean. Egin klik ikonoan uneko adarra eta azken commitak ikusteko edo proiektuz aldatzeko.', 'Fetch All'],
     ],
