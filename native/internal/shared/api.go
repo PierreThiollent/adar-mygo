@@ -315,7 +315,8 @@ type CherryPickOptions struct {
 // RevertOptions tunes BranchesAPI.Revert.
 type RevertOptions struct {
 	NoCommit bool `json:"noCommit,omitempty"`
-	Mainline int  `json:"mainline,omitempty"`
+	// Mainline is the parent a merge commit is reverted against (nil: not a merge).
+	Mainline *int `json:"mainline,omitempty"`
 }
 
 // ContinueOptions tunes BranchesAPI.ContinueOperation.
