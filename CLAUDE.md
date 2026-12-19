@@ -41,7 +41,7 @@ Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
 3. On ne passe à la suivante qu'une fois la précédente finie ; on coche ici.
 
 ## Ordre des fonctionnalités
-- [ ] 0. Tests portés (squelettes + tests rouges) — fait : `src/shared` (16/16, `internal/shared`), parseurs git (`internal/git/parse*`), runner (`internal/git/runner*`), git read et write (`internal/backend`, qui sert `shared.API`) ; suivant : le reste de `src/main` (system, files, terminal, hosting, updater…)
+- [ ] 0. Tests portés (squelettes + tests rouges) — fait : `src/shared` (16/16, `internal/shared`), parseurs git (`internal/git/parse*`), runner (`internal/git/runner*`), git read et write (`internal/backend`, qui sert `shared.API`) , et de `src/main` : system (settings, askpass, watcher, cli, admin, open requests), files, markdown, notices, menubar, activity, WSL ; reste : `terminal/manager`, `updater`, `hosting/*`, puis les modèles du renderer (les `*.test.tsx` de rendu se portent avec leur fonctionnalité, sur `ui.NewTester`)
 - [ ] 1. Fenêtre, onglets, groupes, thème, barre d'outils, barre d'état, accueil, ouvrir un dépôt (confiance)
 - [ ] 2. Graphe des commits, détails d'un commit
 - [ ] 3. Diff (texte, mots, images), staging partiel, composer un commit
