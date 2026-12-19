@@ -1,0 +1,65 @@
+# Portage d'Adar vers MyGo (UI native)
+
+Ce fork porte Adar d'Electron + React vers [MyGo](https://github.com/egoist/mygo) en **UI native** (package `ui`,
+dessinée par MyGo sur le GPU, sans webview). Objectif : **les mêmes fonctionnalités et la même UI**, en un binaire Go.
+`AGENTS.md` reste la référence de ce que fait Adar et de ses règles de sécurité, qui s'appliquent telles quelles au
+code Go.
+
+## Où et avec quoi
+- Le code Go vit dans `native/` (module `github.com/PierreThiollent/adar-mygo/native`), Go 1.27+, MyGo épinglé
+  (`v1.0.0-beta.14`). Guides MyGo pour agents : `go tool mygo skills` puis `go tool mygo skills get <nom>`.
+- Le Go suit Effective Go : skill `effective-go` (`.claude/skills/effective-go`), à charger avant d'écrire ou de
+  relire du Go, surtout en traduisant du TS.
+- Le code Electron (`src/`) reste en place comme **référence** jusqu'à la parité : on le lit, on ne le modifie plus.
+- Règles MyGo : pas de cgo, git via `os/exec` avec des tableaux d'arguments (jamais un shell), état en signaux,
+  styles par attributs `style` avec les couleurs du thème. Le thème Basoa (`theme.css`), les polices Geist et les
+  icônes lucide sont repris tels quels.
+
+## Organisation cible du Go
+Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
+- `go.mod` à la racine une fois Electron retiré ; l'app (package `main`) en fichiers plats par sujet à la racine
+  (`app.go`, `window.go`, `menu.go`, `theme.go`, `icons.go`, `sidebar.go`, `graph.go`, `palette.go`…), chaque
+  fichier avec son `_test.go` à côté.
+- Le métier dans `internal/<domaine>/`, des packages courts d'un mot : `git`, `diff`, `github`, `gitlab`,
+  `bitbucket`, `azure`, `terminal`, `files`, `markdown`, `settings`…
+- Le code par plateforme en suffixes (`_darwin.go`, `_unix.go`, `_windows.go`, `_other.go`), les autres binaires
+  dans `cmd/<nom>/`, les générateurs dans `tools/<nom>/`, la config MyGo dans `mygo.json`.
+- Pas de package `shared` : la séparation main/renderer d'Electron n'existe plus. `internal/shared` n'est qu'un
+  miroir provisoire de `src/shared` pour porter les tests ; à chaque fonctionnalité portée, son code part dans son
+  package définitif.
+
+## Méthode
+1. **Les tests d'abord.** Les ~134 fichiers vitest sont traduits en tests Go, mêmes cas et mêmes noms, package par
+   package : `src/shared` → parseurs git → git read/write (dépôts temporaires) → system, files, markdown, terminal,
+   hosting, updater → modèles purs du renderer (`lib/`, `components/*/model.ts`…) → rendus (`*.test.tsx`) avec
+   `ui.NewTester`. Le code testé existe en squelette (signatures qui rendent des valeurs zéro, `// not ported`)
+   pour que tout compile : les tests sont rouges au départ (pas de `panic`, qui arrêterait tout le package de tests).
+   `internal/shared` reprend `src/shared` fichier par fichier, avec les noms JSON exacts du TS : les réglages
+   écrits par la version Electron se relisent tels quels.
+2. **Puis une fonctionnalité à la fois**, dans l'ordre ci-dessous. Une fonctionnalité est finie quand ses tests
+   passent et que l'écran correspond à celui d'Electron (captures `scripts/e2e.sh` côte à côte).
+3. On ne passe à la suivante qu'une fois la précédente finie ; on coche ici.
+
+## Ordre des fonctionnalités
+- [ ] 0. Tests portés (squelettes + tests rouges) — fait : `src/shared` (16/16, `internal/shared`) ; suivant : `src/main/git/parsers`
+- [ ] 1. Fenêtre, onglets, groupes, thème, barre d'outils, barre d'état, accueil, ouvrir un dépôt (confiance)
+- [ ] 2. Graphe des commits, détails d'un commit
+- [ ] 3. Diff (texte, mots, images), staging partiel, composer un commit
+- [ ] 4. Branches, tags, remotes, fetch/pull/push, askpass, nettoyage des branches
+- [ ] 5. Merge, rebase (interactif), conflits, stash, undo/redo
+- [ ] 6. Historique, blame, reflog, worktrees
+- [ ] 7. Palette, console git, commandes, menus natifs, raccourcis
+- [ ] 8. Terminaux (plugin `terminal`), agents et activité, rappels
+- [ ] 9. Éditeur de fichiers, brouillons, aperçu Markdown
+- [ ] 10. Pull requests (GitHub, GitLab, Bitbucket Cloud/DC, Azure DevOps), revue, inbox
+- [ ] 11. Barre de menus, notifications, commande `adar`, associations de fichiers, mises à jour, WSL
+
+## Commandes
+Tout passe par `make` (le `Makefile` de `native/`) :
+```sh
+make build    # go build ./...
+make test     # CGO_ENABLED=0 go test ./...
+make vet      # gofmt, go vet sur darwin, linux, windows, et go tool mygo vet
+make dev      # go tool mygo dev (l'app avec rechargement)
+make check    # build + vet + test, avant de cocher une fonctionnalité
+```

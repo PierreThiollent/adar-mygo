@@ -1,0 +1,133 @@
+package shared
+
+import "regexp"
+
+// AgentCommit is a commit Adar did not make itself.
+type AgentCommit struct {
+	SHA     string `json:"sha"`
+	Subject string `json:"subject"`
+	// At is the committer time (ms).
+	At int64 `json:"at"`
+}
+
+// AgentEventKind says whether an AgentEvent is about commits or a push.
+type AgentEventKind string
+
+// The kinds of agent events.
+const (
+	AgentEventCommit AgentEventKind = "commit"
+	AgentEventPush   AgentEventKind = "push"
+)
+
+// AgentEvent is what happened in a repository's folder or worktree that Adar did not do itself; Own when Adar did it
+// (no notification then). It is a discriminated union in TS: one struct here, Kind says which fields count.
+type AgentEvent struct {
+	Kind   AgentEventKind `json:"kind"`
+	Path   string         `json:"path"`
+	Repo   string         `json:"repo"`
+	Branch *string        `json:"branch"`
+	IsMain bool           `json:"isMain"`
+	// Commits and Files are for AgentEventCommit.
+	Commits []AgentCommit `json:"commits,omitempty"`
+	Files   int           `json:"files,omitempty"`
+	// Count, Upstream and Subject are for AgentEventPush.
+	Count    int     `json:"count,omitempty"`
+	Upstream string  `json:"upstream,omitempty"`
+	Subject  string  `json:"subject,omitempty"`
+	Agent    *string `json:"agent"`
+	Own      bool    `json:"own"`
+}
+
+// AgentNotice is a notification the UI asks the main process to show; a click sends an 'open-agent' event with Open.
+type AgentNotice struct {
+	Title    string    `json:"title"`
+	Subtitle string    `json:"subtitle"`
+	Body     string    `json:"body"`
+	Open     AgentOpen `json:"open"`
+}
+
+// AgentView is what a click on an agent's notification shows: its changes, or one commit.
+type AgentView string
+
+// The views an agent notification opens.
+const (
+	AgentViewChanges AgentView = "changes"
+	AgentViewCommit  AgentView = "commit"
+)
+
+// AgentOpen is what a click on an agent's notification opens.
+type AgentOpen struct {
+	// Path is the folder or worktree (its tab opens).
+	Path string    `json:"path"`
+	Repo string    `json:"repo"`
+	View AgentView `json:"view"`
+	SHA  string    `json:"sha,omitempty"`
+}
+
+// AgentPrefix is a branch prefix that names the agent working on a branch.
+type AgentPrefix struct {
+	Prefix string `json:"prefix"`
+	Name   string `json:"name"`
+}
+
+// AgentPrefixes are the branch prefixes that name the agent working on a branch ("claude/" → Claude), after
+// Co-Authored-By trailers.
+var AgentPrefixes = []AgentPrefix{
+	{Prefix: "claude/", Name: "Claude"},
+	{Prefix: "codex/", Name: "Codex"},
+	{Prefix: "copilot/", Name: "Copilot"},
+	{Prefix: "cursor/", Name: "Cursor"},
+}
+
+// agentPattern names an agent when its pattern matches.
+type agentPattern struct {
+	re   *regexp.Regexp
+	name string
+}
+
+// agentNames are the coding agents named in Co-Authored-By trailers (the name before the address).
+var agentNames = []agentPattern{
+	{regexp.MustCompile(`(?i)\bclaude\b`), "Claude"},
+	{regexp.MustCompile(`(?i)\bcopilot\b`), "Copilot"},
+	{regexp.MustCompile(`(?i)\bcodex\b|\bchatgpt\b|\bopenai\b`), "Codex"},
+	{regexp.MustCompile(`(?i)\bcursor\b`), "Cursor"},
+	{regexp.MustCompile(`(?i)\bgemini\b|\bjules\b`), "Gemini"},
+	{regexp.MustCompile(`(?i)\bdevin\b`), "Devin"},
+	{regexp.MustCompile(`(?i)\baider\b`), "Aider"},
+	{regexp.MustCompile(`(?i)\bamp\b`), "Amp"},
+}
+
+// agentFolders are the folders agents make their worktrees in (Claude Code's .claude/worktrees, Codex's
+// ~/.codex/worktrees…).
+var agentFolders = []agentPattern{
+	{regexp.MustCompile(`[\\/]\.claude[\\/]`), "Claude"},
+	{regexp.MustCompile(`[\\/]\.codex[\\/]`), "Codex"},
+	{regexp.MustCompile(`[\\/]\.cursor[\\/]`), "Cursor"},
+}
+
+// AgentsNamed returns the agents named in a list of trailer values or whole messages, in the order first seen.
+func AgentsNamed(values []string) []string {
+	// not ported
+	return nil
+}
+
+// CoAuthorAgents returns the coding agents named in the Co-Authored-By trailers of commit messages, in the order
+// first seen.
+func CoAuthorAgents(messages []string) []string {
+	// not ported
+	return nil
+}
+
+// AgentOf says which agent made some commits: their trailers, else the branch prefix, else the folder they were made
+// in. It returns "" when none is known; branch is "" for a detached HEAD.
+func AgentOf(coAuthors []string, branch, folder string) string {
+	// not ported
+	return ""
+}
+
+// ParseAgentNotice validates a notice the UI sends (decoded JSON: it reaches a system notification and, when
+// clicked, the UI again). Texts are cut to their limits, a SHA that is not one is dropped.
+func ParseAgentNotice(v any) (AgentNotice, bool) {
+	// not ported
+	return AgentNotice{}, false
+}
