@@ -41,7 +41,7 @@ Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
 3. On ne passe à la suivante qu'une fois la précédente finie ; on coche ici.
 
 ## Ordre des fonctionnalités
-- [ ] 0. Tests portés (squelettes + tests rouges) — fait : `src/shared` (16/16, `internal/shared`), parseurs git (`internal/git/parse*`) ; suivant : `git/runner`, puis git read/write
+- [ ] 0. Tests portés (squelettes + tests rouges) — fait : `src/shared` (16/16, `internal/shared`), parseurs git (`internal/git/parse*`), runner (`internal/git/runner*`) ; suivant : git read/write (dépôts temporaires)
 - [ ] 1. Fenêtre, onglets, groupes, thème, barre d'outils, barre d'état, accueil, ouvrir un dépôt (confiance)
 - [ ] 2. Graphe des commits, détails d'un commit
 - [ ] 3. Diff (texte, mots, images), staging partiel, composer un commit
