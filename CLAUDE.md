@@ -15,6 +15,23 @@ code Go.
   styles par attributs `style` avec les couleurs du thème. Le thème Basoa (`theme.css`), les polices Geist et les
   icônes lucide sont repris tels quels.
 
+## Ce que MyGo fournit : à utiliser plutôt que porter
+Chaque fonctionnalité s'appuie d'abord sur ce que MyGo a en natif ; on ne porte du TS que ce que MyGo n'a pas (le
+métier git, l'hébergement, les règles de sécurité d'AGENTS.md). À relire avant chaque fonctionnalité
+(`go doc` dans le module MyGo, `docs/` et les README des plugins).
+- Mises à jour : plugin `updater` (fenêtre, vérification, téléchargement, relance ; `docs/updates.md`). Le
+  `src/main/updater.ts` d'Electron (flux GitHub, digest, mot de passe administrateur) n'est pas porté.
+- Terminaux : plugin `terminal` (Ghostty) ; `internal/terminal` garde le PTY et lit sa sortie (signaux des
+  agents, replay), la vue reçoit la session comme `Options.Conn`.
+- Éditeur de fichiers et diff : `ui/editor` (éditeur, `DiffView` côte à côte ou unifié, mots changés,
+  annotations, côté nouveau éditable, `gitdiff.go`) et `ui/syntax` pour la coloration.
+- Aperçu Markdown : `ui/markdown`. Listes longues, tableaux, arbres, onglets, scission, toasts, menus :
+  `ui.List`/`virtual`, `ui.Table`, `ui.Tree`, `ui.Tabs`, `split`, `toast`, `menu`.
+- Système : barre de menus (`NewTray`), notifications (`NewNotification`, `OnNotificationClick`), badge du
+  Dock, surveillance de fichiers (`WatchFiles`), ouverture de dossiers et liens (`OnOpenFile`, `OnOpenURL`,
+  instance unique, `document`), ouverture à la connexion, documents récents, préférences (plugin `preferences`),
+  état des fenêtres. Les réglages restent dans le fichier JSON d'Adar (compatibilité avec la version Electron).
+
 ## Organisation cible du Go
 Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
 - `go.mod` à la racine une fois Electron retiré ; l'app (package `main`) en fichiers plats par sujet à la racine
@@ -41,7 +58,7 @@ Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
 3. On ne passe à la suivante qu'une fois la précédente finie ; on coche ici.
 
 ## Ordre des fonctionnalités
-- [ ] 0. Tests portés (squelettes + tests rouges) — fait : `src/shared` (16/16, `internal/shared`), parseurs git (`internal/git/parse*`), runner (`internal/git/runner*`), git read et write (`internal/backend`, qui sert `shared.API`) , et de `src/main` : system (settings, askpass, watcher, cli, admin, open requests), files, markdown, notices, menubar, activity, WSL ; reste : `terminal/manager`, `updater`, `hosting/*`, puis les modèles du renderer (les `*.test.tsx` de rendu se portent avec leur fonctionnalité, sur `ui.NewTester`)
+- [ ] 0. Tests portés (squelettes + tests rouges) — fait : `src/shared` (16/16, `internal/shared`), parseurs git (`internal/git/parse*`), runner (`internal/git/runner*`), git read et write (`internal/backend`, qui sert `shared.API`) , et de `src/main` : system (settings, askpass, watcher, cli, admin, open requests), files, markdown, notices, menubar, activity, WSL ; `terminal/manager` ; `updater` remplacé par le plugin `updater` de MyGo ; reste : `hosting/*`, puis les modèles du renderer (les `*.test.tsx` de rendu se portent avec leur fonctionnalité, sur `ui.NewTester`)
 - [ ] 1. Fenêtre, onglets, groupes, thème, barre d'outils, barre d'état, accueil, ouvrir un dépôt (confiance)
 - [ ] 2. Graphe des commits, détails d'un commit
 - [ ] 3. Diff (texte, mots, images), staging partiel, composer un commit
