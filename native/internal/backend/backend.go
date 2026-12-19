@@ -19,6 +19,8 @@ type Platform interface {
 	ShowInFolder(path string) error
 	// PickFile asks the user for a file; "" when they cancel.
 	PickFile(opts PickFileDialog) (string, error)
+	// PickSaveFile asks where to save a file (the system's dialog asks before replacing one); "" when cancelled.
+	PickSaveFile(defaultPath string) (string, error)
 }
 
 // FileFilter names a kind of file a dialog offers, by its extensions.

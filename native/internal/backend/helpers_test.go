@@ -267,6 +267,7 @@ func (fakePlatform) PickDirectory(shared.PickDirectoryOptions) (string, error) {
 func (fakePlatform) OpenExternal(string) error                                 { return nil }
 func (fakePlatform) ShowInFolder(string) error                                 { return nil }
 func (fakePlatform) PickFile(PickFileDialog) (string, error)                   { return "", nil }
+func (fakePlatform) PickSaveFile(string) (string, error)                       { return "", nil }
 
 // events collects what a backend emits.
 type events struct {
