@@ -70,3 +70,16 @@ func (s *SettingsStore) Flush() error {
 	// not ported
 	return nil
 }
+
+// NormalizeServerURL returns a hosting server's address as Adar keeps it: https (loopback http with
+// allowLoopbackHTTP), lower-case host, no credentials, query or final slash; ok is false for anything else.
+func NormalizeServerURL(raw string, allowLoopbackHTTP bool) (string, bool) {
+	// not ported
+	return "", false
+}
+
+// SanitizeServers keeps the well-formed servers of a settings value, each once, with its well-formed hosts.
+func SanitizeServers(v any) []shared.HostingServer {
+	// not ported
+	return nil
+}

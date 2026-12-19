@@ -1,0 +1,260 @@
+// Package hosting connects Adar to the services that host repositories (GitHub and GitHub Enterprise, GitLab,
+// Bitbucket Cloud and Data Center, Azure DevOps): signing in, the authors' pictures, pull requests (reading, creating,
+// merging, checking out) and their reviews. Tokens are kept in the system's credential store (MyGo's Secrets), never
+// logged, sent to the UI or written in clear. It mirrors src/main/hosting.
+package hosting
+
+import (
+	"errors"
+	"net/http"
+	"time"
+
+	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
+	"github.com/PierreThiollent/adar-mygo/native/internal/system"
+)
+
+// Keychain keeps secrets in the system's credential store, as MyGo's SecretsModule does.
+type Keychain interface {
+	// Get returns the secret kept under key, ErrNoSecret when there is none.
+	Get(key string) ([]byte, error)
+	// Set keeps value under key; it fails where the system has no credential store.
+	Set(key string, value []byte) error
+	Delete(key string) error
+}
+
+// ErrNoSecret is what Keychain.Get fails with when nothing is kept under the key.
+var ErrNoSecret = errors.New("no secret kept under that name")
+
+// GhCLI is the GitHub CLI's sign-in, asked for each time and never stored by Adar. A host "" is github.com.
+type GhCLI interface {
+	// Token is gh's token for host; ok is false when gh is missing or signed out there.
+	Token(host string) (token string, ok bool)
+	// Login is gh's user on host ("" when gh is signed in but does not say who); ok is false when it is not signed in.
+	Login(host string) (login string, ok bool)
+	Forget(host string)
+}
+
+// GlabCLI is the GitLab CLI's sign-in, asked for each time and never stored by Adar.
+type GlabCLI interface {
+	Token(host string) (token string, ok bool)
+	Forget(host string)
+}
+
+// OAuth is the OAuth app Adar signs in to GitHub from the browser with.
+type OAuth struct {
+	// ClientID is the app's; "" offers no sign-in from the browser.
+	ClientID string
+	// Now is the clock the device flow waits by (time.Now when nil).
+	Now func() time.Time
+}
+
+// Deps is what the service needs.
+type Deps struct {
+	// UserDataDir is where Adar keeps its files.
+	UserDataDir string
+	Settings    *system.SettingsStore
+	// HTTP makes the requests to the services (http.DefaultClient when nil).
+	HTTP *http.Client
+	// Keychain keeps the tokens; nil where the system has no credential store (tokens cannot be kept).
+	Keychain Keychain
+	// GH and Glab are the CLIs' sign-ins (the gh and glab commands when nil).
+	GH   GhCLI
+	Glab GlabCLI
+	// GithubOAuth is the app for signing in from the browser (Adar's own when nil).
+	GithubOAuth *OAuth
+	AppVersion  string
+}
+
+// Service serves the hosting part of shared.API. Its methods may be called from any goroutine.
+type Service struct {
+	deps Deps
+}
+
+// NewService returns a service with what it needs.
+func NewService(deps Deps) *Service {
+	return &Service{deps: deps}
+}
+
+// ParseRemoteURLs reads the output of `git config --get-regexp ^remote\..*\.url$`: each remote with its address.
+func ParseRemoteURLs(lines string) []shared.RemoteURL {
+	// not ported
+	return nil
+}
+
+// GithubConnection says how Adar is signed in to GitHub and its servers; DetectGh also asks gh who it is signed in as.
+func (s *Service) GithubConnection(opts shared.GithubConnectionOptions) (shared.GithubConnection, error) {
+	var r0 shared.GithubConnection
+	// not ported
+	return r0, nil
+}
+
+// ConnectGithub signs in to GitHub (server nil) or a GitHub Enterprise server, with a token (checked, then kept in the keychain) or with gh.
+func (s *Service) ConnectGithub(method shared.GithubAuthMethod, token string, server *shared.GithubServerTarget) (shared.GithubConnection, error) {
+	var r0 shared.GithubConnection
+	// not ported
+	return r0, nil
+}
+
+// DisconnectGithub signs out of GitHub (server "") or of a server, forgetting its token.
+func (s *Service) DisconnectGithub(server string) (shared.GithubConnection, error) {
+	var r0 shared.GithubConnection
+	// not ported
+	return r0, nil
+}
+
+// AuthorAvatars returns the authors' pictures (data: URLs by lower-case email) the repository's hosting service keeps, while its pull requests are on.
+func (s *Service) AuthorAvatars(repo string, authors []shared.AuthorAsk) (map[string]string, error) {
+	var r0 map[string]string
+	// not ported
+	return r0, nil
+}
+
+// StartGithubSignIn starts signing in from the browser (GitHub's device flow): the code to type on GitHub's page.
+func (s *Service) StartGithubSignIn() (shared.GithubDeviceCode, error) {
+	var r0 shared.GithubDeviceCode
+	// not ported
+	return r0, nil
+}
+
+// CheckGithubSignIn asks GitHub whether the code was entered, no more often than it allows: the connection once it was, nil until then.
+func (s *Service) CheckGithubSignIn(id string) (*shared.GithubConnection, error) {
+	var r0 *shared.GithubConnection
+	// not ported
+	return r0, nil
+}
+
+// CancelGithubSignIn gives up a sign-in from the browser.
+func (s *Service) CancelGithubSignIn(id string) error {
+	// not ported
+	return nil
+}
+
+// BitbucketConnections says how Adar is signed in to Bitbucket Cloud and Data Center servers.
+func (s *Service) BitbucketConnections() (shared.BitbucketConnections, error) {
+	var r0 shared.BitbucketConnections
+	// not ported
+	return r0, nil
+}
+
+// ConnectBitbucket signs in to Bitbucket Cloud (an email and an API token) or a Data Center server (an HTTP access token).
+func (s *Service) ConnectBitbucket(opts shared.BitbucketConnect) (shared.BitbucketConnections, error) {
+	var r0 shared.BitbucketConnections
+	// not ported
+	return r0, nil
+}
+
+// DisconnectBitbucket signs out of Bitbucket Cloud or a server.
+func (s *Service) DisconnectBitbucket(target shared.BitbucketTarget) (shared.BitbucketConnections, error) {
+	var r0 shared.BitbucketConnections
+	// not ported
+	return r0, nil
+}
+
+// GitlabConnections says how Adar is signed in to GitLab servers; Detect also says which sign-ins glab and git have for that server.
+func (s *Service) GitlabConnections(opts shared.GitlabConnectionsOptions) (shared.GitlabConnections, error) {
+	var r0 shared.GitlabConnections
+	// not ported
+	return r0, nil
+}
+
+// ConnectGitlab signs in to a GitLab server with a personal access token, glab's sign-in or the token git keeps.
+func (s *Service) ConnectGitlab(opts shared.GitlabConnect) (shared.GitlabConnections, error) {
+	var r0 shared.GitlabConnections
+	// not ported
+	return r0, nil
+}
+
+// DisconnectGitlab signs out of a GitLab server.
+func (s *Service) DisconnectGitlab(url string) (shared.GitlabConnections, error) {
+	var r0 shared.GitlabConnections
+	// not ported
+	return r0, nil
+}
+
+// AzureConnections says which Azure DevOps organizations Adar is signed in to.
+func (s *Service) AzureConnections() (shared.AzureConnections, error) {
+	var r0 shared.AzureConnections
+	// not ported
+	return r0, nil
+}
+
+// ConnectAzure signs in to an Azure DevOps organization with a personal access token.
+func (s *Service) ConnectAzure(opts shared.AzureConnect) (shared.AzureConnections, error) {
+	var r0 shared.AzureConnections
+	// not ported
+	return r0, nil
+}
+
+// DisconnectAzure signs out of an Azure DevOps organization.
+func (s *Service) DisconnectAzure(url string) (shared.AzureConnections, error) {
+	var r0 shared.AzureConnections
+	// not ported
+	return r0, nil
+}
+
+// PullRequests returns the pull requests of the repository's hosting remote; nil when it has none or its service is off.
+func (s *Service) PullRequests(repo string) (*shared.RepoPullRequests, error) {
+	var r0 *shared.RepoPullRequests
+	// not ported
+	return r0, nil
+}
+
+// PullRequestCommits returns the commits of a pull request.
+func (s *Service) PullRequestCommits(repo string, number int) ([]shared.PullCommit, error) {
+	var r0 []shared.PullCommit
+	// not ported
+	return r0, nil
+}
+
+// PullRequestMergeChecks says what keeps a pull request from merging, for services that say so (nil for others).
+func (s *Service) PullRequestMergeChecks(repo string, number int) (*shared.MergeChecks, error) {
+	var r0 *shared.MergeChecks
+	// not ported
+	return r0, nil
+}
+
+// ProtectedBranches returns the branches and patterns the hosting service protects (Clean up branches keeps them); known is false when the sign-in may not see them.
+func (s *Service) ProtectedBranches(repo string) (branches []string, known bool, err error) {
+	// not ported
+	return nil, false, nil
+}
+
+// CreatePullRequest opens a pull request, its input checked first.
+func (s *Service) CreatePullRequest(repo string, opts shared.CreatePullOptions) (shared.PullRequest, error) {
+	var r0 shared.PullRequest
+	// not ported
+	return r0, nil
+}
+
+// MergePullRequest merges a pull request, only at the commit the user saw (HeadSHA).
+func (s *Service) MergePullRequest(repo string, number int, opts shared.MergePullOptions) error {
+	// not ported
+	return nil
+}
+
+// PullRequestBranch makes or fast-forwards the local branch of a pull request (its own name, or pr/<n> / mr/<n> for a fork's) and returns it; local commits are never overwritten.
+func (s *Service) PullRequestBranch(repo string, number int) (string, error) {
+	var r0 string
+	// not ported
+	return r0, nil
+}
+
+// PullReview returns what a review of a pull request shows: its files, threads and comments.
+func (s *Service) PullReview(repo string, number int) (shared.PullReviewData, error) {
+	var r0 shared.PullReviewData
+	// not ported
+	return r0, nil
+}
+
+// PullReviewAction comments on, approves or asks for changes on a pull request.
+func (s *Service) PullReviewAction(repo string, number int, action shared.ReviewAction) error {
+	// not ported
+	return nil
+}
+
+// PreparePullReview fetches what a review of a pull request compares, and returns the range to show.
+func (s *Service) PreparePullReview(repo string, number int, opts shared.PreparePullReviewOptions) (shared.ReviewRange, error) {
+	var r0 shared.ReviewRange
+	// not ported
+	return r0, nil
+}
