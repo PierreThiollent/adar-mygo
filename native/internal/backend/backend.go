@@ -35,6 +35,8 @@ type Options struct {
 // Backend serves shared.API.
 type Backend struct {
 	opts Options
+	// gitOverride, set by tests only, answers a git run in place of git when handled is true.
+	gitOverride func(repo string, args []string) (stdout, stderr string, code int, handled bool)
 }
 
 var _ shared.API = (*Backend)(nil)
