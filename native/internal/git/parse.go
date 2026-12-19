@@ -298,3 +298,64 @@ func EmptyFileDiff(path string, status shared.FileStatusCode, oldPath string) sh
 	// not ported
 	return shared.FileDiff{}
 }
+
+// ReflogFormat is git log -g --date=unix's format: ref and time (%gD), commit, git's words for the move, subject,
+// author.
+const ReflogFormat = "%gD%x00%H%x00%gs%x00%s%x00%an"
+
+// LostFormat is git log's format of a lost commit.
+const LostFormat = "%H%x00%P%x00%s%x00%an%x00%ae%x00%ct"
+
+// RawMove is an entry of a reflog.
+type RawMove struct {
+	// Ref is the reflog it is in: "HEAD" or "refs/heads/main".
+	Ref  string
+	SHA  string
+	Date int64
+	// Move is git's words ("reset: moving to HEAD~3").
+	Move    string
+	Subject string
+	Author  string
+}
+
+// GroupInput is what GroupLostCommits groups.
+type GroupInput struct {
+	Moves    []RawMove
+	Lost     []shared.LostCommit
+	Branches map[string]bool
+	// ExpireDays is how long git keeps lost commits (nil: never expire).
+	ExpireDays *int
+	Now        int64
+}
+
+// ParseReflog reads lines of ReflogFormat, in git's order (each reflog newest first).
+func ParseReflog(out string) []RawMove {
+	// not ported
+	return nil
+}
+
+// ParseLostCommits reads lines of LostFormat.
+func ParseLostCommits(out string) []shared.LostCommit {
+	// not ported
+	return nil
+}
+
+// DescribeMove tells what a reflog move did, in words.
+func DescribeMove(move string) (shared.ReflogKind, string) {
+	// not ported
+	return "", ""
+}
+
+// GroupLostCommits groups lost commits by what left them behind (a reset, a deleted branch, a detached HEAD, a
+// rewrite); CanMoveBack is left for the caller.
+func GroupLostCommits(in GroupInput) []shared.LostGroup {
+	// not ported
+	return nil
+}
+
+// ExpireDays reads gc.reflogExpireUnreachable: how many days git keeps lost commits (nil: never); 30 when unset or
+// unreadable.
+func ExpireDays(value *string) *int {
+	// not ported
+	return nil
+}
