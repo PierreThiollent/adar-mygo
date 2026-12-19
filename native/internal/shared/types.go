@@ -622,6 +622,9 @@ type ConflictResolution struct {
 	// Expected is the working-tree text the editor started from (ResolveContent); the backend refuses if the file
 	// changed since.
 	Expected *string `json:"expected,omitempty"`
+	// ExpectedAbsent: the file was expected not to exist (the TS expected: null); Expected nil and this false
+	// check nothing.
+	ExpectedAbsent bool `json:"-"`
 }
 
 // OperationResult is the result of operations that may stop on conflicts instead of failing.
