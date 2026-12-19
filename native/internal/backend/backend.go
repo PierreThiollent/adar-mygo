@@ -17,6 +17,20 @@ type Platform interface {
 	PickDirectory(opts shared.PickDirectoryOptions) (string, error)
 	OpenExternal(url string) error
 	ShowInFolder(path string) error
+	// PickFile asks the user for a file; "" when they cancel.
+	PickFile(opts PickFileDialog) (string, error)
+}
+
+// FileFilter names a kind of file a dialog offers, by its extensions.
+type FileFilter struct {
+	Name       string
+	Extensions []string
+}
+
+// PickFileDialog is what a file dialog shows.
+type PickFileDialog struct {
+	DefaultPath string
+	Filters     []FileFilter
 }
 
 // Options are what a Backend is made with.
