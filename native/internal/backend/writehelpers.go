@@ -2,6 +2,7 @@ package backend
 
 import (
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"unicode"
@@ -10,26 +11,6 @@ import (
 )
 
 // Helpers of the write side (src/main/git/write: util, gitignore, conflictParse, rebaseTodo, log, worktree).
-
-// ParseApplyNumstatZ lists every path of git apply --numstat -z, binary entries and rename pairs included, once
-// each.
-func ParseApplyNumstatZ(out string) []string {
-	// not ported
-	return nil
-}
-
-// AppendIgnorePattern adds pattern to a .gitignore's content (nil: no file yet) on a line of its own, keeping its
-// line endings; ok is false when the pattern is already there.
-func AppendIgnorePattern(content *string, pattern string) (string, bool) {
-	// not ported
-	return "", false
-}
-
-// NormalizeIgnorePattern trims a pattern; ok is false for an empty one or one of several lines.
-func NormalizeIgnorePattern(p string) (string, bool) {
-	// not ported
-	return "", false
-}
 
 // Arg checks a value handed to git: not empty, no control characters, not starting with "-" (what names the
 // value in the error, "ref").
@@ -61,14 +42,29 @@ func NameArg(v, what string) (string, error) {
 
 // RepoPaths checks that paths stay inside repo and returns them once each.
 func RepoPaths(repo string, paths []string) ([]string, error) {
-	// not ported
-	return nil, errNotPorted
+	seen := make(map[string]bool, len(paths))
+	list := make([]string, 0, len(paths))
+	for _, p := range paths {
+		switch {
+		case p == "":
+			return nil, invalidArgument("Invalid empty path")
+		case strings.IndexByte(p, 0) >= 0:
+			return nil, invalidArgument("Invalid path: contains a NUL character")
+		case !filepath.IsLocal(p) || !IsInside(repo, filepath.Join(repo, p)):
+			return nil, invalidArgument("Path is outside the repository: " + p)
+		}
+		if !seen[p] {
+			seen[p] = true
+			list = append(list, p)
+		}
+	}
+	return list, nil
 }
 
 // IsInside reports whether p is root or inside it.
 func IsInside(root, p string) bool {
-	// not ported
-	return false
+	rel, err := filepath.Rel(root, p)
+	return err == nil && filepath.IsLocal(rel)
 }
 
 // SplitRemoteRef splits a remote branch into its remote, the longest known name first, and its branch.

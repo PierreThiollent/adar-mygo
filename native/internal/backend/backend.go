@@ -206,11 +206,6 @@ func (b *Backend) PrepareWorkReview(repo string, opts shared.WorkReviewOptions) 
 	return r0, errNotPorted
 }
 
-func (b *Backend) CompareFiles(repo, from, to string) ([]shared.FileChange, error) {
-	var r0 []shared.FileChange
-	return r0, errNotPorted
-}
-
 func (b *Backend) FileHistory(repo, path string, opts shared.FileHistoryOptions) ([]shared.Commit, error) {
 	var r0 []shared.Commit
 	return r0, errNotPorted
@@ -218,11 +213,6 @@ func (b *Backend) FileHistory(repo, path string, opts shared.FileHistoryOptions)
 
 func (b *Backend) Blame(repo, path, rev string) ([]shared.BlameLine, error) {
 	var r0 []shared.BlameLine
-	return r0, errNotPorted
-}
-
-func (b *Backend) FileContent(repo, path string, rev shared.ContentRev) (shared.FileContent, error) {
-	var r0 shared.FileContent
 	return r0, errNotPorted
 }
 
@@ -279,63 +269,6 @@ func (b *Backend) TerminalImage(path string) (*shared.TerminalImage, error) {
 }
 
 func (b *Backend) TerminalOpenFile(path string) error {
-	return errNotPorted
-}
-
-func (b *Backend) Status(repo string) (shared.WorkingStatus, error) {
-	var r0 shared.WorkingStatus
-	return r0, errNotPorted
-}
-
-func (b *Backend) Diff(repo string, target shared.DiffTarget, opts shared.DiffOptions) (shared.FileDiff, error) {
-	var r0 shared.FileDiff
-	return r0, errNotPorted
-}
-
-func (b *Backend) StageFiles(repo string, paths []string) error {
-	return errNotPorted
-}
-
-func (b *Backend) StageAll(repo string) error {
-	return errNotPorted
-}
-
-func (b *Backend) UnstageFiles(repo string, paths []string) error {
-	return errNotPorted
-}
-
-func (b *Backend) UnstageAll(repo string) error {
-	return errNotPorted
-}
-
-func (b *Backend) DiscardFiles(repo string, paths []string) error {
-	return errNotPorted
-}
-
-func (b *Backend) DiscardAll(repo string) error {
-	return errNotPorted
-}
-
-func (b *Backend) ApplyPatch(repo, patch string, opts shared.PatchApplyOptions) error {
-	return errNotPorted
-}
-
-func (b *Backend) Commit(repo string, opts shared.CommitOptions) (string, error) {
-	var r0 string
-	return r0, errNotPorted
-}
-
-func (b *Backend) HeadMessage(repo string) (string, error) {
-	var r0 string
-	return r0, errNotPorted
-}
-
-func (b *Backend) MergeMessage(repo string) (string, error) {
-	var r0 string
-	return r0, errNotPorted
-}
-
-func (b *Backend) AddToGitignore(repo, pattern string) error {
 	return errNotPorted
 }
 
