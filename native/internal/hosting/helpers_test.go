@@ -340,6 +340,18 @@ func obj(kv ...any) map[string]any {
 	return m
 }
 
+// withKeys is a copy of m with the keys of extra set.
+func withKeys(m map[string]any, extra map[string]any) map[string]any {
+	out := map[string]any{}
+	for k, v := range m {
+		out[k] = v
+	}
+	for k, v := range extra {
+		out[k] = v
+	}
+	return out
+}
+
 // must fails the test on an error.
 func must(t *testing.T, err error) {
 	t.Helper()
