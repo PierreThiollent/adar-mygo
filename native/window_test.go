@@ -310,8 +310,34 @@ func TestWindow(t *testing.T) {
 		tt.Frame()
 		tt.Frame()
 		shot(t, tt, "commit")
+		// The arrows move the selection.
+		tt.KeyPress(0, ui.KeyDown)
+		tt.Frame()
+		tab, _ := a.activeTab()
+		if sel := a.selected.Peek()[tab.Path]; sel.Kind != selectCommit || !strings.HasPrefix(sel.SHA, "331b419") {
+			t.Errorf("selection after Down %+v", sel)
+		}
 		if !tt.HasText("Initial commit") {
 			t.Errorf("texts %q", tt.Texts())
+		}
+	})
+
+	t.Run("reads the next pages of the log as they come into view", func(t *testing.T) {
+		demo := os.Getenv("ADAR_DEMO_REPO")
+		if demo == "" {
+			t.Skip("set ADAR_DEMO_REPO to a repository made by scripts/make-fixture-repo.sh")
+		}
+		a, _ := newTestApp(t, map[string]string{
+			"trusted.json":  `{"version":1,"repos":["` + demo + `"]}`,
+			"settings.json": `{"graphPageSize":5,"openTabs":["` + demo + `"],"activeTab":"` + demo + `"}`,
+		})
+		tt := ui.NewTester(a.view, 1440, 900)
+		for range 10 {
+			tt.Frame()
+		}
+		// The fixture has 19 commits besides its stash: four pages of five.
+		if n := len(a.logs.Peek()[demo]); n != 19 || a.more[demo] {
+			t.Errorf("%d commits loaded, more %v", n, a.more[demo])
 		}
 	})
 

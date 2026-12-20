@@ -106,9 +106,34 @@ func (a *app) graph() {
 				ui.Spinner().Style(s.Width(18), s.Height(18))
 			})
 		}, func() {
-			ui.List(rows, func(r *displayRow) string { return r.Key }, func(r *displayRow, _ ui.ListRow) {
+			// The list's own selection (arrows, Home, End, Page Up and Down) is the tab's selection.
+			chosen := ui.NewSignal(ui.Untrack(func() string {
+				t, _ := a.activeTab()
+				return selectionKey(a.selected.Get()[t.Path])
+			}))
+			ui.Watch(func() string {
+				t, _ := a.activeTab()
+				return selectionKey(a.selected.Get()[t.Path])
+			}, func(key, _ string) { chosen.Set(key) })
+			ui.Watch(chosen.Get, func(key, _ string) {
+				t, _ := a.activeTab()
+				v := view.Peek()
+				if v == nil || key == selectionKey(a.selected.Peek()[t.Path]) {
+					return
+				}
+				if i, ok := v.model.Index[key]; ok {
+					a.selectRow(t.Path, rowSelection(v.model.Rows[i]))
+				}
+			})
+			c := ui.Current()
+			ui.List(rows, func(r *displayRow) string { return r.Key }, func(r *displayRow, row ui.ListRow) {
 				a.graphRow(r, view)
-			}).RowHeight(graphRowH).Label("Commits").Style(s.Grow(1), s.Width(s.Fill))
+				// Rows near the end of what is loaded bring the next page.
+				if v := ui.Untrack(view.Get); v != nil && row.Index() >= len(v.model.Rows)-100 {
+					t := ui.Untrack(func() openTab { t, _ := a.activeTab(); return t })
+					c.Post(func() { a.loadMore(t.Path) })
+				}
+			}).Select(chosen).RowHeight(graphRowH).RowStyle(s.Background(s.Transparent)).Label("Commits").Style(s.Grow(1), s.Width(s.Fill))
 		})
 	})
 }
@@ -120,7 +145,6 @@ func (a *app) graphRow(r *displayRow, view ui.Reader[*graphView]) {
 		return
 	}
 	t, _ := ui.Untrack(func() openTab { t, _ := a.activeTab(); return t }), false
-	sel := rowSelection(r)
 	isSelected := func() bool { return selectionKey(a.selected.Get()[t.Path]) == r.Key }
 	cols := defaultWidths
 	pills := []pill(nil)
@@ -136,7 +160,7 @@ func (a *app) graphRow(r *displayRow, view ui.Reader[*graphView]) {
 			return s.Of(grRow, s.Background(laneColor(r.Color).Alpha(0.07)))
 		}
 		return grRow
-	})).OnClick(func() { a.selectRow(t.Path, sel) }).Children(func() {
+	})).Children(func() {
 		// Branches and tags.
 		ui.Row().Style(grCell, s.Width(float64(cols.Refs)), s.NoShrink(true), s.PaddingLeft(6), s.Gap(4)).Children(func() {
 			if len(pills) > 0 {

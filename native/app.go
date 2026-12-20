@@ -36,6 +36,9 @@ type app struct {
 	// refs and logs are each open repository's refs and first page of commits, once read.
 	refs *ui.Signal[map[string]shared.RefsResult]
 	logs *ui.Signal[map[string][]shared.Commit]
+	// more says, for each open repository, whether its log has more pages, and loadingMore whether one is read.
+	more        map[string]bool
+	loadingMore map[string]bool
 	// details are the commits' details read, by detailsKey.
 	details *ui.Signal[map[string]shared.CommitDetails]
 	// selected is each open repository's selection in the graph.
@@ -86,6 +89,8 @@ func newApp(b *backend.Backend) *app {
 		logs:         ui.NewSignalFunc(map[string][]shared.Commit{}, deepEqual[map[string][]shared.Commit]),
 		selected:     ui.NewSignalFunc(map[string]selection{}, deepEqual[map[string]selection]),
 		details:      ui.NewSignalFunc(map[string]shared.CommitDetails{}, deepEqual[map[string]shared.CommitDetails]),
+		more:         map[string]bool{},
+		loadingMore:  map[string]bool{},
 		untrusted:    ui.NewSignal[*untrustedRepo](nil),
 		run:          func(work func(), done func()) { work(); done() },
 	}
@@ -269,6 +274,7 @@ func (a *app) loadRefs(path string) {
 			m := maps.Clone(a.logs.Peek())
 			m[path] = page.Commits
 			a.logs.Set(m)
+			a.more[path] = page.HasMore
 		}
 	})
 }
@@ -316,4 +322,29 @@ func (a *app) onEvent(ev shared.AdarEvent) {
 	if ev.Type == shared.EventProgress && !ev.Done {
 		a.progress.Set(ev.Message)
 	}
+}
+
+// loadMore reads the next page of a repository's log, when it has one and none is being read.
+func (a *app) loadMore(path string) {
+	if !a.more[path] || a.loadingMore[path] {
+		return
+	}
+	a.loadingMore[path] = true
+	skip := len(a.logs.Peek()[path])
+	var (
+		page shared.CommitPage
+		err  error
+	)
+	pageSize := a.settings.Peek().GraphPageSize
+	a.run(func() { page, err = a.b.Log(path, shared.LogOptions{MaxCount: pageSize, Skip: skip}) }, func() {
+		a.loadingMore[path] = false
+		if err != nil {
+			a.more[path] = false
+			return
+		}
+		m := maps.Clone(a.logs.Peek())
+		m[path] = append(slices.Clone(m[path]), page.Commits...)
+		a.logs.Set(m)
+		a.more[path] = page.HasMore
+	})
 }
