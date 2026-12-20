@@ -5,6 +5,10 @@ package main
 // their features: until then the buttons show, disabled.
 
 import (
+	"slices"
+	"strconv"
+
+	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -24,7 +28,7 @@ func (a *app) toolbar() {
 		ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Align(s.Center), s.Gap(10)).Children(func() {
 			a.picker("REPOSITORY", func() string { t, _ := a.activeTab(); return t.Info.Name }, false)
 			ui.Text("/").Style(s.FontSize(16), s.TextColor(tk.Text3))
-			a.picker("BRANCH", func() string { t, _ := a.activeTab(); return headLabel(headOf(t)) }, true)
+			a.branchPicker()
 		})
 		ui.Row().Style(s.NoShrink(true), s.Align(s.Center), s.Gap(2)).Children(func() {
 			toolAction("undo-2", "Undo")
@@ -72,5 +76,178 @@ func toolAction(iconName, label string) {
 func toolTool(iconName, label string) {
 	ui.ButtonBase().Style(toolIcon).Label(label).Tooltip(label).Disabled(true).Children(func() {
 		ui.Icon(icon(iconName)).Style(s.Width(17), s.Height(17))
+	})
+}
+
+// branchPickerRow is a row of the branch picker: a header, a local or remote branch, or a note.
+type branchPickerRow struct {
+	Kind    string // "header", "local", "remote", "empty"
+	Label   string
+	Ref     shared.Ref
+	Indexes []int
+}
+
+// branchRows are the picker's rows for a filter: local branches (the checked-out one first), then the remote
+// branches no local branch tracks.
+func branchRows(refs *shared.RefsResult, query string) []branchPickerRow {
+	if refs == nil {
+		return []branchPickerRow{{Kind: "empty", Label: "Loading branches…"}}
+	}
+	locals := slices.Clone(refs.Branches)
+	slices.SortStableFunc(locals, func(a, b shared.Ref) int {
+		switch {
+		case a.IsHead == b.IsHead:
+			return 0
+		case a.IsHead:
+			return -1
+		}
+		return 1
+	})
+	tracked := map[string]bool{}
+	for _, b := range refs.Branches {
+		if b.Upstream != "" {
+			tracked[b.Upstream] = true
+		}
+	}
+	var remotes []shared.Ref
+	for _, r := range refs.Remotes {
+		if !r.IsSymbolic && !tracked[r.Name] {
+			remotes = append(remotes, r)
+		}
+	}
+	name := func(r shared.Ref) string { return r.Name }
+	localHits := fuzzyFilter(locals, query, name, 1000)
+	remoteHits := fuzzyFilter(remotes, query, name, 300)
+	out := []branchPickerRow{{Kind: "header", Label: "Local (" + strconv.Itoa(len(refs.Branches)) + ")"}}
+	for _, h := range localHits {
+		out = append(out, branchPickerRow{Kind: "local", Ref: h.item, Indexes: h.indexes})
+	}
+	if len(localHits) == 0 {
+		label := "No local branches yet"
+		if query != "" {
+			label = "No matching local branches"
+		}
+		out = append(out, branchPickerRow{Kind: "empty", Label: label})
+	}
+	if len(remoteHits) > 0 {
+		label := "Remote"
+		if query == "" {
+			label = "Remote (" + strconv.Itoa(len(remotes)) + " not checked out)"
+		}
+		out = append(out, branchPickerRow{Kind: "header", Label: label})
+		for _, h := range remoteHits {
+			out = append(out, branchPickerRow{Kind: "remote", Ref: h.item, Indexes: h.indexes})
+		}
+	}
+	return out
+}
+
+var (
+	popoverPanel = s.Of(s.Width(340), s.Padding(0), s.Radius(radius), s.Background(tk.Bg1), s.BorderWidth(1), s.BorderColor(tk.BorderStrong))
+	popoverRow   = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8), s.Height(28), s.Padding(0, 10), s.Width(s.Fill), s.Radius(radiusSM), s.FontSize(fsSM), s.TextColor(tk.Text1), s.Cursor(s.CursorPointer), s.Hover(s.Background(tk.Bg3), s.TextColor(tk.Text0)))
+	popoverHead  = s.Of(s.Height(24), s.Padding(6, 10, 0, 10), s.FontSize(10.5), s.FontWeight(s.Semibold), s.LetterSpacing(0.6), s.TextColor(tk.Text3))
+)
+
+// branchPicker is the BRANCH name of the toolbar, which opens the list of branches to check out.
+func (a *app) branchPicker() {
+	open := ui.NewSignal(false)
+	anchor := ui.ButtonBase().Label("Switch branch").Style(s.Radius(radiusSM), s.Padding(2, 4), s.Margin(-2, -4), s.Hover(s.Background(tk.Bg3))).OnClick(func() { open.Set(!open.Peek()) })
+	anchor.Children(func() {
+		a.picker("BRANCH", func() string { t, _ := a.activeTab(); return headLabel(headOf(t)) }, true)
+	})
+	ui.Popover(anchor, open, func(panel ui.Element) {
+		panel.Style(popoverPanel).Label("Switch branch")
+		query := ui.NewSignal("")
+		rows := ui.NewMemoFunc(func() []branchPickerRow {
+			t, _ := a.activeTab()
+			var refs *shared.RefsResult
+			if r, ok := a.refs.Get()[t.Path]; ok {
+				refs = &r
+			}
+			return branchRows(refs, query.Get())
+		}, deepEqual[[]branchPickerRow])
+		choose := func(row branchPickerRow) {
+			t, _ := a.activeTab()
+			switch row.Kind {
+			case "local":
+				open.Set(false)
+				if !row.Ref.IsHead {
+					a.checkout(t.Path, row.Ref.Name)
+				}
+			case "remote":
+				open.Set(false)
+				a.checkout(t.Path, row.Ref.FullName)
+			}
+		}
+		ui.Row().Style(s.Align(s.Center), s.Gap(8), s.Padding(8, 10), s.BorderWidth(0, 0, 1, 0), s.BorderColor(tk.Border), s.TextColor(tk.Text2)).Children(func() {
+			ui.Icon(icon("search")).Style(s.Width(13), s.Height(13))
+			input := ui.TextInput(query).Placeholder("Filter branches…").OnSubmit(func() {
+				for _, r := range rows.Peek() {
+					if r.Kind == "local" && !r.Ref.IsHead || r.Kind == "remote" {
+						choose(r)
+						return
+					}
+				}
+			})
+			input.Label("Filter branches").Style(s.Grow(1), s.BorderWidth(0), s.Background(s.Transparent), s.Padding(0), s.FontSize(fsSM))
+			input.Focus()
+		})
+		ui.ScrollView().Style(s.MaxHeight(420), s.Padding(4)).Children(func() {
+			ui.For(rows, func(r branchPickerRow) string { return r.Kind + ":" + r.Label + r.Ref.FullName }, func(r branchPickerRow) {
+				switch r.Kind {
+				case "header":
+					ui.Text(r.Label).Style(popoverHead)
+				case "empty":
+					ui.Text(r.Label).Style(s.Padding(6, 10), s.FontSize(fsSM), s.TextColor(tk.Text3))
+				default:
+					a.branchRow(r, choose)
+				}
+			})
+		})
+	}, ui.Placement{Side: ui.SideBottom, Align: s.Start})
+}
+
+// branchRow is a branch of the picker: its icon, its name with the letters the filter matched, its tracking.
+func (a *app) branchRow(r branchPickerRow, choose func(branchPickerRow)) {
+	title := r.Ref.Name
+	if r.Ref.Upstream != "" {
+		title += " → " + r.Ref.Upstream
+	}
+	ui.ButtonBase().Style(popoverRow).Label(r.Ref.Name).Tooltip(title).OnClick(func() { choose(r) }).Children(func() {
+		iconName := "git-branch"
+		switch {
+		case r.Kind == "remote":
+			iconName = "cloud"
+		case r.Ref.IsHead:
+			iconName = "check"
+		}
+		look := s.Of(s.Width(14), s.Height(14), s.NoShrink(true))
+		if r.Ref.IsHead {
+			look = s.Of(look, s.TextColor(tk.Accent))
+		}
+		ui.Icon(icon(iconName)).Style(look)
+		ui.Row().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+			for _, seg := range highlightSegments(r.Ref.Name, r.Indexes) {
+				st := s.Of(s.NoWrap(true))
+				if seg.match {
+					st = s.Of(st, s.TextColor(tk.Accent), s.FontWeight(s.Semibold))
+				}
+				if r.Ref.IsHead {
+					st = s.Of(st, s.FontWeight(s.Semibold), s.TextColor(tk.Text0))
+				}
+				ui.Text(seg.text).Style(st)
+			}
+		})
+		if r.Kind == "local" {
+			if r.Ref.UpstreamGone {
+				ui.Text("gone").Style(s.FontSize(fsXS), s.TextColor(tk.Warning))
+			}
+			if r.Ref.Ahead != nil && *r.Ref.Ahead > 0 {
+				ui.Text("↑"+strconv.Itoa(*r.Ref.Ahead)).Style(s.Font(fontMono), s.FontSize(fsXS), s.TextColor(tk.Text2))
+			}
+			if r.Ref.Behind != nil && *r.Ref.Behind > 0 {
+				ui.Text("↓"+strconv.Itoa(*r.Ref.Behind)).Style(s.Font(fontMono), s.FontSize(fsXS), s.TextColor(tk.Text2))
+			}
+		}
 	})
 }

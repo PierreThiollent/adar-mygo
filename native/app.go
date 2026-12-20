@@ -5,6 +5,7 @@ package main
 
 import (
 	"errors"
+	"maps"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -32,6 +33,8 @@ type app struct {
 	// welcome screen).
 	tabs   *ui.Signal[[]openTab]
 	active *ui.Signal[string]
+	// refs are each open repository's refs, once read.
+	refs *ui.Signal[map[string]shared.RefsResult]
 	// opening is the path being opened, "" when none.
 	opening *ui.Signal[string]
 	// untrusted is the repository waiting for the user to trust it, with what its config runs.
@@ -61,6 +64,7 @@ func newApp(b *backend.Backend) *app {
 		tabs:      ui.NewSignalFunc([]openTab(nil), deepEqual[[]openTab]),
 		active:    ui.NewSignal(""),
 		opening:   ui.NewSignal(""),
+		refs:      ui.NewSignalFunc(map[string]shared.RefsResult{}, deepEqual[map[string]shared.RefsResult]),
 		untrusted: ui.NewSignal[*untrustedRepo](nil),
 		run:       func(work func(), done func()) { work(); done() },
 	}
@@ -222,3 +226,50 @@ func (a *app) toast(message string) {
 
 // repoName is the name a repository shows under.
 func repoName(path string) string { return filepath.Base(path) }
+
+// loadRefs reads the refs of an open repository.
+func (a *app) loadRefs(path string) {
+	var (
+		refs shared.RefsResult
+		err  error
+	)
+	a.run(func() { refs, err = a.b.Refs(path) }, func() {
+		if err != nil {
+			return
+		}
+		m := maps.Clone(a.refs.Peek())
+		m[path] = refs
+		a.refs.Set(m)
+	})
+}
+
+// refresh reads an open repository again: its info (HEAD, operation) and its refs.
+func (a *app) refresh(path string) {
+	var (
+		info shared.RepoInfo
+		err  error
+	)
+	a.run(func() { info, err = a.b.RepoInfo(path) }, func() {
+		if err != nil {
+			return
+		}
+		tabs := slices.Clone(a.tabs.Peek())
+		if i := slices.IndexFunc(tabs, func(t openTab) bool { return t.Path == path }); i >= 0 {
+			tabs[i].Info = info
+			a.tabs.Set(tabs)
+		}
+		a.loadRefs(path)
+	})
+}
+
+// checkout checks out a branch (local or remote) or a commit in an open repository.
+func (a *app) checkout(path, ref string) {
+	var err error
+	a.run(func() { err = a.b.Checkout(path, ref, shared.ForceOptions{}) }, func() {
+		if err != nil {
+			a.toast(shared.DescribeError(err))
+			return
+		}
+		a.refresh(path)
+	})
+}

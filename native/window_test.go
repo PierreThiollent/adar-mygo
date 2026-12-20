@@ -113,6 +113,44 @@ func TestWindow(t *testing.T) {
 		}
 	})
 
+	t.Run("switches branch from the toolbar's picker", func(t *testing.T) {
+		repo := t.TempDir()
+		for _, args := range [][]string{
+			{"init", "-q", "-b", "main"},
+			{"-c", "user.name=A", "-c", "user.email=a@x", "commit", "-q", "--allow-empty", "-m", "first"},
+			{"branch", "feature/login"},
+			{"branch", "release-1.0"},
+		} {
+			if out, err := runTestGit(repo, args...); err != nil {
+				t.Fatal(err, out)
+			}
+		}
+		a, p := newTestApp(t, nil)
+		p.picked = repo
+		tt := ui.NewTester(a.view, 1440, 900)
+		if err := tt.Click("Open a repository"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if err := tt.Click("Switch branch"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		shot(t, tt, "branch-picker")
+		for _, text := range []string{"Local (3)", "feature/login", "release-1.0"} {
+			if !tt.HasText(text) {
+				t.Errorf("no %q in %q", text, tt.Texts())
+			}
+		}
+		if err := tt.Click("feature/login"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if tab, ok := a.activeTab(); !ok || tab.Info.Head.Branch == nil || *tab.Info.Head.Branch != "feature/login" {
+			t.Errorf("head %+v", tab.Info.Head)
+		}
+	})
+
 	t.Run("opens a repository in a tab, with its toolbar and status bar", func(t *testing.T) {
 		repo := t.TempDir()
 		for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"-c", "user.name=A", "-c", "user.email=a@x", "commit", "-q", "--allow-empty", "-m", "first"}} {

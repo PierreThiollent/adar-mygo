@@ -17,6 +17,12 @@ var (
 func (a *app) view() {
 	c := ui.Current()
 	ui.Effect(func() { applyTheme(c, a.settings.Get().Theme) })
+	// The active repository's refs are read when it shows first.
+	ui.Watch(func() string { return a.active.Get() }, func(path, _ string) {
+		if _, ok := a.refs.Peek()[path]; path != "" && !ok {
+			a.loadRefs(path)
+		}
+	})
 	a.shortcuts()
 	ui.Column().Style(appRoot).Children(func() {
 		a.tabBar()

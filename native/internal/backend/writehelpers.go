@@ -1,6 +1,13 @@
 package backend
 
-import "github.com/PierreThiollent/adar-mygo/native/internal/shared"
+import (
+	"fmt"
+	"regexp"
+	"strings"
+	"unicode"
+
+	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
+)
 
 // Helpers of the write side (src/main/git/write: util, gitignore, conflictParse, rebaseTodo, log, worktree).
 
@@ -27,14 +34,29 @@ func NormalizeIgnorePattern(p string) (string, bool) {
 // Arg checks a value handed to git: not empty, no control characters, not starting with "-" (what names the
 // value in the error, "ref").
 func Arg(v, what string) (string, error) {
-	// not ported
-	return "", errNotPorted
+	switch {
+	case v == "":
+		return "", invalidArgument("Missing " + what)
+	case controlCharsRe.MatchString(v):
+		return "", invalidArgument("Invalid " + what + ": contains control characters")
+	case strings.HasPrefix(v, "-"):
+		return "", invalidArgument(fmt.Sprintf("Invalid %s: %q must not start with \"-\"", what, v))
+	}
+	return v, nil
 }
+
+var controlCharsRe = regexp.MustCompile(`[\x00-\x1f\x7f]`)
 
 // NameArg checks a name handed to git as Arg does, and refuses whitespace.
 func NameArg(v, what string) (string, error) {
-	// not ported
-	return "", errNotPorted
+	v, err := Arg(v, what)
+	if err != nil {
+		return "", err
+	}
+	if strings.ContainsFunc(v, unicode.IsSpace) {
+		return "", invalidArgument(fmt.Sprintf("Invalid %s: %q must not contain spaces", what, v))
+	}
+	return v, nil
 }
 
 // RepoPaths checks that paths stay inside repo and returns them once each.
@@ -51,8 +73,16 @@ func IsInside(root, p string) bool {
 
 // SplitRemoteRef splits a remote branch into its remote, the longest known name first, and its branch.
 func SplitRemoteRef(ref string, remotes []string) (remote, branch string, ok bool) {
-	// not ported
-	return "", "", false
+	best := ""
+	for _, r := range remotes {
+		if strings.HasPrefix(ref, r+"/") && len(ref) > len(r)+1 && len(r) > len(best) {
+			best = r
+		}
+	}
+	if best == "" {
+		return "", "", false
+	}
+	return best, ref[len(best)+1:], true
 }
 
 // ShellQuote quotes s for sh.

@@ -358,10 +358,6 @@ func (b *Backend) AddToGitignore(repo, pattern string) error {
 	return errNotPorted
 }
 
-func (b *Backend) Checkout(repo, ref string, opts shared.ForceOptions) error {
-	return errNotPorted
-}
-
 func (b *Backend) CreateBranch(repo, name, startPoint string, opts shared.CreateBranchOptions) error {
 	return errNotPorted
 }
