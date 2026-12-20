@@ -1,0 +1,346 @@
+package main
+
+// The commit graph (src/renderer/src/components/graph/CommitGraph.tsx, GraphRow.tsx, GraphCell.tsx): a header of
+// columns, then a row per commit (and the WIP and stash rows) with its pills, its lanes, its message, author, date
+// and sha. Only the rows in view are made (ui.List).
+
+import (
+	"math"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+// graphView is what the graph shows of a repository: its display rows, pills and HEAD.
+type graphView struct {
+	model    displayModel
+	pills    map[string][]pill
+	head     string
+	graphW   float64
+	loose    map[string]bool
+	settings shared.AppSettings
+}
+
+var (
+	grHeader = s.Of(s.Direction(s.Horizontal), s.Height(30), s.NoShrink(true), s.Width(s.Fill), s.Align(s.Center), s.Background(tk.Bg0), s.BorderWidth(0, 0, 1, 0), s.BorderColor(tk.Border), s.TextColor(tk.Text3), s.FontSize(fsXS), s.FontWeight(s.Medium), s.LetterSpacing(0.66))
+	grRow    = s.Of(s.Direction(s.Horizontal), s.Height(graphRowH), s.Width(s.Fill), s.Align(s.Stretch), s.TextColor(tk.Text0), s.Hover(s.Background(tk.Text0.Alpha(0.045))))
+	grCell   = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.MinWidth(0), s.Overflow(s.Clip))
+	grMeta   = s.Of(s.FontSize(fsSM), s.TextColor(tk.Text2), s.MaxLines(1), s.Padding(0, 8))
+)
+
+// graphFor is the graph view of an open repository, nil until its log is read.
+func (a *app) graphFor(path string) *graphView {
+	commits, ok := a.logs.Get()[path]
+	if !ok {
+		return nil
+	}
+	var refs *shared.RefsResult
+	if r, ok := a.refs.Get()[path]; ok {
+		refs = &r
+	}
+	st := a.settings.Get()
+	loose := looseCommits(commits, refs)
+	in := make([]layoutCommit, len(commits))
+	for i, c := range commits {
+		in[i] = layoutCommit{SHA: c.SHA, Parents: c.Parents}
+	}
+	head := ""
+	var stashes []shared.Stash
+	if refs != nil {
+		if refs.Head.SHA != nil {
+			head = *refs.Head.SHA
+		}
+		if st.GraphShowStashes {
+			stashes = refs.Stashes
+		}
+	}
+	model := buildDisplayRows(displayInput{Commits: commits, Layout: computeGraph(in, loose), HeadSHA: head, Stashes: stashes})
+	// Hiding refs (the left panel's eye) comes with the left panel.
+	pills := buildPillMap(refs, pillOptions{Hidden: map[string]bool{}, ShowRemotes: st.GraphShowRemotes, ShowTags: st.GraphShowTags})
+	return &graphView{model: model, pills: pills, head: head, graphW: autoGraphWidth(model.MaxLanes, autoWidth{Available: math.Inf(1)}), loose: loose, settings: st}
+}
+
+// graph shows the active repository's commit graph.
+func (a *app) graph() {
+	view := ui.NewMemoFunc(func() *graphView {
+		t, _ := a.activeTab()
+		return a.graphFor(t.Path)
+	}, func(x, y *graphView) bool { return x == y })
+	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Background(tk.Bg0)).Children(func() {
+		ui.Row().Style(grHeader).Children(func() {
+			cols := defaultWidths
+			header := func(label string, w float64) {
+				look := s.Of(s.Padding(0, 8), s.MaxLines(1))
+				if w > 0 {
+					look = s.Of(look, s.Width(w), s.NoShrink(true))
+				} else {
+					look = s.Of(look, s.Grow(1), s.MinWidth(120))
+				}
+				ui.Text(label).Style(look)
+			}
+			header("BRANCH / TAG", float64(cols.Refs))
+			ui.Text("GRAPH").Style(s.Padding(0, 8), s.Dynamic(func() s.Attr {
+				w := 64.0
+				if v := view.Get(); v != nil {
+					w = v.graphW
+				}
+				return s.Of(s.Width(w), s.NoShrink(true))
+			}))
+			header("COMMIT MESSAGE", 0)
+			header("AUTHOR", float64(cols.Author))
+			header("DATE", float64(cols.Date))
+			header("SHA", float64(cols.SHA))
+		})
+		rows := ui.NewMemoFunc(func() []*displayRow {
+			if v := view.Get(); v != nil {
+				return v.model.Rows
+			}
+			return nil
+		}, func(x, y []*displayRow) bool { return false })
+		ui.Show(func() bool { return view.Get() == nil }, func() {
+			ui.Row().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.TextColor(tk.Text3)).Children(func() {
+				ui.Spinner().Style(s.Width(18), s.Height(18))
+			})
+		}, func() {
+			ui.List(rows, func(r *displayRow) string { return r.Key }, func(r *displayRow, _ ui.ListRow) {
+				a.graphRow(r, view)
+			}).RowHeight(graphRowH).Label("Commits").Style(s.Grow(1), s.Width(s.Fill))
+		})
+	})
+}
+
+// graphRow is a row of the graph.
+func (a *app) graphRow(r *displayRow, view ui.Reader[*graphView]) {
+	v := ui.Untrack(view.Get)
+	if v == nil {
+		return
+	}
+	t, _ := ui.Untrack(func() openTab { t, _ := a.activeTab(); return t }), false
+	sel := rowSelection(r)
+	isSelected := func() bool { return selectionKey(a.selected.Get()[t.Path]) == r.Key }
+	cols := defaultWidths
+	pills := []pill(nil)
+	if r.Kind == rowCommit {
+		pills = v.pills[r.Commit.SHA]
+	}
+	loose := r.Kind == rowCommit && v.loose[r.Commit.SHA]
+	ui.Row().Style(s.Dynamic(func() s.Attr {
+		if isSelected() {
+			return s.Of(grRow, s.Background(tk.AccentSoft), s.BorderWidth(1, 0, 1, 0), s.BorderColor(tk.AccentLine), s.Hover(s.Background(tk.Accent.Alpha(0.12))))
+		}
+		if r.Kind == rowWip {
+			return s.Of(grRow, s.Background(laneColor(r.Color).Alpha(0.07)))
+		}
+		return grRow
+	})).OnClick(func() { a.selectRow(t.Path, sel) }).Children(func() {
+		// Branches and tags.
+		ui.Row().Style(grCell, s.Width(float64(cols.Refs)), s.NoShrink(true), s.PaddingLeft(6), s.Gap(4)).Children(func() {
+			if len(pills) > 0 {
+				refPill(pills[0], r.Color)
+				if len(pills) > 1 {
+					ui.Text("+"+strconv.Itoa(len(pills)-1)).Style(s.NoShrink(true), s.MinWidth(22), s.Height(18), s.Padding(0, 5), s.Radius(9), s.BorderWidth(1), s.BorderColor(tk.BorderStrong), s.Background(tk.Bg3), s.TextColor(tk.Text1), s.FontSize(10), s.FontWeight(s.Bold), s.TextAlign(s.Center))
+				}
+			}
+		})
+		// The lanes.
+		ui.Box().Style(s.Width(v.graphW), s.NoShrink(true), s.Height(s.Fill)).Draw(func(p *ui.Painter, rect ui.Rect) {
+			drawGraphCell(p, rect, r, v.head, len(pills) > 0)
+		})
+		// The message.
+		ui.Row().Style(grCell, s.Grow(1), s.MinWidth(120), s.Gap(8), s.Padding(0, 10, 0, 4)).Children(func() {
+			switch r.Kind {
+			case rowWip:
+				ui.Text("// WIP").Style(s.Font(fontMono), s.FontSize(fsSM), s.FontWeight(s.Medium), s.TextColor(laneInk(r.Color)))
+			case rowStash:
+				ui.Text(r.Stash.Ref).Style(s.Font(fontMono), s.FontSize(11), s.TextColor(tk.Text3), s.NoShrink(true))
+				ui.Text(r.Stash.Message).Style(s.Italic(true), s.TextColor(tk.Text2), s.MaxLines(1))
+			default:
+				look := s.Of(s.MaxLines(1))
+				switch {
+				case r.Commit.SHA == v.head:
+					look = s.Of(look, s.FontWeight(s.Medium))
+				case r.IsMerge:
+					look = s.Of(look, s.TextColor(tk.Text2))
+				}
+				if loose {
+					look = s.Of(look, s.Opacity(0.6))
+				}
+				ui.Text(r.Commit.Subject).Style(look)
+			}
+		})
+		if r.Kind == rowCommit {
+			ui.Row().Style(grCell, s.Width(float64(cols.Author)), s.NoShrink(true), s.Gap(7), s.PaddingLeft(8)).Children(func() {
+				avatar(r.Commit.AuthorName, r.Commit.AuthorEmail, 18)
+				ui.Text(r.Commit.AuthorName).Style(s.FontSize(fsSM), s.TextColor(tk.Text2), s.MaxLines(1))
+			})
+			ui.Row().Style(grCell, s.Width(float64(cols.Date)), s.NoShrink(true)).Children(func() {
+				ui.Text(commitDate(r.Commit.AuthorDate, v.settings.DateFormat)).Style(grMeta, s.TextColor(tk.Text3))
+			})
+			ui.Row().Style(grCell, s.Width(float64(cols.SHA)), s.NoShrink(true)).Children(func() {
+				ui.Text(r.Commit.ShortSHA).Style(grMeta, s.Font(fontMono), s.FontSize(11.5), s.TextColor(tk.Text3))
+			})
+		} else {
+			ui.Box().Style(s.Width(float64(cols.Author+cols.Date+cols.SHA)), s.NoShrink(true))
+		}
+	})
+}
+
+// commitDate is a commit's date as the settings ask: "3 hours ago" or "Oct 19, 2026, 11:24".
+func commitDate(ts int64, format shared.DateFormat) string {
+	if format == shared.DateAbsolute {
+		return time.Unix(ts, 0).Format("Jan 2, 2006, 15:04")
+	}
+	return relativeTime(ts, time.Now().Unix())
+}
+
+// refPill is a ref's label: in its lane's colour, solid for the checked-out branch; tags in bone.
+func refPill(p pill, lane int) {
+	line, ink := laneColor(lane), laneInk(lane)
+	look := s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(4), s.Height(20), s.Padding(0, 7, 0, 6), s.Radius(radiusSM), s.BorderWidth(1), s.FontSize(11.5), s.FontWeight(s.Medium), s.MinWidth(0), s.Shrink(1))
+	iconName := "monitor"
+	switch {
+	case p.Kind == pillTag:
+		look = s.Of(look, s.BorderColor(tk.RefTag.Alpha(0.32)), s.Background(tk.RefTag.Alpha(0.09)), s.TextColor(tk.RefTag))
+		iconName = "tag"
+	case p.IsHead && p.Kind == pillBranch:
+		look = s.Of(look, s.BorderColor(line), s.Background(line), s.TextColor(tk.OnLane), s.FontWeight(s.Semibold))
+		iconName = "check"
+	case p.Kind == pillRemote:
+		look = s.Of(look, s.BorderColor(line.Alpha(0.4)), s.Background(line.Alpha(0.08)), s.TextColor(ink))
+		iconName = "cloud"
+	case p.Kind == pillDetached || p.Kind == pillWorktree:
+		look = s.Of(look, s.BorderStyle(s.Dashed), s.BorderColor(line.Alpha(0.6)), s.Background(line.Alpha(0.14)), s.TextColor(ink))
+		iconName = "circle-dot"
+	default:
+		look = s.Of(look, s.BorderColor(line.Alpha(0.4)), s.Background(line.Alpha(0.14)), s.TextColor(ink))
+	}
+	ui.Row().Style(look).Tooltip(pillTitle(p)).Children(func() {
+		ui.Icon(icon(iconName)).Style(s.Width(12), s.Height(12), s.NoShrink(true))
+		if len(p.Remotes) > 0 {
+			ui.Icon(icon("cloud")).Style(s.Width(12), s.Height(12), s.NoShrink(true))
+		}
+		ui.Text(pillText(p)).Style(s.MaxLines(1))
+	})
+}
+
+// avatar is an author's initials on a disc in a lane colour stable for their email.
+func avatar(name, email string, size float64) {
+	lane := laneForString(strings.ToLower(email))
+	ui.Row().Style(s.Width(size), s.Height(size), s.NoShrink(true), s.Radius(size/2), s.Align(s.Center), s.Justify(s.Center), s.Background(laneColor(lane).Alpha(0.22)), s.TextColor(laneInk(lane)), s.FontSize(size*0.42), s.FontWeight(s.Semibold)).Children(func() {
+		ui.Text(initials(name))
+	})
+}
+
+// initials are a name's first letters: two for one word, the first and last words' otherwise.
+func initials(name string) string {
+	if i := strings.IndexAny(name, "<>@"); i >= 0 {
+		name = name[:i]
+	}
+	parts := strings.FieldsFunc(strings.TrimSpace(name), func(r rune) bool { return r == ' ' || r == '.' || r == '_' || r == '-' || r == '\t' })
+	switch len(parts) {
+	case 0:
+		return "?"
+	case 1:
+		r := []rune(parts[0])
+		return strings.ToUpper(string(r[:min(2, len(r))]))
+	}
+	first, last := []rune(parts[0]), []rune(parts[len(parts)-1])
+	return strings.ToUpper(string(first[0]) + string(last[0]))
+}
+
+// drawGraphCell paints a row's lanes and its node: rings for commits, a dot for merges, HEAD filled with a halo,
+// the WIP node dashed, stashes as small squares; a line from the pills to the node.
+func drawGraphCell(p *ui.Painter, rect ui.Rect, r *displayRow, head string, connector bool) {
+	h := float64(rect.H)
+	x0, y0 := float64(rect.X), float64(rect.Y)
+	colorFor := func(index int) s.Color {
+		if index < 0 {
+			return tk.Text3
+		}
+		return laneColor(index)
+	}
+	// Straight lines first, so lane changes paint over them.
+	for _, pass := range []bool{true, false} {
+		for _, e := range r.Edges {
+			if (e.Kind == edgePass) != pass {
+				continue
+			}
+			path := edgeGeometry(e, h, x0, y0)
+			if e.Dashed {
+				path.Cap(ui.ButtCap).Dash(0, 4, 4)
+			}
+			p.StrokePath(path, 2, colorFor(e.Color))
+		}
+	}
+	cx, cy := float32(x0+laneX(r.Lane)), float32(y0+h/2)
+	color := colorFor(r.Color)
+	if connector {
+		var line ui.Path
+		line.MoveTo(rect.X, cy).LineTo(cx-float32(nodeR), cy)
+		p.StrokePath(&line, 1, color.Alpha(0.6))
+	}
+	switch r.Kind {
+	case rowWip:
+		var ring ui.Path
+		ring.Circle(cx, cy, float32(ringR))
+		p.FillPath(&ring, tk.Bg0)
+		p.StrokePath(ring.Cap(ui.ButtCap).Dash(0, 2.4, 2.4), 2, color)
+	case rowStash:
+		p.Fill(ui.Rect{X: cx - 5, Y: cy - 5, W: 10, H: 10}, tk.Bg0, 2)
+		p.StrokeDashed(ui.Rect{X: cx - 5, Y: cy - 5, W: 10, H: 10}, tk.RefStash, 2, 1.5)
+	default:
+		var node ui.Path
+		switch {
+		case r.Commit.SHA == head:
+			var halo ui.Path
+			halo.Circle(cx, cy, float32(haloR))
+			p.FillPath(&halo, color.Alpha(0.18))
+			node.Circle(cx, cy, float32(nodeR))
+			p.FillPath(&node, color)
+		case r.IsMerge:
+			node.Circle(cx, cy, float32(mergeR))
+			p.FillPath(&node, color)
+		default:
+			node.Circle(cx, cy, float32(ringR))
+			p.FillPath(&node, tk.Bg0)
+			p.StrokePath(&node, 2, color)
+		}
+	}
+}
+
+// edgeGeometry is an edge's path in a row h high at (x0, y0): lane changes turn with rounded corners that meet
+// the node horizontally (edgePath's shapes).
+func edgeGeometry(e graphEdge, h, x0, y0 float64) *ui.Path {
+	mid := h / 2
+	xf, xt := x0+laneX(e.From), x0+laneX(e.To)
+	dir, rad := 1.0, min(mid, abs(xt-xf))
+	if xt < xf {
+		dir = -1
+	}
+	f := func(v float64) float32 { return float32(v) }
+	path := &ui.Path{}
+	switch {
+	case e.Kind == edgePass:
+		path.MoveTo(f(xf), f(y0)).LineTo(f(xf), f(y0+h))
+	case e.Kind == edgeIn && e.From == e.To:
+		path.MoveTo(f(xf), f(y0)).LineTo(f(xf), f(y0+mid))
+	case e.Kind == edgeIn:
+		path.MoveTo(f(xf), f(y0)).LineTo(f(xf), f(y0+mid-rad)).QuadTo(f(xf), f(y0+mid), f(xf+dir*rad), f(y0+mid)).LineTo(f(xt), f(y0+mid))
+	case e.From == e.To:
+		path.MoveTo(f(xf), f(y0+mid)).LineTo(f(xf), f(y0+h))
+	default:
+		path.MoveTo(f(xf), f(y0+mid)).LineTo(f(xt-dir*rad), f(y0+mid)).QuadTo(f(xt), f(y0+mid), f(xt), f(y0+mid+rad)).LineTo(f(xt), f(y0+h))
+	}
+	return path
+}
+
+func abs(v float64) float64 {
+	if v < 0 {
+		return -v
+	}
+	return v
+}

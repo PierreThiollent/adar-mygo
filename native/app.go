@@ -33,8 +33,11 @@ type app struct {
 	// welcome screen).
 	tabs   *ui.Signal[[]openTab]
 	active *ui.Signal[string]
-	// refs are each open repository's refs, once read.
+	// refs and logs are each open repository's refs and first page of commits, once read.
 	refs *ui.Signal[map[string]shared.RefsResult]
+	logs *ui.Signal[map[string][]shared.Commit]
+	// selected is each open repository's selection in the graph.
+	selected *ui.Signal[map[string]selection]
 	// initOpen and cloneOpen show the dialogs that start and clone a repository; lastParent is the folder they
 	// last put one in.
 	initOpen, cloneOpen *ui.Signal[bool]
@@ -78,6 +81,8 @@ func newApp(b *backend.Backend) *app {
 		lastParent:   ui.NewSignal(""),
 		progress:     ui.NewSignal(""),
 		refs:         ui.NewSignalFunc(map[string]shared.RefsResult{}, deepEqual[map[string]shared.RefsResult]),
+		logs:         ui.NewSignalFunc(map[string][]shared.Commit{}, deepEqual[map[string][]shared.Commit]),
+		selected:     ui.NewSignalFunc(map[string]selection{}, deepEqual[map[string]selection]),
 		untrusted:    ui.NewSignal[*untrustedRepo](nil),
 		run:          func(work func(), done func()) { work(); done() },
 	}
@@ -240,20 +245,36 @@ func (a *app) toast(message string) {
 // repoName is the name a repository shows under.
 func repoName(path string) string { return filepath.Base(path) }
 
-// loadRefs reads the refs of an open repository.
+// loadRefs reads the refs and the graph's first page of an open repository.
 func (a *app) loadRefs(path string) {
 	var (
-		refs shared.RefsResult
-		err  error
+		refs            shared.RefsResult
+		page            shared.CommitPage
+		refsErr, logErr error
 	)
-	a.run(func() { refs, err = a.b.Refs(path) }, func() {
-		if err != nil {
-			return
+	pageSize := a.settings.Peek().GraphPageSize
+	a.run(func() {
+		refs, refsErr = a.b.Refs(path)
+		page, logErr = a.b.Log(path, shared.LogOptions{MaxCount: pageSize})
+	}, func() {
+		if refsErr == nil {
+			m := maps.Clone(a.refs.Peek())
+			m[path] = refs
+			a.refs.Set(m)
 		}
-		m := maps.Clone(a.refs.Peek())
-		m[path] = refs
-		a.refs.Set(m)
+		if logErr == nil {
+			m := maps.Clone(a.logs.Peek())
+			m[path] = page.Commits
+			a.logs.Set(m)
+		}
 	})
+}
+
+// selectRow selects a row of the active repository's graph.
+func (a *app) selectRow(path string, sel selection) {
+	m := maps.Clone(a.selected.Peek())
+	m[path] = sel
+	a.selected.Set(m)
 }
 
 // refresh reads an open repository again: its info (HEAD, operation) and its refs.

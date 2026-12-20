@@ -290,6 +290,25 @@ func TestWindow(t *testing.T) {
 		}
 	})
 
+	t.Run("draws the commit graph of a repository", func(t *testing.T) {
+		demo := os.Getenv("ADAR_DEMO_REPO")
+		if demo == "" {
+			t.Skip("set ADAR_DEMO_REPO to a repository made by scripts/make-fixture-repo.sh")
+		}
+		a, p := newTestApp(t, map[string]string{"trusted.json": `{"version":1,"repos":["` + demo + `"]}`})
+		p.picked = demo
+		tt := ui.NewTester(a.view, 1440, 900)
+		if err := tt.Click("Open a repository"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		tt.Frame()
+		shot(t, tt, "graph")
+		if !tt.HasText("Initial commit") {
+			t.Errorf("texts %q", tt.Texts())
+		}
+	})
+
 	t.Run("opens a repository in a tab, with its toolbar and status bar", func(t *testing.T) {
 		repo := t.TempDir()
 		for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"-c", "user.name=A", "-c", "user.email=a@x", "commit", "-q", "--allow-empty", "-m", "first"}} {

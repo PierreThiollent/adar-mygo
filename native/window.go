@@ -40,5 +40,5 @@ func (a *app) view() {
 // workspace shows the active repository: its toolbar and, until the graph is ported, an empty centre.
 func (a *app) workspace() {
 	a.toolbar()
-	ui.Box().Style(s.Grow(1), s.Width(s.Fill), s.Background(tk.Bg0))
+	ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Align(s.Stretch)).Children(a.graph)
 }
