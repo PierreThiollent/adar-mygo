@@ -324,6 +324,21 @@ func TestWindow(t *testing.T) {
 		}
 		a.SetSoloRef(tab0.Path, "")
 		tt.Frame()
+		// The header's handles resize the columns: the author's from its start.
+		if r, ok := tt.Find("AUTHOR"); ok {
+			y := r.Y + r.H/2
+			// The title's box starts right after the handle.
+			tt.PressButton(ui.Point{X: r.X - 3, Y: y}, 0, 1)
+			tt.MoveTo(ui.Point{X: r.X - 43, Y: y})
+			tt.ReleaseButton(ui.Point{X: r.X - 43, Y: y}, 0)
+			tt.Frame()
+		}
+		if w := a.columns.Peek().Author; w <= defaultWidths.Author+20 {
+			t.Errorf("author column %d wide after dragging its handle 40 to the left", w)
+		}
+		shot(t, tt, "columns")
+		a.columns.Set(defaultWidths)
+		tt.Frame()
 		// Cmd-click picks a second commit: the menu acts on both.
 		if err := tt.Click("Graph work part 2"); err != nil {
 			t.Fatal(err)

@@ -46,6 +46,8 @@ type app struct {
 	details *ui.Signal[map[string]shared.CommitDetails]
 	// selected is each open repository's selection in the graph.
 	selected *ui.Signal[map[string]selection]
+	// columns are the widths of the graph's columns.
+	columns *ui.Signal[columnWidths]
 	// searchOpen shows the graph's search bar.
 	searchOpen *ui.Signal[bool]
 	// window is the window the app shows in, nil until its view is made.
@@ -103,6 +105,7 @@ func newApp(b *backend.Backend) *app {
 		selected:          ui.NewSignalFunc(map[string]selection{}, deepEqual[map[string]selection]),
 		status:            ui.NewSignalFunc(map[string]shared.WorkingStatus{}, deepEqual[map[string]shared.WorkingStatus]),
 		searchOpen:        ui.NewSignal(false),
+		columns:           ui.NewSignalFunc(defaultWidths, deepEqual[columnWidths]),
 		hidden:            ui.NewSignalFunc(map[string]map[string]bool{}, deepEqual[map[string]map[string]bool]),
 		solo:              ui.NewSignalFunc(map[string]string{}, deepEqual[map[string]string]),
 		details:           ui.NewSignalFunc(map[string]shared.CommitDetails{}, deepEqual[map[string]shared.CommitDetails]),

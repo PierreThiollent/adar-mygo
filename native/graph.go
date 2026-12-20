@@ -84,6 +84,7 @@ func (a *app) graph() {
 		a.searchOpen.Set(false)
 	})
 	found := ui.NewMemoFunc(search.matches, func(x, y map[string]bool) bool { return false })
+	cols := a.graphColumns(view)
 	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Background(tk.Bg0)).Children(func() {
 		ui.Show(a.searchOpen.Get, func() {
 			a.searchBar(search, func() {
@@ -93,31 +94,14 @@ func (a *app) graph() {
 		})
 		ui.Row().Style(grHeader).ContextMenu(func(m *ui.Menu) {
 			t, _ := a.activeTab()
-			// The columns' widths are fixed until they can be dragged.
-			fillMenu(m, a.graphMenus().headerMenu(t.Path, func() {}))
+			fillMenu(m, a.graphMenus().headerMenu(t.Path, func() { a.columns.Set(defaultWidths) }))
 		}).Children(func() {
-			cols := defaultWidths
-			header := func(label string, w float64) {
-				look := s.Of(s.Padding(0, 8), s.MaxLines(1))
-				if w > 0 {
-					look = s.Of(look, s.Width(w), s.NoShrink(true))
-				} else {
-					look = s.Of(look, s.Grow(1), s.MinWidth(120))
-				}
-				ui.Text(label).Style(look)
-			}
-			header("BRANCH / TAG", float64(cols.Refs))
-			ui.Text("GRAPH").Style(s.Padding(0, 8), s.Dynamic(func() s.Attr {
-				w := 64.0
-				if v := view.Get(); v != nil {
-					w = v.graphW
-				}
-				return s.Of(s.Width(w), s.NoShrink(true))
-			}))
-			header("COMMIT MESSAGE", 0)
-			header("AUTHOR", float64(cols.Author))
-			header("DATE", float64(cols.Date))
-			header("SHA", float64(cols.SHA))
+			a.columnHeader("BRANCH / TAG", columnRefs, cols)
+			a.columnHeader("GRAPH", columnGraph, cols)
+			ui.Text("COMMIT MESSAGE").Style(s.Padding(0, 8), s.MaxLines(1), s.Grow(1), s.MinWidth(120))
+			a.columnHeader("AUTHOR", columnAuthor, cols)
+			a.columnHeader("DATE", columnDate, cols)
+			a.columnHeader("SHA", columnSHA, cols)
 		})
 		rows := ui.NewMemoFunc(func() []*displayRow {
 			if v := view.Get(); v != nil {
@@ -153,27 +137,27 @@ func (a *app) graph() {
 			picked := ui.NewSet[string]()
 			ui.Watch(func() string { return a.active.Get() }, func(_, _ string) { picked.Clear() })
 			ui.List(rows, func(r *displayRow) string { return r.Key }, func(r *displayRow, _ ui.ListRow) {
-				a.graphRow(r, view, picked, found, search)
+				a.graphRow(r, view, picked, found, search, cols)
 			}).SelectMany(picked).Select(chosen).SelectionColor(tk.AccentSoft).SelectionTextColor(tk.Text0).RowHeight(graphRowH).
 				// Scrolling near the end of what is loaded reads the next page.
 				NearEnd(100).EndReached(func(int) {
 				t, _ := a.activeTab()
 				a.loadMore(t.Path)
 			}).
+				OnWidth(cols.room.Set).
 				Label("Commits").Style(s.Grow(1), s.Width(s.Fill))
 		})
 	})
 }
 
 // graphRow is a row of the graph.
-func (a *app) graphRow(r *displayRow, view ui.Reader[*graphView], picked *ui.Set[string], found ui.Reader[map[string]bool], search *graphSearch) {
+func (a *app) graphRow(r *displayRow, view ui.Reader[*graphView], picked *ui.Set[string], found ui.Reader[map[string]bool], search *graphSearch, cols *graphCols) {
 	v := ui.Untrack(view.Get)
 	if v == nil {
 		return
 	}
 	t, _ := ui.Untrack(func() openTab { t, _ := a.activeTab(); return t }), false
 	isSelected := func() bool { return selectionKey(a.selected.Get()[t.Path]) == r.Key }
-	cols := defaultWidths
 	pills := []pill(nil)
 	if r.Kind == rowCommit {
 		pills = v.pills[r.Commit.SHA]
@@ -198,7 +182,7 @@ func (a *app) graphRow(r *displayRow, view ui.Reader[*graphView], picked *ui.Set
 		return grRow
 	})).ContextMenu(func(m *ui.Menu) { fillMenu(m, a.rowMenu(t.Path, r, pills, pickedCommits(v.model, picked.PeekKeys()))) }).Children(func() {
 		// Branches and tags.
-		ui.Row().Style(grCell, s.Width(float64(cols.Refs)), s.NoShrink(true), s.PaddingLeft(6), s.Gap(4)).Children(func() {
+		ui.Row().Style(grCell, cols.width(columnRefs), s.NoShrink(true), s.PaddingLeft(6), s.Gap(4)).Children(func() {
 			if len(pills) > 0 {
 				refPill(pills[0], r.Color)
 				if len(pills) > 1 {
@@ -207,7 +191,7 @@ func (a *app) graphRow(r *displayRow, view ui.Reader[*graphView], picked *ui.Set
 			}
 		})
 		// The lanes.
-		ui.Box().Style(s.Width(v.graphW), s.NoShrink(true), s.Height(s.Fill)).Draw(func(p *ui.Painter, rect ui.Rect) {
+		ui.Box().Style(cols.width(columnGraph), s.NoShrink(true), s.Height(s.Fill), s.Overflow(s.Clip)).Draw(func(p *ui.Painter, rect ui.Rect) {
 			drawGraphCell(p, rect, r, v.head, len(pills) > 0)
 		})
 		// The message.
@@ -233,20 +217,22 @@ func (a *app) graphRow(r *displayRow, view ui.Reader[*graphView], picked *ui.Set
 				ui.Text(r.Commit.Subject).Style(look)
 			}
 		})
-		if r.Kind == rowCommit {
-			ui.Row().Style(grCell, s.Width(float64(cols.Author)), s.NoShrink(true), s.Gap(7), s.PaddingLeft(8)).Children(func() {
+		cols.cell(columnAuthor, s.Of(s.Gap(7), s.PaddingLeft(8)), func() {
+			if r.Kind == rowCommit {
 				avatar(r.Commit.AuthorName, r.Commit.AuthorEmail, 18)
 				ui.Text(r.Commit.AuthorName).Style(s.FontSize(fsSM), s.TextColor(tk.Text2), s.MaxLines(1))
-			})
-			ui.Row().Style(grCell, s.Width(float64(cols.Date)), s.NoShrink(true)).Children(func() {
+			}
+		})
+		cols.cell(columnDate, s.Of(), func() {
+			if r.Kind == rowCommit {
 				ui.Text(commitDate(r.Commit.AuthorDate, v.settings.DateFormat)).Style(grMeta, s.TextColor(tk.Text3))
-			})
-			ui.Row().Style(grCell, s.Width(float64(cols.SHA)), s.NoShrink(true)).Children(func() {
+			}
+		})
+		cols.cell(columnSHA, s.Of(), func() {
+			if r.Kind == rowCommit {
 				ui.Text(r.Commit.ShortSHA).Style(grMeta, s.Font(fontMono), s.FontSize(11.5), s.TextColor(tk.Text3))
-			})
-		} else {
-			ui.Box().Style(s.Width(float64(cols.Author+cols.Date+cols.SHA)), s.NoShrink(true))
-		}
+			}
+		})
 	})
 }
 
