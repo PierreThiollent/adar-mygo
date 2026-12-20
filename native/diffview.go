@@ -74,11 +74,34 @@ var (
 // diffView is the diff of target in repo's tab.
 func (a *app) diffView(repo string, target shared.DiffTarget) {
 	loaded := ui.NewSignalFunc[*loadedDiff](nil, func(x, y *loadedDiff) bool { return x == y })
-	a.run(func() {
-		d := a.readDiff(repo, target)
-		loaded.Set(&d)
-	}, func() {})
+	read := func() {
+		var d loadedDiff
+		a.run(func() { d = a.readDiff(repo, target) }, func() { loaded.Set(&d) })
+	}
+	read()
 	state := &editor.DiffState{Old: editor.NewBuffer(""), New: editor.NewBuffer(""), Font: editor.Font{Family: fontMono, Size: 12.5}}
+	// The working tree's diffs stage, unstage or discard the lines chosen by their numbers.
+	lines := ui.NewSignal(editor.DiffLineRange{})
+	chosen := ui.NewSignal(false)
+	staging := target.Kind == shared.DiffUnstaged || target.Kind == shared.DiffStaged
+	if staging {
+		// The working tree's diff follows its status: read again after each stage, unstage or discard.
+		first := true
+		ui.Effect(func() {
+			_ = a.status.Get()[repo]
+			if first {
+				first = false
+				return
+			}
+			read()
+		})
+		state.LineSelection = true
+		state.OnLineSelection = func(r editor.DiffLineRange) {
+			lines.Set(r)
+			_, ok := state.SelectedLines()
+			chosen.Set(ok)
+		}
+	}
 	mode := ui.NewMemo(func() shared.DiffViewMode { return a.settings.Get().DiffViewMode })
 	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Background(tk.Bg0)).Children(func() {
 		a.diffBar(repo, target, loaded, state, mode)
@@ -103,9 +126,104 @@ func (a *app) diffView(repo string, target shared.DiffTarget) {
 					state.Layout = editor.DiffUnified
 				}
 				editor.DiffView(state).Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0))
+				if staging && shared.SupportsPartialPatch(d.diff, patchModeOf(target.Kind)) {
+					a.lineBar(repo, target, d.diff, state, lines, chosen)
+				}
 			}
 		})
 	})
+}
+
+// patchModeOf is what a partial patch of a target's lines does by default: stage the unstaged, unstage the staged.
+func patchModeOf(kind shared.DiffTargetKind) shared.PatchMode {
+	if kind == shared.DiffStaged {
+		return shared.PatchModeUnstage
+	}
+	return shared.PatchModeStage
+}
+
+// lineBar is the bar under a working tree's diff while lines are chosen: how many, and what to do with them.
+func (a *app) lineBar(repo string, target shared.DiffTarget, diff shared.FileDiff, state *editor.DiffState, lines *ui.Signal[editor.DiffLineRange], chosen *ui.Signal[bool]) {
+	picked := ui.NewMemoFunc(func() []shared.HunkSelection {
+		if !chosen.Get() {
+			return nil
+		}
+		return hunkSelection(diff, lines.Get())
+	}, func(x, y []shared.HunkSelection) bool { return false })
+	count := func() int {
+		n := 0
+		for _, h := range picked.Get() {
+			n += len(h.LineIndexes)
+		}
+		return n
+	}
+	clear := func() {
+		state.SetSelectedLines(editor.DiffLineRange{}, false)
+		chosen.Set(false)
+	}
+	apply := func(mode shared.PatchMode) {
+		patch, ok := shared.BuildPartialPatch(diff, picked.Peek(), mode)
+		if !ok {
+			return
+		}
+		clear()
+		a.changeIndex(repo, func() error { return a.b.ApplyPatch(repo, patch, shared.PatchApplyOptionsOf(mode)) })
+	}
+	ui.Show(func() bool { return count() > 0 }, func() {
+		ui.Row().Style(s.Align(s.Center), s.Gap(8), s.Height(40), s.NoShrink(true), s.Width(s.Fill), s.Padding(0, 10, 0, 14), s.Background(tk.Bg1), s.BorderWidth(1, 0, 0, 0), s.BorderColor(tk.Border)).Children(func() {
+			ui.Text(func() string {
+				n := count()
+				return strconv.Itoa(n) + " line" + plural(n) + " selected"
+			}).Style(s.FontSize(fsSM), s.FontWeight(s.Medium), s.Grow(1))
+			if target.Kind == shared.DiffUnstaged {
+				diffAction("trash", "Discard Lines", diffTool, func() { apply(shared.PatchModeDiscard) })
+				diffAction("plus", "Stage Lines", diffAct, func() { apply(shared.PatchModeStage) })
+			} else {
+				diffAction("minus", "Unstage Lines", diffAct, func() { apply(shared.PatchModeUnstage) })
+			}
+			searchButton("x", "Clear selection", clear)
+		})
+	})
+}
+
+// hunkSelection is the changed lines a range of a side holds, with the other side's changes between them in
+// the same hunk: the deletions above the additions of a change chosen in a unified diff.
+func hunkSelection(diff shared.FileDiff, r editor.DiffLineRange) []shared.HunkSelection {
+	var out []shared.HunkSelection
+	for hi, h := range diff.Hunks {
+		first, last := -1, -1
+		for i, l := range h.Lines {
+			n := l.NewLine
+			if r.Side == editor.DiffOld {
+				n = l.OldLine
+			}
+			if !shared.IsChange(l) || n == nil || *n-1 < r.Start || *n-1 > r.End {
+				continue
+			}
+			if (r.Side == editor.DiffNew) != (l.Type == shared.DiffLineAdd) {
+				continue
+			}
+			if first < 0 {
+				first = i
+			}
+			last = i
+		}
+		if first < 0 {
+			continue
+		}
+		// A deletion right above the first addition chosen belongs to the same change.
+		for first > 0 && r.Side == editor.DiffNew && h.Lines[first-1].Type == shared.DiffLineDel {
+			first--
+		}
+		var idx []int
+		for i := first; i <= last; i++ {
+			if shared.IsChange(h.Lines[i]) {
+				idx = append(idx, i)
+			}
+		}
+		out = append(out, shared.HunkSelection{HunkIndex: hi, LineIndexes: idx})
+	}
+	return out
 }
 
 // diffBar is the line above a diff: the file, its counts, its changes, the layout, its actions and Close.
