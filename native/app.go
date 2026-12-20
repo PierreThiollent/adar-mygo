@@ -61,8 +61,10 @@ type app struct {
 	// question is the question the window asks, nil for none.
 	question *ui.Signal[*question]
 	// credentials are git's and ssh's prompts waiting for an answer; credential is the one the window shows.
-	credentials *ui.Signal[[]shared.AdarEvent]
-	credential  *ui.Signal[*shared.AdarEvent]
+	// cleanupFor and keptFor name the repository whose "Clean up branches" or branches never cleaned up show.
+	cleanupFor, keptFor *ui.Signal[string]
+	credentials         *ui.Signal[[]shared.AdarEvent]
+	credential          *ui.Signal[*shared.AdarEvent]
 	// fileView shows the right panel's files as paths or as a tree.
 	fileView *ui.Signal[detailsViewMode]
 	// identityOpen shows the identity dialog for a repository ("" for the global identity).
@@ -127,6 +129,8 @@ func newApp(b *backend.Backend) *app {
 		identityOpen:      ui.NewSignal[*string](nil),
 		fileView:          ui.NewSignal(detailsPath),
 		question:          ui.NewSignal[*question](nil),
+		cleanupFor:        ui.NewSignal(""),
+		keptFor:           ui.NewSignal(""),
 		credentials:       ui.NewSignalFunc[[]shared.AdarEvent](nil, deepEqual[[]shared.AdarEvent]),
 		credential:        ui.NewSignal[*shared.AdarEvent](nil),
 		fetchedAt:         ui.NewSignalFunc(map[string]time.Time{}, deepEqual[map[string]time.Time]),

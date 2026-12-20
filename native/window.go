@@ -44,6 +44,8 @@ func (a *app) view() {
 	a.cloneDialog()
 	a.identityDialog(a.identityOpen)
 	a.questionDialog()
+	a.cleanupDialog()
+	a.keptDialog()
 	a.credentialDialog()
 }
 

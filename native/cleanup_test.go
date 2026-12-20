@@ -2,11 +2,14 @@ package main
 
 import (
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
+	"github.com/egoist/mygo/ui"
 )
 
 // cleanupFixture provides the local and remote comparison refs.
@@ -188,5 +191,107 @@ func TestBranchCleanup(t *testing.T) {
 		checkModel(t, cleanupSummary(1, 0, "origin"), "Deleted 1 branch")
 		checkModel(t, cleanupSummary(4, 3, "origin"), "Deleted 4 branches here and 3 on origin")
 		checkModel(t, cleanupSummary(0, 2, "origin"), "Deleted 2 branches on origin")
+	})
+}
+
+func TestBranchCleanupDialog(t *testing.T) {
+	t.Run("lists what can go after a fetch, deletes what is ticked, and keeps what the user pins", func(t *testing.T) {
+		parent := realTempDir(t)
+		mustGit := func(dir string, args ...string) {
+			t.Helper()
+			if out, err := runTestGit(dir, args...); err != nil {
+				t.Fatalf("git %v: %v %s", args, err, out)
+			}
+		}
+		commit := func(dir, file, message string) {
+			t.Helper()
+			if err := os.WriteFile(filepath.Join(dir, file), []byte(message+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			mustGit(dir, "add", file)
+			mustGit(dir, "-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-q", "-m", message)
+		}
+		mustGit(parent, "init", "-q", "--bare", "-b", "main", "origin.git")
+		mustGit(parent, "clone", "-q", "origin.git", "work")
+		work := filepath.Join(parent, "work")
+		commit(work, "a.txt", "first")
+		// feat/done is merged into main; try/gone has a commit of its own and was deleted on origin; old is merged
+		// on origin only.
+		mustGit(work, "checkout", "-q", "-b", "feat/done")
+		commit(work, "b.txt", "Add b")
+		mustGit(work, "checkout", "-q", "main")
+		mustGit(work, "merge", "-q", "--ff-only", "feat/done")
+		mustGit(work, "push", "-q", "-u", "origin", "main")
+		mustGit(work, "push", "-q", "origin", "main:old")
+		mustGit(work, "checkout", "-q", "-b", "try/gone")
+		commit(work, "c.txt", "Try c")
+		mustGit(work, "push", "-q", "-u", "origin", "try/gone")
+		mustGit(work, "push", "-q", "origin", "--delete", "try/gone")
+		mustGit(work, "checkout", "-q", "main")
+		mustGit(work, "branch", "qa")
+
+		a, _ := newTestApp(t, map[string]string{
+			"trusted.json":  `{"version":1,"repos":["` + work + `"]}`,
+			"settings.json": `{"openTabs":["` + work + `"],"activeTab":"` + work + `","autoFetchMinutes":0}`,
+		})
+		tt := ui.NewTester(a.view, 1440, 900)
+		for range 5 {
+			tt.Frame()
+		}
+		a.CleanUpBranches(work)
+		for range 6 {
+			tt.Frame()
+		}
+		shot(t, tt, "cleanup")
+		for _, want := range []string{"Already in main", "Gone from origin", "On origin", "feat/done", "try/gone", "merged into main", "origin/try/gone deleted"} {
+			if !tt.HasExactText(want) {
+				t.Errorf("no %q in %q", want, tt.Texts())
+			}
+		}
+		if !tt.HasText("Checked against origin just now") || !tt.HasText("Always kept: main (default branch)") {
+			t.Errorf("texts %q", tt.Texts())
+		}
+		// qa looks like an environment's branch: listed, not ticked; feat/done is ticked.
+		if !tt.HasExactText("Delete 1 branch") {
+			t.Errorf("button: %q", tt.Texts())
+		}
+		if err := tt.Click("Never clean up qa"); err != nil {
+			t.Fatal(err)
+		}
+		for range 4 {
+			tt.Frame()
+		}
+		if _, offered := tt.Find("Never clean up qa"); offered || !slices.Contains(a.tabInfo(work).KeptBranches, "qa") {
+			t.Errorf("qa still offered: %q, kept %q", tt.Texts(), a.tabInfo(work).KeptBranches)
+		}
+		if err := tt.Click("Delete 1 branch"); err != nil {
+			t.Fatal(err)
+		}
+		for range 4 {
+			tt.Frame()
+		}
+		if out, _ := runTestGit(work, "branch", "--format=%(refname:short)"); strings.Join(strings.Fields(out), " ") != "main qa try/gone" {
+			t.Errorf("branches %q", out)
+		}
+		if a.cleanupFor.Peek() != "" {
+			t.Error("the dialog stays open")
+		}
+
+		a.KeptBranches(work)
+		for range 3 {
+			tt.Frame()
+		}
+		shot(t, tt, "kept-branches")
+		if !tt.HasExactText("kept by you") || !tt.HasExactText("default branch") {
+			t.Errorf("kept: %q", tt.Texts())
+		}
+		if err := tt.Click("Keep another branch"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Type("develop")
+		tt.Frame()
+		if !tt.HasText("develop is kept in every repository already") {
+			t.Errorf("no problem shown: %q", tt.Texts())
+		}
 	})
 }

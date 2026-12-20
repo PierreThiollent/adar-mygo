@@ -139,8 +139,6 @@ func (a *app) OpenWorktree(repo, path string)           { a.later("Worktrees") }
 func (a *app) RemoveWorktreeAt(repo, path string)       { a.later("Worktrees") }
 func (a *app) ForgetMissingWorktrees(repo string)       { a.later("Worktrees") }
 func (a *app) NewWorktree(repo, branch string)          { a.later("Worktrees") }
-func (a *app) CleanUpBranches(repo string)              { a.later("Cleaning up branches") }
-func (a *app) KeptBranches(repo string)                 { a.later("Cleaning up branches") }
 func (a *app) RecoverLostCommits(repo string)           { a.later("Recovering lost commits") }
 func (a *app) OpenURL(url string)                       { a.later("Opening links") }
 func (a *app) UpdateSubmodules(repo string)             { a.later("Updating submodules") }

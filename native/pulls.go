@@ -1,6 +1,10 @@
 package main
 
-import "github.com/PierreThiollent/adar-mygo/native/internal/shared"
+import (
+	"strconv"
+
+	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
+)
 
 // pullIndex links requests to local and remote branches.
 type pullIndex struct {
@@ -82,14 +86,18 @@ func capitalPullNoun(provider shared.HostingProvider, plural bool) string {
 
 // pullRef formats the request number with its provider prefix.
 func pullRef(pr shared.PullRequest) string {
-	// not ported
-	return ""
+	if pr.Provider == "gitlab" || pr.Provider == "azure" {
+		return "!" + strconv.Itoa(pr.Number)
+	}
+	return "#" + strconv.Itoa(pr.Number)
 }
 
 // forkBranch names a local checkout from a fork.
 func forkBranch(pr shared.PullRequest) string {
-	// not ported
-	return ""
+	if pr.Provider == "gitlab" {
+		return "mr/" + strconv.Itoa(pr.Number)
+	}
+	return "pr/" + strconv.Itoa(pr.Number)
 }
 
 // stateLabel describes the request's lifecycle state.
