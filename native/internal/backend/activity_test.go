@@ -161,6 +161,9 @@ func TestActivityTracker(t *testing.T) {
 		must(t, tr.tracker.LookNow())
 		// A first push counts from the base the branch started at; the agent is the one its commits name.
 		s := tr.said()
+		if len(s) == 0 {
+			t.Fatal("nothing said")
+		}
 		if e := s[len(s)-1]; e.Kind != shared.AgentEventPush || e.Path != wt || e.Upstream != "origin/claude/hold-rooms" || e.Count != 2 || e.Subject != "From Adar" || deref(e.Agent) != "Claude" || e.Own {
 			t.Errorf("push %+v", e)
 		}
@@ -185,6 +188,9 @@ func TestActivityTracker(t *testing.T) {
 		git(t, repo, "push", "-q")
 		must(t, tr.tracker.LookNow())
 		s := tr.said()
+		if len(s) == 0 {
+			t.Fatal("nothing said")
+		}
 		if e := s[len(s)-1]; e.Kind != shared.AgentEventPush || e.Path != repo || !e.IsMain || e.Upstream != "origin/main" || e.Count != 2 || e.Subject != "Tighten the nav" || e.Own {
 			t.Errorf("push %+v", e)
 		}

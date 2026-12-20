@@ -747,8 +747,8 @@ func TestPrivateTempDir(t *testing.T) {
 		}
 		os.Chmod(dir, 0o777)
 		EnsurePrivateDir(dir)
-		if fi, _ := os.Stat(dir); fi.Mode().Perm() != 0o700 {
-			t.Errorf("mode %v", fi.Mode())
+		if fi, _ := os.Stat(dir); fi == nil || fi.Mode().Perm() != 0o700 {
+			t.Errorf("mode %v", fi)
 		}
 	})
 

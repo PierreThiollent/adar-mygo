@@ -39,6 +39,15 @@ type world struct {
 	goos          string
 }
 
+// tray is the menu bar item, failing the test when there is none.
+func (w *world) tray(t *testing.T) *fakeTray {
+	t.Helper()
+	if len(w.trays) == 0 {
+		t.Fatal("no menu bar item")
+	}
+	return w.trays[0]
+}
+
 func (w *world) setup(over func(*shared.AppSettings)) *MenuBar {
 	m := New(Deps{
 		Refs:    func(string) (shared.RefsResult, error) { return w.current, nil },
@@ -71,7 +80,7 @@ func TestMenuBar(t *testing.T) {
 		if len(w.notifications) != 1 || w.notifications[0].title != "api · OBSFootball" || w.notifications[0].body != "3 new commits on main from origin." || w.notifications[0].repo != repo {
 			t.Errorf("notifications %+v", w.notifications)
 		}
-		if len(w.trays) == 0 || w.trays[0].image != IconNew {
+		if w.tray(t).image != IconNew {
 			t.Errorf("trays %+v", w.trays)
 		}
 	})
@@ -99,8 +108,8 @@ func TestMenuBar(t *testing.T) {
 			t.Errorf("notifications %+v", w.notifications)
 		}
 		// The panel shows the checked-out branch: nothing new there.
-		if w.trays[0].image != IconRest {
-			t.Errorf("icon %s", w.trays[0].image)
+		if w.tray(t).image != IconRest {
+			t.Errorf("icon %s", w.tray(t).image)
 		}
 		for _, c := range []struct {
 			list []NewCommits
@@ -124,8 +133,8 @@ func TestMenuBar(t *testing.T) {
 		m.BeforeFetch(repo)
 		w.current = refsAt("up2", 3, "other")
 		m.AfterFetch(repo)
-		if len(w.notifications) != 0 || w.trays[0].image != IconRest {
-			t.Errorf("notifications %+v, icon %s", w.notifications, w.trays[0].image)
+		if len(w.notifications) != 0 || w.tray(t).image != IconRest {
+			t.Errorf("notifications %+v, icon %s", w.notifications, w.tray(t).image)
 		}
 		quiet := w.setup(func(s *shared.AppSettings) { s.NotifyNewCommits = false })
 		w.current = refsAt("up1", 0, "main")
@@ -141,19 +150,19 @@ func TestMenuBar(t *testing.T) {
 		w := newWorld()
 		m := w.setup(nil)
 		m.NetworkStarted(true)
-		if w.trays[0].image != FetchFrames[0] {
-			t.Errorf("first frame %s", w.trays[0].image)
+		if w.tray(t).image != FetchFrames[0] {
+			t.Errorf("first frame %s", w.tray(t).image)
 		}
 		time.Sleep(FrameEvery + FrameEvery/2)
-		if w.trays[0].image != FetchFrames[1] {
-			t.Errorf("second frame %s", w.trays[0].image)
+		if w.tray(t).image != FetchFrames[1] {
+			t.Errorf("second frame %s", w.tray(t).image)
 		}
 		if !m.PanelOperationRunning() {
 			t.Error("not running")
 		}
 		m.NetworkEnded(true)
-		if m.PanelOperationRunning() || w.trays[0].image != IconRest {
-			t.Errorf("after: %v, %s", m.PanelOperationRunning(), w.trays[0].image)
+		if m.PanelOperationRunning() || w.tray(t).image != IconRest {
+			t.Errorf("after: %v, %s", m.PanelOperationRunning(), w.tray(t).image)
 		}
 	})
 
@@ -166,7 +175,7 @@ func TestMenuBar(t *testing.T) {
 		s := shared.DefaultSettings
 		s.MenuBarIcon = false
 		m.Apply(s)
-		if !w.trays[0].destroyed {
+		if !w.tray(t).destroyed {
 			t.Error("not destroyed")
 		}
 		w.goos = "linux"

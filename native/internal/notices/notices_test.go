@@ -86,10 +86,10 @@ func TestNotices(t *testing.T) {
 		// Where identifiers are short (Windows' are), the notification has the system's own.
 		plain := setup(false, nil)
 		plain.n.Show(text, repoT)
-		if id := (*plain.made)[0].opts.ID; id != "" {
+		if id := madeAt(t, plain.made, 0).opts.ID; id != "" {
 			t.Errorf("id %q", id)
 		}
-		(*plain.made)[0].fire("click")
+		madeAt(t, plain.made, 0).fire("click")
 		if !reflect.DeepEqual(*plain.opened, []Target{repoT}) {
 			t.Errorf("opened %+v", *plain.opened)
 		}
@@ -104,6 +104,9 @@ func TestNotices(t *testing.T) {
 			t.Errorf("kept %d", s.n.Size())
 		}
 		made := *s.made
+		if len(made) == 0 {
+			t.Fatal("no notification made")
+		}
 		made[len(made)-1].fire("failed")
 		if s.n.Size() != MaxKept-1 {
 			t.Errorf("kept %d", s.n.Size())
@@ -135,7 +138,7 @@ func TestNotices(t *testing.T) {
 			t.Errorf("opened %+v", *s.opened)
 		}
 		// The one shown in this run is not taken twice.
-		(*s.made)[0].fire("click")
+		madeAt(t, s.made, 0).fire("click")
 		if !reflect.DeepEqual(*s.opened, []Target{repoT, terminal}) {
 			t.Errorf("opened %+v", *s.opened)
 		}
@@ -144,8 +147,8 @@ func TestNotices(t *testing.T) {
 	t.Run("opens once when a notification is two objects, and goes on when Notification Center will not say", func(t *testing.T) {
 		s := setup(true, nil)
 		s.n.Show(text, terminal)
-		(*s.made)[0].fire("click")
-		(*s.made)[0].fire("click")
+		madeAt(t, s.made, 0).fire("click")
+		madeAt(t, s.made, 0).fire("click")
 		if !reflect.DeepEqual(*s.opened, []Target{terminal}) {
 			t.Errorf("opened %+v", *s.opened)
 		}
@@ -241,4 +244,13 @@ func TestGate(t *testing.T) {
 			t.Errorf("sent %q", sent)
 		}
 	})
+}
+
+// madeAt is the i-th notification made, failing the test when there are fewer.
+func madeAt(t *testing.T, made *[]*fake, i int) *fake {
+	t.Helper()
+	if i >= len(*made) {
+		t.Fatalf("%d notifications made", len(*made))
+	}
+	return (*made)[i]
 }
