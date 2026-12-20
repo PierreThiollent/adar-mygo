@@ -60,6 +60,9 @@ type app struct {
 	now *ui.Signal[time.Time]
 	// question is the question the window asks, nil for none.
 	question *ui.Signal[*question]
+	// credentials are git's and ssh's prompts waiting for an answer; credential is the one the window shows.
+	credentials *ui.Signal[[]shared.AdarEvent]
+	credential  *ui.Signal[*shared.AdarEvent]
 	// fileView shows the right panel's files as paths or as a tree.
 	fileView *ui.Signal[detailsViewMode]
 	// identityOpen shows the identity dialog for a repository ("" for the global identity).
@@ -124,6 +127,8 @@ func newApp(b *backend.Backend) *app {
 		identityOpen:      ui.NewSignal[*string](nil),
 		fileView:          ui.NewSignal(detailsPath),
 		question:          ui.NewSignal[*question](nil),
+		credentials:       ui.NewSignalFunc[[]shared.AdarEvent](nil, deepEqual[[]shared.AdarEvent]),
+		credential:        ui.NewSignal[*shared.AdarEvent](nil),
 		fetchedAt:         ui.NewSignalFunc(map[string]time.Time{}, deepEqual[map[string]time.Time]),
 		fetching:          map[string]bool{},
 		now:               ui.NewSignal(time.Now()),
@@ -375,8 +380,13 @@ func (a *app) checkout(path, ref string) {
 
 // onEvent hears what the backend reports (on the window's thread).
 func (a *app) onEvent(ev shared.AdarEvent) {
-	if ev.Type == shared.EventProgress && !ev.Done {
-		a.progress.Set(ev.Message)
+	switch ev.Type {
+	case shared.EventProgress:
+		if !ev.Done {
+			a.progress.Set(ev.Message)
+		}
+	case shared.EventCredentialRequest:
+		a.onCredentialRequest(ev)
 	}
 }
 

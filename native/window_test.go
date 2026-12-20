@@ -61,7 +61,49 @@ func shot(t *testing.T, tt *ui.Tester, name string) {
 	}
 }
 
+// realTempDir is a temporary folder as git names it: macOS's /var/folders is a link into /private/var.
+func realTempDir(t *testing.T) string {
+	t.Helper()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
 func TestWindow(t *testing.T) {
+	t.Run("leaves the traffic lights their room, and moves the window from the tab bar and the toolbar", func(t *testing.T) {
+		repo := t.TempDir()
+		if out, err := runTestGit(repo, "init", "-q", "-b", "main"); err != nil {
+			t.Fatal(err, out)
+		}
+		a, _ := newTestApp(t, map[string]string{
+			"trusted.json":  `{"version":1,"repos":["` + repo + `"]}`,
+			"settings.json": `{"openTabs":["` + repo + `"],"activeTab":"` + repo + `"}`,
+		})
+		tt := ui.NewTester(a.view, 1440, 900)
+		// The traffic lights of a macOS window with a hidden title bar.
+		tt.SetTitleBar(ui.TitleBar{Height: 38, Left: 78, ControlsLeft: 14, Bottom: 27})
+		for range 5 {
+			tt.Frame()
+		}
+		shot(t, tt, "titlebar")
+		plus, ok := tt.Find("New tab")
+		if !ok || plus.X < 78 {
+			t.Errorf("new tab button at %+v, under the traffic lights", plus)
+		}
+		if !tt.DragRegionAt(ui.Point{X: 700, Y: 10}) {
+			t.Error("the tab bar does not move the window")
+		}
+		push, _ := tt.Find("Push")
+		if !tt.DragRegionAt(ui.Point{X: 1100, Y: push.Y + push.H/2}) {
+			t.Error("the toolbar does not move the window")
+		}
+		if tt.DragRegionAt(ui.Point{X: push.X + push.W/2, Y: push.Y + push.H/2}) || tt.DragRegionAt(ui.Point{X: plus.X + plus.W/2, Y: plus.Y + plus.H/2}) {
+			t.Error("a button moves the window")
+		}
+	})
+
 	// Without a text engine (a server with no Pango), the tester draws in its own font.
 	if err := registerFonts(); err != nil {
 		t.Log(err)
@@ -84,7 +126,7 @@ func TestWindow(t *testing.T) {
 	})
 
 	t.Run("shows tab groups with their chip, and collapses them", func(t *testing.T) {
-		base := t.TempDir()
+		base := realTempDir(t)
 		var repos []string
 		for _, name := range []string{"api", "app", "landing"} {
 			repo := filepath.Join(base, "acme", name)
@@ -237,7 +279,7 @@ func TestWindow(t *testing.T) {
 	})
 
 	t.Run("starts and clones repositories from the welcome screen", func(t *testing.T) {
-		parent := t.TempDir()
+		parent := realTempDir(t)
 		a, _ := newTestApp(t, nil)
 		tt := ui.NewTester(a.view, 1440, 900)
 		if err := tt.Click("Start a local repository"); err != nil {

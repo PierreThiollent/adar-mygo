@@ -24,7 +24,8 @@ var (
 
 // toolbar shows the active repository's toolbar.
 func (a *app) toolbar() {
-	ui.Row().Style(toolbarLook).Children(func() {
+	// Its empty room moves the window, as the tab bar's (Electron's -webkit-app-region: drag).
+	ui.Row().DragWindow().Style(toolbarLook).Children(func() {
 		ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Align(s.Center), s.Gap(10)).Children(func() {
 			ui.ButtonBase().Label("Repository").Style(s.Radius(radiusSM), s.Padding(2, 4), s.Margin(-2, -4), s.Hover(s.Background(tk.Bg3))).
 				Menu(func(m *ui.Menu) { t, _ := a.activeTab(); fillMenu(m, a.repoMenu(t.Path)) }).

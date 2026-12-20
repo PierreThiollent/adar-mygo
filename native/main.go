@@ -11,6 +11,7 @@ import (
 
 	"github.com/PierreThiollent/adar-mygo/native/internal/backend"
 	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
+	"github.com/PierreThiollent/adar-mygo/native/internal/system"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
@@ -19,6 +20,10 @@ import (
 var version = "0.0.0-dev"
 
 func main() {
+	// git and ssh run Adar itself for credentials (internal/system's askpass helper).
+	if os.Getenv(system.AskpassEnv) == "1" {
+		os.Exit(system.AskpassClientMain(os.Args[1:]))
+	}
 	if err := registerFonts(); err != nil {
 		log.Fatal(err)
 	}
@@ -38,7 +43,11 @@ func main() {
 			p(func() { a.onEvent(ev) })
 		}
 	}
-	b := backend.New(backend.Options{UserDataDir: dir, AppVersion: version, Platform: &platform{}, Emit: emit})
+	exe, err := os.Executable()
+	if err != nil {
+		log.Fatal(err)
+	}
+	b := backend.New(backend.Options{UserDataDir: dir, AppVersion: version, Platform: &platform{}, Emit: emit, AskpassExe: exe})
 	defer b.Close()
 	a = newApp(b)
 	a.load()

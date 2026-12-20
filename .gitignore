@@ -10,3 +10,6 @@ coverage
 # The native app built by go build
 native/native
 native/native.exe
+
+# MyGo dev builds
+native/.mygo/

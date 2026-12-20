@@ -4,6 +4,8 @@ package backend
 // leaves (write/util.ts).
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"os"
 	"path/filepath"
@@ -13,6 +15,7 @@ import (
 
 	gitrun "github.com/PierreThiollent/adar-mygo/native/internal/git"
 	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
+	"github.com/PierreThiollent/adar-mygo/native/internal/system"
 )
 
 // The repository states an operation can leave, by operation.
@@ -21,10 +24,19 @@ var (
 )
 
 // gitNetwork runs a command that talks to a remote: without a timeout and without a terminal to ask a password
-// on, reporting git's progress as events of opID (when set).
+// on, but with the askpass helper, which asks the window; it reports git's progress as events of opID (when set).
+// A command whose credential prompt the user dismissed fails with CodeCancelled, even with opts.AllowFailure.
 func (b *Backend) gitNetwork(repo string, args []string, opID string, opts gitrun.RunOptions) (gitrun.Result, error) {
 	opts.Timeout = -1
 	env := map[string]string{"GIT_TERMINAL_PROMPT": "0"}
+	for k, v := range b.askpassEnv {
+		env[k] = v
+	}
+	op := randomID()
+	if b.askpass != nil {
+		env[system.AskpassOpEnv] = op
+		defer b.askpass.TakeCancelled(op)
+	}
 	for k, v := range opts.Env {
 		env[k] = v
 	}
@@ -40,7 +52,18 @@ func (b *Backend) gitNetwork(repo string, args []string, opID string, opts gitru
 		}
 		defer b.opts.Emit(shared.AdarEvent{Type: shared.EventProgress, OpID: opID, RepoPath: repo, Done: true})
 	}
-	return b.git(repo, args, opts)
+	r, err := b.git(repo, args, opts)
+	if b.askpass != nil && (r.Code != 0 || err != nil) && codeOf(err) != shared.CodeCancelled && b.askpass.TakeCancelled(op) {
+		return r, &shared.AdarError{AdarErrorPayload: shared.AdarErrorPayload{Message: "Authentication cancelled", Code: shared.CodeCancelled, Command: gitrun.CommandDisplay(args)}}
+	}
+	return r, err
+}
+
+// randomID is a random hex id.
+func randomID() string {
+	b := make([]byte, 16)
+	rand.Read(b) // crypto/rand.Read never fails
+	return hex.EncodeToString(b)
 }
 
 // branchUpstream is the remote and branch (refs/heads/x) a branch tracks; ok is false when it tracks none.

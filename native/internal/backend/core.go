@@ -695,7 +695,12 @@ func (b *Backend) RecentRepos() ([]shared.RecentRepo, error) { return b.store().
 func (b *Backend) RemoveRecentRepo(path string) error { return b.store().RemoveRecentRepo(path) }
 
 // AnswerCredentialRequest answers git's question for a credential; an unknown request is ignored.
-func (b *Backend) AnswerCredentialRequest(id string, value *string) error { return nil }
+func (b *Backend) AnswerCredentialRequest(id string, value *string) error {
+	if b.askpass != nil {
+		b.askpass.Answer(id, value)
+	}
+	return nil
+}
 
 // scoped is a config value and where it is set.
 type scoped struct{ scope, value string }

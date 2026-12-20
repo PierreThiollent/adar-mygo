@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
+	"github.com/egoist/mygo/ui"
 )
 
 // TestCredentialHelpers covers credential helpers.
@@ -75,5 +76,62 @@ func TestCredentialHelpers(t *testing.T) {
 		eq(t, "self-hosted", hostingProvider("gitlab.mycorp.net", false), "GitLab")
 		eq(t, "untrusted", strings.HasPrefix(credentialHint("password", "Password for 'https://gitlab.evil.example':"), "GitLab"), false)
 		eq(t, "trusted", strings.HasPrefix(credentialHint("password", "Password for 'https://gitlab.com':"), "GitLab"), true)
+	})
+}
+
+func TestCredentialDialog(t *testing.T) {
+	t.Run("asks git's questions one at a time, and a dismissed one is cancelled", func(t *testing.T) {
+		a, _ := newTestApp(t, nil)
+		tt := ui.NewTester(a.view, 1440, 900)
+		tt.Frame()
+		a.onEvent(shared.AdarEvent{Type: shared.EventCredentialRequest, ID: "1", Prompt: "Password for 'https://me@github.com':", Kind: "password", Secret: true})
+		a.onEvent(shared.AdarEvent{Type: shared.EventCredentialRequest, ID: "2", Prompt: "Username for 'https://gitlab.com':", Kind: "username"})
+		for range 3 {
+			tt.Frame()
+		}
+		shot(t, tt, "credential-password")
+		for _, want := range []string{"Password for github.com", "HTTPS", "github.com", "as me", "Password or token", "1 more request waiting"} {
+			if !tt.HasExactText(want) {
+				t.Errorf("no %q in %q", want, tt.Texts())
+			}
+		}
+		if !tt.HasText("GitHub does not accept account passwords over HTTPS") {
+			t.Error("no hint")
+		}
+		tt.Type("s3cr3t")
+		tt.Frame()
+		if tt.HasText("s3cr3t") {
+			t.Error("the password shows")
+		}
+		if err := tt.Click("Submit"); err != nil {
+			t.Fatal(err)
+		}
+		for range 3 {
+			tt.Frame()
+		}
+		if !tt.HasExactText("Username for gitlab.com") || tt.HasText("more request") {
+			t.Errorf("next request: %q", tt.Texts())
+		}
+		tt.Key(0, ui.KeyEscape)
+		for range 5 {
+			tt.Frame()
+		}
+		if len(a.credentials.Peek()) != 0 || a.credential.Peek() != nil || tt.HasText("Username for") {
+			t.Errorf("still waiting: %v", a.credentials.Peek())
+		}
+	})
+
+	t.Run("warns that an SSH server's prompt is the server's own words", func(t *testing.T) {
+		a, _ := newTestApp(t, nil)
+		tt := ui.NewTester(a.view, 1440, 900)
+		tt.Frame()
+		a.onEvent(shared.AdarEvent{Type: shared.EventCredentialRequest, ID: "1", Prompt: "(git@evil.example) Password for 'https://github.com':", Kind: "other", Secret: true})
+		for range 3 {
+			tt.Frame()
+		}
+		shot(t, tt, "credential-ssh-server")
+		if !tt.HasExactText("Prompt from SSH server evil.example") || !tt.HasText("This text comes from the SSH server evil.example") || tt.HasText("GitHub does not") {
+			t.Errorf("texts %q", tt.Texts())
+		}
 	})
 }

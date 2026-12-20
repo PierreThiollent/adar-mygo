@@ -4,8 +4,11 @@ package backend
 
 import (
 	"errors"
+	"log"
+	"path/filepath"
 
 	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
+	"github.com/PierreThiollent/adar-mygo/native/internal/system"
 )
 
 // errNotPorted is what a method returns until it is ported.
@@ -46,12 +49,18 @@ type Options struct {
 	Emit func(shared.AdarEvent)
 	// FixShellPath reads PATH from the user's login shell (off in tests).
 	FixShellPath bool
+	// AskpassExe is the binary git and ssh run for credentials: Adar itself, which plays the askpass helper when
+	// started with system.AskpassEnv set. Empty leaves network commands without prompts.
+	AskpassExe string
 }
 
 // Backend serves shared.API.
 type Backend struct {
 	opts Options
 	core core
+	// askpass asks the window for the credentials of network commands, which run with askpassEnv.
+	askpass    *system.AskpassService
+	askpassEnv map[string]string
 	// gitOverride, set by tests only, answers a git run in place of git when handled is true.
 	gitOverride func(repo string, args []string) (stdout, stderr string, code int, handled bool)
 }
@@ -60,11 +69,37 @@ var _ shared.API = (*Backend)(nil)
 
 // New makes a backend.
 func New(opts Options) *Backend {
-	return &Backend{opts: opts}
+	b := &Backend{opts: opts}
+	if opts.AskpassExe != "" {
+		b.startAskpass()
+	}
+	return b
+}
+
+// startAskpass starts the askpass server; without it, network commands that need credentials fail.
+func (b *Backend) startAskpass() {
+	s := system.NewAskpassService(filepath.Join(b.opts.UserDataDir, "askpass"), b.opts.AskpassExe, b.emit)
+	env, err := s.Start()
+	if err != nil {
+		log.Printf("askpass: %v", err)
+		s.Close()
+		return
+	}
+	b.askpass, b.askpassEnv = s, env
+}
+
+// emit sends ev to the window, when there is one.
+func (b *Backend) emit(ev shared.AdarEvent) {
+	if b.opts.Emit != nil {
+		b.opts.Emit(ev)
+	}
 }
 
 // Close stops what the backend runs (watchers, terminals) and waits for it.
 func (b *Backend) Close() error {
+	if b.askpass != nil {
+		return b.askpass.Close()
+	}
 	return nil
 }
 
