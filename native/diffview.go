@@ -103,6 +103,22 @@ func (a *app) diffView(repo string, target shared.DiffTarget) {
 		}
 	}
 	mode := ui.NewMemo(func() shared.DiffViewMode { return a.settings.Get().DiffViewMode })
+	// The settings' whole file, whitespace and context.
+	ui.Effect(func() {
+		st := a.settings.Get()
+		state.ExpandUnchanged = st.DiffFullFile
+		state.IgnoreWhitespace = st.DiffIgnoreWhitespace
+		state.ContextLines = st.DiffContextLines
+		ui.Untrack(func() struct{} {
+			state.Refresh()
+			if st.DiffFullFile {
+				state.ExpandAll()
+			} else {
+				state.CollapseAll()
+			}
+			return struct{}{}
+		})
+	})
 	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Background(tk.Bg0)).Children(func() {
 		a.diffBar(repo, target, loaded, state, mode)
 		ui.Dynamic(func() {
@@ -285,6 +301,25 @@ func (a *app) diffBar(repo string, target shared.DiffTarget, loaded ui.Reader[*l
 		ui.Segmented(layout, "Unified", "Split").OnChange(func() {
 			a.update(map[string]any{"diffViewMode": string(modes[layout.Peek()])})
 		})
+		ui.ButtonBase().Style(diffTool, s.Dynamic(func() s.Attr {
+			if a.settings.Get().DiffFullFile {
+				return s.Of(s.Background(tk.AccentSoft), s.TextColor(tk.Text0))
+			}
+			return s.Of()
+		})).Label("Full file").Tooltip("Show the whole file").OnClick(func() {
+			a.update(map[string]any{"diffFullFile": !a.settings.Peek().DiffFullFile})
+		}).Children(func() {
+			ui.Icon(func() *ui.SVG {
+				if a.settings.Get().DiffFullFile {
+					return icon("fold-vertical")
+				}
+				return icon("unfold-vertical")
+			}).Style(s.Width(13), s.Height(13))
+			ui.Text("Full file")
+		})
+		ui.ButtonBase().Style(searchIcon).Label("More options").Tooltip("More options").Menu(func(m *ui.Menu) {
+			fillMenu(m, a.diffMoreItems(repo, target))
+		}).Children(func() { ui.Icon(icon("ellipsis")).Style(s.Width(16), s.Height(16)) })
 		ui.Box().Style(s.Grow(1))
 		switch target.Kind {
 		case shared.DiffUnstaged:
@@ -313,4 +348,26 @@ func diffNote(name, title, body string) {
 		ui.Text(title).Style(s.FontSize(fsLG), s.FontWeight(s.Semibold), s.TextColor(tk.Text1))
 		ui.Text(body).Style(s.FontSize(fsSM))
 	})
+}
+
+// contextChoices are the context lines a diff can keep around its changes.
+var contextChoices = []int{3, 5, 10, 25}
+
+// diffMoreItems are the diff's less used options: whitespace, context, the file's path.
+func (a *app) diffMoreItems(repo string, target shared.DiffTarget) []menuItem {
+	st := a.settings.Peek()
+	var context []menuItem
+	for _, n := range contextChoices {
+		context = append(context, menuItem{Label: strconv.Itoa(n) + " lines", Checked: st.DiffContextLines == n, OnClick: func() { a.update(map[string]any{"diffContextLines": n}) }})
+	}
+	contextLabel := "Context lines"
+	if st.DiffFullFile {
+		contextLabel = "Context lines (not used in full file)"
+	}
+	items := []menuItem{
+		{Label: "Ignore whitespace", Icon: "space", Checked: st.DiffIgnoreWhitespace, OnClick: func() { a.update(map[string]any{"diffIgnoreWhitespace": !st.DiffIgnoreWhitespace}) }},
+		{Label: contextLabel, Icon: "list-ordered", Disabled: st.DiffFullFile, Submenu: context},
+		sep,
+	}
+	return append(items, a.pathItems(repo, []string{target.Path})...)
 }

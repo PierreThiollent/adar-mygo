@@ -323,6 +323,34 @@ func TestWindow(t *testing.T) {
 			t.Errorf("no diff: %v", a.center.Peek())
 		}
 		shot(t, tt, "diff")
+		// The toolbar's repository button opens its menu on a click.
+		if err := tt.Click("Repository"); err != nil {
+			t.Fatal(err)
+		}
+		if menu := tt.Menu(); len(menu) == 0 {
+			t.Error("no repository menu")
+		}
+		tt.CloseMenu()
+		// Its options: the whole file, then the menu's whitespace.
+		if err := tt.Click("Full file"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if !a.settings.Peek().DiffFullFile {
+			t.Error("not the full file")
+		}
+		shot(t, tt, "fullfile")
+		if err := tt.Click("More options"); err != nil {
+			t.Fatal(err)
+		}
+		if err := tt.ChooseMenuItem("Ignore whitespace"); err != nil {
+			t.Fatalf("%v in %q", err, tt.Menu())
+		}
+		tt.Frame()
+		if !a.settings.Peek().DiffIgnoreWhitespace {
+			t.Error("whitespace still compared")
+		}
+		a.update(map[string]any{"diffFullFile": false, "diffIgnoreWhitespace": false})
 		if err := tt.Click("Close (Esc)"); err != nil {
 			t.Fatal(err)
 		}
