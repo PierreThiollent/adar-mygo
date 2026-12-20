@@ -7,9 +7,9 @@ package main
 import (
 	"fmt"
 	"maps"
-	"path"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
 	s "github.com/egoist/mygo/style"
@@ -62,6 +62,7 @@ func (a *app) wipPanel(repo string) {
 			}
 			return strconv.Itoa(n) + " file changes on " + branch
 		}).Style(s.FontSize(fsSM), s.FontWeight(s.Semibold), s.MaxLines(1), s.Grow(1))
+		a.fileViewToggle()
 		searchButton("archive", "Stash all changes", func() { a.Stash(repo, false) })
 		searchButton("trash", "Discard all unstaged changes", func() {
 			a.changeIndex(repo, func() error { return a.b.DiscardAll(repo) })
@@ -137,21 +138,26 @@ func (a *app) wipSection(repo, title string, kind shared.DiffTargetKind, files f
 func (a *app) wipFiles(repo string, kind shared.DiffTargetKind, files func() []shared.FileChange) {
 	shown := func() string {
 		if t := a.center.Get()[repo]; t != nil && t.Kind == kind {
-			return t.Path
+			return fileKey(t.Path)
 		}
 		return ""
 	}
 	chosen := ui.NewSignal(ui.Untrack(shown))
 	picked := ui.NewSet[string]()
-	ui.Watch(shown, func(p, _ string) { chosen.Set(p) })
-	ui.Watch(chosen.Get, func(p, _ string) {
-		if p != "" && p != ui.Untrack(shown) && kind != "" {
+	// The file whose diff shows is the one chosen.
+	ui.Watch(shown, func(k, _ string) {
+		chosen.Set(k)
+		if k != "" && !picked.PeekHas(k) {
+			picked.Replace(k)
+		}
+	})
+	ui.Watch(chosen.Get, func(k, _ string) {
+		if p, ok := strings.CutPrefix(k, "f:"); ok && k != ui.Untrack(shown) && kind != "" {
 			a.openDiff(repo, shared.DiffTarget{Kind: kind, Path: p})
 		}
 	})
 	apply := func(paths []string) {
-		all := ui.Untrack(files)
-		paths = withRenameSources(paths, all)
+		paths = withRenameSources(paths, ui.Untrack(files))
 		if kind == shared.DiffUnstaged {
 			a.stageFiles(repo, paths)
 		} else if kind == shared.DiffStaged {
@@ -160,38 +166,62 @@ func (a *app) wipFiles(repo string, kind shared.DiffTargetKind, files func() []s
 	}
 	// The files the keys act on: those picked when the file is one of them, else the file alone.
 	targets := func(p string) []string {
-		if keys := picked.PeekKeys(); slices.Contains(keys, p) {
-			return keys
+		keys := picked.PeekKeys()
+		if !slices.Contains(keys, fileKey(p)) {
+			return []string{p}
 		}
-		return []string{p}
+		var paths []string
+		for _, k := range keys {
+			if p, ok := strings.CutPrefix(k, "f:"); ok {
+				paths = append(paths, p)
+			}
+		}
+		return paths
 	}
-	rows := ui.NewMemoFunc(files, func(x, y []shared.FileChange) bool { return slices.Equal(x, y) })
-	ui.List(rows, func(f shared.FileChange) string { return f.Path }, func(f shared.FileChange, _ ui.ListRow) {
+	collapsed := ui.NewSignalFunc(map[string]bool{}, deepEqual[map[string]bool])
+	rows := ui.NewMemoFunc(func() []detailsRow { return buildRows(files(), a.fileView.Get(), collapsed.Get()) }, func(x, y []detailsRow) bool {
+		return slices.EqualFunc(x, y, func(a, b detailsRow) bool { return a == b })
+	})
+	ui.List(rows, func(r detailsRow) string { return r.key }, func(r detailsRow, _ ui.ListRow) {
+		if r.kind == detailsDir {
+			var actions func()
+			if label := folderAction(kind); label != "" {
+				actions = func() {
+					ui.ButtonBase().Label(label).Style(wipRowBtn).OnClick(func() {
+						var paths []string
+						for _, f := range filesUnder(ui.Untrack(files), r.path) {
+							paths = append(paths, f.Path)
+						}
+						apply(paths)
+					}).Children(func() { ui.Text(label) })
+				}
+			}
+			dirRow(r, func() { toggleKey(collapsed, r.path) }, actions)
+			return
+		}
+		f := r.file
 		ui.Box().Style(s.Width(s.Fill)).ContextMenu(func(m *ui.Menu) {
 			if kind == "" {
 				fillMenu(m, a.conflictMenu(repo, f.Path))
 				return
 			}
 			fillMenu(m, a.wipFileMenu(repo, kind, f, targets(f.Path)))
-		}).Children(func() { a.wipRow(repo, kind, f, func() { apply(targets(f.Path)) }) })
+		}).Children(func() { a.wipRow(repo, kind, f, r.depth, func() { apply(targets(f.Path)) }) })
 	}).SelectMany(picked).Select(chosen).SelectionColor(tk.AccentSoft).SelectionTextColor(tk.Text0).
-		OnActivate(func(f shared.FileChange) { apply(targets(f.Path)) }).
+		OnActivate(func(r detailsRow) {
+			if r.kind == detailsFile {
+				apply(targets(r.file.Path))
+			}
+		}).
 		RowHeight(28).Label(string(kind)+" files").
 		Style(s.Width(s.Fill), s.MinHeight(28), s.Shrink(1), s.Dynamic(func() s.Attr { return s.Height(float64(min(len(rows.Get()), 12) * 28)) }))
 }
 
 // wipRow is a file of the staging area, with its actions on hover.
-func (a *app) wipRow(repo string, kind shared.DiffTargetKind, f shared.FileChange, apply func()) {
+func (a *app) wipRow(repo string, kind shared.DiffTargetKind, f shared.FileChange, depth int, apply func()) {
 	hover := ui.NewSignal(false)
-	ui.Row().Style(s.Align(s.Center), s.Gap(8), s.Height(28), s.Padding(0, 10, 0, 14), s.Width(s.Fill), s.FontSize(fsSM)).OnHover(hover.Set).Tooltip(f.Path).Children(func() {
-		ui.Text(statusLetters[f.Status]).Style(s.Width(16), s.Height(16), s.NoShrink(true), s.Radius(3), s.TextAlign(s.Center), s.Font(fontMono), s.FontSize(10), s.FontWeight(s.Bold), s.LineHeight(1.6), s.Background(statusColor(f.Status).Alpha(0.16)), s.TextColor(statusColor(f.Status)))
-		dir, name := path.Split(f.Path)
-		ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(6), s.Align(s.Baseline)).Children(func() {
-			ui.Text(name).Style(s.TextColor(tk.Text0), s.MaxLines(1), s.NoShrink(true))
-			if dir != "" {
-				ui.Text(dir).Style(s.TextColor(tk.Text3), s.MaxLines(1), s.FontSize(fsXS))
-			}
-		})
+	ui.Row().Style(s.Align(s.Center), s.Gap(8), s.Height(28), s.Padding(0, 10, 0, rowIndent(depth)), s.Width(s.Fill), s.FontSize(fsSM)).OnHover(hover.Set).Tooltip(f.Path).Children(func() {
+		fileName(f, ui.Untrack(a.fileView.Get) == detailsTree)
 		ui.Show(hover.Get, func() {
 			switch kind {
 			case shared.DiffUnstaged:
@@ -363,4 +393,15 @@ func plural(n int) string {
 		return ""
 	}
 	return "s"
+}
+
+// folderAction is what a folder's button does to the files under it in a section: "" for the conflicts.
+func folderAction(kind shared.DiffTargetKind) string {
+	switch kind {
+	case shared.DiffUnstaged:
+		return "Stage Folder"
+	case shared.DiffStaged:
+		return "Unstage Folder"
+	}
+	return ""
 }

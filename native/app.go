@@ -52,6 +52,8 @@ type app struct {
 	center *ui.Signal[map[string]*shared.DiffTarget]
 	// columns are the widths of the graph's columns.
 	columns *ui.Signal[columnWidths]
+	// fileView shows the right panel's files as paths or as a tree.
+	fileView *ui.Signal[detailsViewMode]
 	// identityOpen shows the identity dialog for a repository ("" for the global identity).
 	identityOpen *ui.Signal[*string]
 	// searchOpen shows the graph's search bar.
@@ -112,6 +114,7 @@ func newApp(b *backend.Backend) *app {
 		status:            ui.NewSignalFunc(map[string]shared.WorkingStatus{}, deepEqual[map[string]shared.WorkingStatus]),
 		searchOpen:        ui.NewSignal(false),
 		identityOpen:      ui.NewSignal[*string](nil),
+		fileView:          ui.NewSignal(detailsPath),
 		columns:           ui.NewSignalFunc(defaultWidths, deepEqual[columnWidths]),
 		center:            ui.NewSignalFunc(map[string]*shared.DiffTarget{}, deepEqual[map[string]*shared.DiffTarget]),
 		drafts:            ui.NewSignalFunc(map[string]commitDraft{}, deepEqual[map[string]commitDraft]),

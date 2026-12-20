@@ -513,6 +513,15 @@ func TestWindow(t *testing.T) {
 			t.Fatal(err)
 		}
 		tt.Frame()
+		// The tree view shows the files under their folders.
+		if err := tt.Click("File view"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if a.fileView.Peek() != detailsTree || !tt.HasText("src") {
+			t.Errorf("tree view %v: %q", a.fileView.Peek(), tt.Texts())
+		}
+		shot(t, tt, "wip-tree")
 		st := a.status.Peek()[repo]
 		if len(st.Unstaged) != 0 || !slices.ContainsFunc(st.Staged, func(f shared.FileChange) bool { return f.Path == "notes.txt" }) {
 			t.Fatalf("status after Stage all %+v", st)

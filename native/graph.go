@@ -119,10 +119,18 @@ func (a *app) graph() {
 				t, _ := a.activeTab()
 				return selectionKey(a.selected.Get()[t.Path])
 			}))
+			// Cmd-click and Shift-click pick several commits, for the menu acting on them all.
+			picked := ui.NewSet[string]()
 			ui.Watch(func() string {
 				t, _ := a.activeTab()
 				return selectionKey(a.selected.Get()[t.Path])
-			}, func(key, _ string) { chosen.Set(key) })
+			}, func(key, _ string) {
+				chosen.Set(key)
+				// A row chosen elsewhere (a ref, a search) is the one picked.
+				if key != "" && !picked.PeekHas(key) {
+					picked.Replace(key)
+				}
+			})
 			ui.Watch(chosen.Get, func(key, _ string) {
 				t, _ := a.activeTab()
 				v := view.Peek()
@@ -133,8 +141,6 @@ func (a *app) graph() {
 					a.selectRow(t.Path, rowSelection(v.model.Rows[i]))
 				}
 			})
-			// Cmd-click and Shift-click pick several commits, for the menu acting on them all.
-			picked := ui.NewSet[string]()
 			ui.Watch(func() string { return a.active.Get() }, func(_, _ string) { picked.Clear() })
 			ui.List(rows, func(r *displayRow) string { return r.Key }, func(r *displayRow, _ ui.ListRow) {
 				a.graphRow(r, view, picked, found, search, cols)

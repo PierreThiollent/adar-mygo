@@ -8,6 +8,7 @@ import (
 	"path"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
@@ -199,6 +200,7 @@ func (a *app) commitPanel(repo, sha string) {
 				files = "1 file changed"
 			}
 			ui.Text(files).Style(s.Grow(1))
+			a.fileViewToggle()
 			ui.Text("+"+strconv.Itoa(d.Additions)).Style(s.Font(fontMono), s.TextColor(tk.FileAdded))
 			ui.Text("−"+strconv.Itoa(d.Deletions)).Style(s.Font(fontMono), s.TextColor(tk.FileDeleted))
 		})
@@ -211,16 +213,9 @@ func (a *app) commitPanel(repo, sha string) {
 }
 
 // fileRow is a changed file: its status letter, its name and folder, its counts.
-func fileRow(f shared.FileChange) {
-	ui.Row().Style(s.Align(s.Center), s.Gap(8), s.Height(28), s.Padding(0, 14), s.Width(s.Fill), s.FontSize(fsSM), s.Hover(s.Background(tk.Bg3))).Tooltip(f.Path).Children(func() {
-		ui.Text(statusLetters[f.Status]).Style(s.Width(16), s.Height(16), s.NoShrink(true), s.Radius(3), s.TextAlign(s.Center), s.Font(fontMono), s.FontSize(10), s.FontWeight(s.Bold), s.LineHeight(1.6), s.Background(statusColor(f.Status).Alpha(0.16)), s.TextColor(statusColor(f.Status)))
-		dir, name := path.Split(f.Path)
-		ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(6), s.Align(s.Baseline)).Children(func() {
-			ui.Text(name).Style(s.TextColor(tk.Text0), s.MaxLines(1), s.NoShrink(true))
-			if dir != "" {
-				ui.Text(dir).Style(s.TextColor(tk.Text3), s.MaxLines(1), s.FontSize(fsXS))
-			}
-		})
+func fileRow(f shared.FileChange, depth int, tree bool) {
+	ui.Row().Style(s.Align(s.Center), s.Gap(8), s.Height(28), s.Padding(0, 14, 0, rowIndent(depth)), s.Width(s.Fill), s.FontSize(fsSM), s.Hover(s.Background(tk.Bg3))).Tooltip(f.Path).Children(func() {
+		fileName(f, tree)
 		if f.Binary {
 			ui.Text("binary").Style(s.FontSize(fsXS), s.TextColor(tk.Text3))
 		} else if f.Additions != nil {
@@ -230,25 +225,99 @@ func fileRow(f shared.FileChange) {
 	})
 }
 
+// fileName is a file's status letter and name, with its folder unless the tree shows it.
+func fileName(f shared.FileChange, tree bool) {
+	ui.Text(statusLetters[f.Status]).Style(s.Width(16), s.Height(16), s.NoShrink(true), s.Radius(3), s.TextAlign(s.Center), s.Font(fontMono), s.FontSize(10), s.FontWeight(s.Bold), s.LineHeight(1.6), s.Background(statusColor(f.Status).Alpha(0.16)), s.TextColor(statusColor(f.Status)))
+	dir, name := path.Split(f.Path)
+	ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(6), s.Align(s.Baseline)).Children(func() {
+		ui.Text(name).Style(s.TextColor(tk.Text0), s.MaxLines(1), s.NoShrink(true))
+		if dir != "" && !tree {
+			ui.Text(dir).Style(s.TextColor(tk.Text3), s.MaxLines(1), s.FontSize(fsXS))
+		}
+	})
+}
+
 // fileList lists the files of a commit, a comparison or a stash; choosing one shows its diff in the centre.
 func (a *app) fileList(repo string, scope changeScope, files []shared.FileChange, label string) {
 	sample := makeTarget(scope, shared.FileChange{})
-	shown := func() string { return activePathIn(a.center.Get()[repo], sample) }
+	shown := func() string {
+		if p := activePathIn(a.center.Get()[repo], sample); p != "" {
+			return fileKey(p)
+		}
+		return ""
+	}
 	chosen := ui.NewSignal(ui.Untrack(shown))
-	ui.Watch(shown, func(p, _ string) { chosen.Set(p) })
-	ui.Watch(chosen.Get, func(p, _ string) {
-		if p == "" || p == ui.Untrack(shown) {
+	ui.Watch(shown, func(k, _ string) { chosen.Set(k) })
+	ui.Watch(chosen.Get, func(k, _ string) {
+		p, ok := strings.CutPrefix(k, "f:")
+		if !ok || k == ui.Untrack(shown) {
 			return
 		}
 		if i := slices.IndexFunc(files, func(f shared.FileChange) bool { return f.Path == p }); i >= 0 {
 			a.openDiff(repo, makeTarget(scope, files[i]))
 		}
 	})
-	ui.List(files, func(f shared.FileChange) string { return f.Path }, func(f shared.FileChange, _ ui.ListRow) {
+	collapsed := ui.NewSignalFunc(map[string]bool{}, deepEqual[map[string]bool])
+	rows := ui.NewMemoFunc(func() []detailsRow { return buildRows(files, a.fileView.Get(), collapsed.Get()) }, func(x, y []detailsRow) bool { return false })
+	ui.List(rows, func(r detailsRow) string { return r.key }, func(r detailsRow, _ ui.ListRow) {
+		if r.kind == detailsDir {
+			dirRow(r, func() { toggleKey(collapsed, r.path) }, nil)
+			return
+		}
 		ui.Box().Style(s.Width(s.Fill)).ContextMenu(func(m *ui.Menu) {
-			fillMenu(m, a.readOnlyFileMenu(repo, f, makeTarget(scope, f)))
-		}).Children(func() { fileRow(f) })
+			fillMenu(m, a.readOnlyFileMenu(repo, r.file, makeTarget(scope, r.file)))
+		}).Children(func() { fileRow(r.file, r.depth, a.fileView.Peek() == detailsTree) })
 	}).Select(chosen).SelectionColor(tk.AccentSoft).SelectionTextColor(tk.Text0).RowHeight(28).Label(label).Style(s.Grow(1), s.Width(s.Fill))
+}
+
+// fileKey is the key of a file's row in the file lists.
+func fileKey(path string) string { return "f:" + path }
+
+// toggleKey opens or closes a folder of a file list.
+func toggleKey(collapsed *ui.Signal[map[string]bool], path string) {
+	m := maps.Clone(collapsed.Peek())
+	m[path] = !m[path]
+	collapsed.Set(m)
+}
+
+// rowIndent is the left padding of a row of a file list at depth.
+func rowIndent(depth int) float32 { return float32(14 + 14*depth) }
+
+// dirRow is a folder of a file list in the tree view: a click opens or closes it; actions, if any, show on hover.
+func dirRow(r detailsRow, toggle func(), actions func()) {
+	hover := ui.NewSignal(false)
+	ui.Row().Style(s.Align(s.Center), s.Gap(6), s.Height(28), s.Padding(0, 10, 0, rowIndent(r.depth)), s.Width(s.Fill), s.FontSize(fsSM), s.Cursor(s.CursorPointer)).
+		OnHover(hover.Set).OnClick(toggle).Tooltip(r.path).Children(func() {
+		name := "chevron-down"
+		if r.collapsed {
+			name = "chevron-right"
+		}
+		ui.Icon(icon(name)).Style(s.Width(12), s.Height(12), s.NoShrink(true), s.TextColor(tk.Text3))
+		ui.Icon(icon("folder")).Style(s.Width(14), s.Height(14), s.NoShrink(true), s.TextColor(tk.Text2))
+		ui.Text(r.name).Style(s.TextColor(tk.Text1), s.MaxLines(1), s.Grow(1), s.MinWidth(0))
+		if actions != nil {
+			ui.Show(hover.Get, actions)
+		}
+		ui.Text(strconv.Itoa(r.count)).Style(s.Font(fontMono), s.FontSize(fsXS), s.TextColor(tk.Text3))
+	})
+}
+
+// fileViewToggle switches the file lists between their paths and a tree of their folders.
+func (a *app) fileViewToggle() {
+	ui.ButtonBase().Style(searchIcon).Label("File view").Tooltip("Show the files as a tree, or as paths").OnClick(func() {
+		if a.fileView.Peek() == detailsTree {
+			a.fileView.Set(detailsPath)
+		} else {
+			a.fileView.Set(detailsTree)
+		}
+	}).Children(func() {
+		ui.Icon(func() *ui.SVG {
+			if a.fileView.Get() == detailsTree {
+				return icon("list-tree")
+			}
+			return icon("list")
+		}).Style(s.Width(14), s.Height(14))
+	})
 }
 
 // wantsWip says whether a repository's staging area shows by default: it has changes, or a merge waits for
