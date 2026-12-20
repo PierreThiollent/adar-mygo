@@ -338,12 +338,22 @@ func (a *app) composer(repo string, lists ui.Reader[[3][]shared.FileChange]) {
 		})
 		ui.Shortcut(ui.Cmd, ui.KeyEnter, func() { commit(false) })
 		ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyEnter, func() { commit(true) })
-		ui.Text(func() string {
-			if id := a.identity.Get(); id != nil && id.Name != "" {
-				return "Committing as " + id.Name + " " + id.Email
-			}
-			return "Author name/email not set"
-		}).Style(s.FontSize(fsXS), s.TextColor(tk.Text3), s.MaxLines(1))
+		ui.ButtonBase().Label("Author identity").Tooltip("Click to change").Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(s.Start), s.Gap(5), s.Cursor(s.CursorPointer)).OnClick(func() {
+			a.identityOpen.Set(&repo)
+		}).Children(func() {
+			ui.Dynamic(func() {
+				id := a.identity.Get()
+				if id == nil || id.Name == "" || id.Email == "" {
+					ui.Icon(icon("triangle-alert")).Style(s.Width(12), s.Height(12), s.TextColor(tk.Warning))
+					ui.Text("Author name/email not set — set identity…").Style(s.FontSize(fsXS), s.TextColor(tk.Warning))
+					return
+				}
+				ui.Icon(icon("user-pen")).Style(s.Width(12), s.Height(12), s.TextColor(tk.Text3))
+				ui.Text("Committing as").Style(s.FontSize(fsXS), s.TextColor(tk.Text3))
+				ui.Text(id.Name).Style(s.FontSize(fsXS), s.FontWeight(s.Semibold), s.TextColor(tk.Text1))
+				ui.Text(id.Email).Style(s.FontSize(fsXS), s.TextColor(tk.Text3), s.MaxLines(1))
+			})
+		})
 	})
 }
 

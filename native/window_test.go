@@ -521,6 +521,36 @@ func TestWindow(t *testing.T) {
 			t.Errorf("the diff stays on the unstaged side: %+v", c)
 		}
 		shot(t, tt, "wip")
+		// The identity line opens its dialog, which sets the repository's own.
+		if err := tt.Click("Author identity"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if a.identityOpen.Peek() == nil {
+			t.Fatal("the identity line opens nothing")
+		}
+		for range 3 {
+			tt.Frame()
+		}
+		if err := tt.Click("Name"); err != nil {
+			t.Fatal(err)
+		}
+		tt.KeyPress(ui.Cmd, ui.KeyA)
+		tt.Type("Ada Lovelace")
+		if err := tt.Click("Email"); err != nil {
+			t.Fatal(err)
+		}
+		tt.KeyPress(ui.Cmd, ui.KeyA)
+		tt.Type("ada@example.com")
+		if err := tt.Click("Save"); err != nil {
+			t.Fatal(err)
+		}
+		for range 3 {
+			tt.Frame()
+		}
+		if out, _ := runTestGit(repo, "config", "--local", "user.email"); strings.TrimSpace(out) != "ada@example.com" {
+			t.Errorf("local email %q", out)
+		}
 		if err := tt.Focus("Commit summary"); err != nil {
 			t.Fatal(err)
 		}

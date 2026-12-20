@@ -52,6 +52,8 @@ type app struct {
 	center *ui.Signal[map[string]*shared.DiffTarget]
 	// columns are the widths of the graph's columns.
 	columns *ui.Signal[columnWidths]
+	// identityOpen shows the identity dialog for a repository ("" for the global identity).
+	identityOpen *ui.Signal[*string]
 	// searchOpen shows the graph's search bar.
 	searchOpen *ui.Signal[bool]
 	// window is the window the app shows in, nil until its view is made.
@@ -109,6 +111,7 @@ func newApp(b *backend.Backend) *app {
 		selected:          ui.NewSignalFunc(map[string]selection{}, deepEqual[map[string]selection]),
 		status:            ui.NewSignalFunc(map[string]shared.WorkingStatus{}, deepEqual[map[string]shared.WorkingStatus]),
 		searchOpen:        ui.NewSignal(false),
+		identityOpen:      ui.NewSignal[*string](nil),
 		columns:           ui.NewSignalFunc(defaultWidths, deepEqual[columnWidths]),
 		center:            ui.NewSignalFunc(map[string]*shared.DiffTarget{}, deepEqual[map[string]*shared.DiffTarget]),
 		drafts:            ui.NewSignalFunc(map[string]commitDraft{}, deepEqual[map[string]commitDraft]),

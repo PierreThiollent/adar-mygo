@@ -149,7 +149,6 @@ func (a *app) OpenWorktree(repo, path string)                 { a.later("Worktre
 func (a *app) RemoveWorktreeAt(repo, path string)             { a.later("Worktrees") }
 func (a *app) ForgetMissingWorktrees(repo string)             { a.later("Worktrees") }
 func (a *app) CheckoutRemote(repo string, ref shared.Ref)     { a.later("Checking out a remote branch") }
-func (a *app) SetKept(repo, name string, kept bool)           { a.later("Keeping a branch") }
 func (a *app) NewWorktree(repo, branch string)                { a.later("Worktrees") }
 func (a *app) CleanUpBranches(repo string)                    { a.later("Cleaning up branches") }
 func (a *app) KeptBranches(repo string)                       { a.later("Cleaning up branches") }
@@ -204,5 +203,17 @@ func (a *app) changeIndex(repo string, change func() error) {
 			a.toast(shared.DescribeError(err))
 		}
 		a.loadStatus(repo, func() { a.followDiff(repo) })
+	})
+}
+
+// SetKept adds a branch to the repository's branches never cleaned up, or takes it out.
+func (a *app) SetKept(repo, name string, kept bool) {
+	var err error
+	a.run(func() { err = a.b.KeepBranch(repo, name, kept) }, func() {
+		if err != nil {
+			a.toast(shared.DescribeError(err))
+			return
+		}
+		a.refresh(repo)
 	})
 }

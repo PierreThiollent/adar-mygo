@@ -41,6 +41,7 @@ func (a *app) view() {
 	a.settingsDialog(a.settingsOpen)
 	a.initDialog()
 	a.cloneDialog()
+	a.identityDialog(a.identityOpen)
 }
 
 // workspace shows the active repository: its toolbar and, until the graph is ported, an empty centre.
