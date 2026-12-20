@@ -456,14 +456,6 @@ func (b *Backend) SetRemoteURL(repo, name, url string) error {
 	return errNotPorted
 }
 
-func (b *Backend) SetIdentity(repo, name, email string, scope shared.IdentityScope) error {
-	return errNotPorted
-}
-
-func (b *Backend) KeepBranch(repo, name string, keep bool) error {
-	return errNotPorted
-}
-
 func (b *Backend) UpdateSubmodules(repo string, opts shared.SubmoduleOptions) error {
 	return errNotPorted
 }
