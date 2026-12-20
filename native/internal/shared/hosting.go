@@ -1,5 +1,10 @@
 package shared
 
+import (
+	"slices"
+	"strings"
+)
+
 import "encoding/json"
 
 // Pull requests (opt-in) from GitHub, GitLab (merge requests), Bitbucket Cloud, Bitbucket Data Center and Azure
@@ -465,20 +470,42 @@ func HTTPSURL(v string) (string, bool) {
 // IsSafeBranchName reports whether a branch name read from a service can be handed to git: a valid ref name that
 // no option could be read from.
 func IsSafeBranchName(name string) bool {
-	// not ported
-	return false
+	if name == "" || len(name) > 255 {
+		return false
+	}
+	for _, r := range name {
+		if r <= ' ' || r == 0x7f || strings.ContainsRune("~^:?*[\\", r) {
+			return false
+		}
+	}
+	if strings.HasPrefix(name, "-") || strings.HasPrefix(name, "/") || strings.HasSuffix(name, "/") || strings.HasSuffix(name, ".") || strings.HasSuffix(name, ".lock") {
+		return false
+	}
+	if strings.Contains(name, "..") || strings.Contains(name, "//") || strings.Contains(name, "@{") {
+		return false
+	}
+	for _, part := range strings.Split(name, "/") {
+		if strings.HasPrefix(part, ".") {
+			return false
+		}
+	}
+	return true
 }
 
 // IsKeepPattern reports whether p is a branch name or a pattern with * that "Never clean up" may keep.
 func IsKeepPattern(p string) bool {
-	// not ported
-	return false
+	return IsSafeBranchName(strings.ReplaceAll(p, "*", "x"))
 }
 
 // KeepPatterns returns the valid patterns among names, once each, at most max.
 func KeepPatterns(names []string, max int) []string {
-	// not ported
-	return nil
+	out := []string{}
+	for _, n := range names {
+		if IsKeepPattern(n) && !slices.Contains(out, n) && len(out) < max {
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 // SummarizeChecks sums up check runs (failed beats running beats passed), failed ones listed first.

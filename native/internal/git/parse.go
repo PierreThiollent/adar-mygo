@@ -3,6 +3,7 @@
 package git
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
@@ -247,9 +248,42 @@ func ParseStashBranch(subject string) (string, bool) {
 
 // ParseRemotesVerbose reads git remote -v.
 func ParseRemotesVerbose(out string) []shared.RemoteInfo {
-	// not ported
-	return nil
+	var order []string
+	byName := map[string]*shared.RemoteInfo{}
+	for _, line := range strings.Split(out, "\n") {
+		m := remoteVerboseRe.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		name, url, kind := m[1], m[2], m[3]
+		r, ok := byName[name]
+		if !ok {
+			r = &shared.RemoteInfo{Name: name}
+			byName[name] = r
+			order = append(order, name)
+		}
+		if kind == "fetch" && r.FetchURL == "" {
+			r.FetchURL = url
+		}
+		if kind == "push" && r.PushURL == "" {
+			r.PushURL = url
+		}
+	}
+	remotes := []shared.RemoteInfo{}
+	for _, name := range order {
+		r := byName[name]
+		if r.PushURL == "" {
+			r.PushURL = r.FetchURL
+		}
+		if r.FetchURL == "" {
+			r.FetchURL = r.PushURL
+		}
+		remotes = append(remotes, *r)
+	}
+	return remotes
 }
+
+var remoteVerboseRe = regexp.MustCompile(`^(\S+)\t(.*?)\s+\((fetch|push)\)\s*$`)
 
 // ParseSubmoduleStatus reads git submodule status.
 func ParseSubmoduleStatus(out string) []SubmoduleStatusEntry {

@@ -51,6 +51,7 @@ type Options struct {
 // Backend serves shared.API.
 type Backend struct {
 	opts Options
+	core core
 	// gitOverride, set by tests only, answers a git run in place of git when handled is true.
 	gitOverride func(repo string, args []string) (stdout, stderr string, code int, handled bool)
 }
@@ -65,11 +66,6 @@ func New(opts Options) *Backend {
 // Close stops what the backend runs (watchers, terminals) and waits for it.
 func (b *Backend) Close() error {
 	return nil
-}
-
-func (b *Backend) AppInfo() (shared.AppInfo, error) {
-	var r0 shared.AppInfo
-	return r0, errNotPorted
 }
 
 func (b *Backend) PickDirectory(opts shared.PickDirectoryOptions) (string, error) {
@@ -95,34 +91,6 @@ func (b *Backend) OpenInTerminal(path string) error {
 }
 
 func (b *Backend) OpenInEditor(path string) error {
-	return errNotPorted
-}
-
-func (b *Backend) Settings() (shared.AppSettings, error) {
-	var r0 shared.AppSettings
-	return r0, errNotPorted
-}
-
-func (b *Backend) UpdateSettings(patch map[string]any) (shared.AppSettings, error) {
-	var r0 shared.AppSettings
-	return r0, errNotPorted
-}
-
-func (b *Backend) RecentRepos() ([]shared.RecentRepo, error) {
-	var r0 []shared.RecentRepo
-	return r0, errNotPorted
-}
-
-func (b *Backend) RemoveRecentRepo(path string) error {
-	return errNotPorted
-}
-
-func (b *Backend) FindRepositories(path string) ([]shared.FoundRepo, error) {
-	var r0 []shared.FoundRepo
-	return r0, errNotPorted
-}
-
-func (b *Backend) AnswerCredentialRequest(id string, value *string) error {
 	return errNotPorted
 }
 
@@ -212,30 +180,7 @@ func (b *Backend) SetMarkdownDefaultApp() error {
 	return errNotPorted
 }
 
-func (b *Backend) OpenRepo(path string) (shared.RepoInfo, error) {
-	var r0 shared.RepoInfo
-	return r0, errNotPorted
-}
-
-func (b *Backend) TrustRepo(path string) error {
-	return errNotPorted
-}
-
-func (b *Backend) CloseRepo(repo string) error {
-	return errNotPorted
-}
-
-func (b *Backend) InitRepo(path string, opts shared.InitRepoOptions) (shared.RepoInfo, error) {
-	var r0 shared.RepoInfo
-	return r0, errNotPorted
-}
-
 func (b *Backend) CloneRepo(url, parentDir string, opts shared.CloneOptions) (shared.RepoInfo, error) {
-	var r0 shared.RepoInfo
-	return r0, errNotPorted
-}
-
-func (b *Backend) RepoInfo(repo string) (shared.RepoInfo, error) {
 	var r0 shared.RepoInfo
 	return r0, errNotPorted
 }
@@ -609,11 +554,6 @@ func (b *Backend) RenameRemote(repo, oldName, newName string) error {
 
 func (b *Backend) SetRemoteURL(repo, name, url string) error {
 	return errNotPorted
-}
-
-func (b *Backend) Identity(repo string) (shared.Identity, error) {
-	var r0 shared.Identity
-	return r0, errNotPorted
 }
 
 func (b *Backend) SetIdentity(repo, name, email string, scope shared.IdentityScope) error {
