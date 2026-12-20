@@ -2,6 +2,7 @@ package backend
 
 import (
 	"errors"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -99,11 +100,10 @@ func runGit(t *testing.T, dir string, args []string, o gitOpts) string {
 
 // gitMayFail runs git and returns its output, stdout then stderr, with its error.
 func gitMayFail(dir string, args []string, o gitOpts) (string, error) {
-	date := nextDate()
 	cmd := exec.Command(gitExe(), args...)
 	cmd.Dir = dir
 	cmd.Stdin = strings.NewReader(o.input)
-	env := append(os.Environ(), "LC_ALL=C", "GIT_EDITOR=true", "GIT_MERGE_AUTOEDIT=no", "GIT_AUTHOR_DATE="+date, "GIT_COMMITTER_DATE="+date)
+	env := append(os.Environ(), "LC_ALL=C", "GIT_EDITOR=true", "GIT_MERGE_AUTOEDIT=no")
 	for k, v := range o.env {
 		env = append(env, k+"="+v)
 	}
@@ -195,9 +195,12 @@ func commitFile(t *testing.T, dir, rel, content, message string, env ...map[stri
 	t.Helper()
 	write(t, dir, rel, content)
 	git(t, dir, "add", "--", rel)
-	o := gitOpts{}
+	// Fake, strictly increasing dates for commitFile's commits only, as helpers.ts: other commands (an amend,
+	// a push by the backend) write their reflogs at the real time.
+	date := nextDate()
+	o := gitOpts{env: map[string]string{"GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}}
 	if len(env) > 0 {
-		o.env = env[0]
+		maps.Copy(o.env, env[0])
 	}
 	runGit(t, dir, []string{"commit", "-q", "-m", message}, o)
 	return head(t, dir, "HEAD")

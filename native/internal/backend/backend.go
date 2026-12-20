@@ -379,19 +379,6 @@ func (b *Backend) StashDetails(repo string, index int) (shared.CommitDetails, er
 	return r0, errNotPorted
 }
 
-func (b *Backend) Fetch(repo string, opts shared.FetchOptions) error {
-	return errNotPorted
-}
-
-func (b *Backend) Pull(repo string, opts shared.PullOptions) (shared.OperationResult, error) {
-	var r0 shared.OperationResult
-	return r0, errNotPorted
-}
-
-func (b *Backend) Push(repo string, opts shared.PushOptions) error {
-	return errNotPorted
-}
-
 func (b *Backend) UpdateSubmodules(repo string, opts shared.SubmoduleOptions) error {
 	return errNotPorted
 }

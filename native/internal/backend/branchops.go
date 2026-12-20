@@ -32,18 +32,6 @@ func optionalArg(v, what string) (string, error) {
 	return Arg(v, what)
 }
 
-// gitNetwork runs a command that talks to a remote: without a timeout, and without a terminal to ask a
-// password on (the askpass helper answers git, with feature 4's credentials).
-func (b *Backend) gitNetwork(repo string, args []string, opts gitrun.RunOptions) (gitrun.Result, error) {
-	opts.Timeout = -1
-	env := map[string]string{"GIT_TERMINAL_PROMPT": "0"}
-	for k, v := range opts.Env {
-		env[k] = v
-	}
-	opts.Env = env
-	return b.git(repo, args, opts)
-}
-
 // currentBranch is the branch checked out in repo, "" when HEAD is detached.
 func (b *Backend) currentBranch(repo string) string {
 	r, err := b.git(repo, []string{"symbolic-ref", "--quiet", "--short", "HEAD"}, gitrun.RunOptions{AllowFailure: true})
@@ -328,7 +316,7 @@ func (b *Backend) pushRef(repo, remote, name, what, prefix string, remove bool) 
 	if remove {
 		args = []string{"push", r, "--delete", prefix + n}
 	}
-	_, err = b.gitNetwork(repo, args, gitrun.RunOptions{})
+	_, err = b.gitNetwork(repo, args, "", gitrun.RunOptions{})
 	return err
 }
 
