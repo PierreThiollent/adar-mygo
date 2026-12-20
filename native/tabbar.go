@@ -134,6 +134,7 @@ func (a *app) tab(path string, hints ui.Reader[map[string]string], group *shared
 		_, accent = groupColorOf(group.Color)
 	}
 	ui.ButtonBase().Label(t.Info.Name).Tooltip(t.Path).OnClick(func() { a.active.Set(t.Path) }).
+		ContextMenu(func(m *ui.Menu) { fillMenu(m, a.tabMenu(t.Path)) }).
 		Style(s.Dynamic(func() s.Attr {
 			if isActive() {
 				return s.Of(tabLook, tabActive)

@@ -1,5 +1,7 @@
 package main
 
+import "github.com/egoist/mygo/ui"
+
 // Adar's menus as data: the menu functions build items the tests read, and drawing turns them into MyGo's
 // ui.Menu (feature 7).
 
@@ -27,6 +29,38 @@ type menuItem struct {
 	Checked  bool
 	OnClick  func()
 	Submenu  []menuItem
+}
+
+// fillMenu builds MyGo's menu from items: a header is an item that cannot be chosen.
+func fillMenu(m *ui.Menu, items []menuItem) {
+	for _, it := range items {
+		switch it.Kind {
+		case menuSeparator:
+			m.Separator()
+		case menuHeader:
+			m.Item(it.Label).Disabled(true)
+		default:
+			var mi *ui.MenuItem
+			if len(it.Submenu) > 0 {
+				sub := it.Submenu
+				mi = m.Submenu(it.Label, func(m *ui.Menu) { fillMenu(m, sub) })
+			} else {
+				mi = m.Item(it.Label)
+			}
+			if it.OnClick != nil {
+				mi.OnClick(it.OnClick)
+			}
+			if it.Disabled {
+				mi.Disabled(true)
+			}
+			if it.Checked {
+				mi.Checked(true)
+			}
+			if it.Danger {
+				mi.Danger()
+			}
+		}
+	}
 }
 
 // menuLabels is the labels of a menu's actions.

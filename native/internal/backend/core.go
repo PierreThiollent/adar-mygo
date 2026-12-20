@@ -633,6 +633,17 @@ func (b *Backend) PickDirectory(opts shared.PickDirectoryOptions) (string, error
 	return b.opts.Platform.PickDirectory(opts)
 }
 
+// ShowInFolder shows a file or folder in the system's file manager.
+func (b *Backend) ShowInFolder(path string) error {
+	if !filepath.IsAbs(path) {
+		return invalidArgument("An absolute path is required")
+	}
+	if _, err := os.Stat(path); err != nil {
+		return notFound("Not found: "+path, "")
+	}
+	return b.opts.Platform.ShowInFolder(path)
+}
+
 // AppInfo reports the running Adar, the system and git's version.
 func (b *Backend) AppInfo() (shared.AppInfo, error) {
 	home, _ := os.UserHomeDir()

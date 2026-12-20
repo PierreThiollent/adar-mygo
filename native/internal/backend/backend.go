@@ -77,10 +77,6 @@ func (b *Backend) OpenExternal(url string) error {
 	return errNotPorted
 }
 
-func (b *Backend) ShowInFolder(path string) error {
-	return errNotPorted
-}
-
 func (b *Backend) OpenInTerminal(path string) error {
 	return errNotPorted
 }

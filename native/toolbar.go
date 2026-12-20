@@ -26,7 +26,9 @@ var (
 func (a *app) toolbar() {
 	ui.Row().Style(toolbarLook).Children(func() {
 		ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Align(s.Center), s.Gap(10)).Children(func() {
-			a.picker("REPOSITORY", func() string { t, _ := a.activeTab(); return t.Info.Name }, false)
+			ui.ButtonBase().Label("Repository").Style(s.Radius(radiusSM), s.Padding(2, 4), s.Margin(-2, -4), s.Hover(s.Background(tk.Bg3))).
+				PopoverMenu(func(m *ui.Menu) { t, _ := a.activeTab(); fillMenu(m, a.repoMenu(t.Path)) }).
+				Children(func() { a.picker("REPOSITORY", func() string { t, _ := a.activeTab(); return t.Info.Name }, false) })
 			ui.Text("/").Style(s.FontSize(16), s.TextColor(tk.Text3))
 			a.branchPicker()
 		})

@@ -4,6 +4,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -149,6 +150,51 @@ func TestWindow(t *testing.T) {
 		if tab, ok := a.activeTab(); !ok || tab.Info.Head.Branch == nil || *tab.Info.Head.Branch != "feature/login" {
 			t.Errorf("head %+v", tab.Info.Head)
 		}
+	})
+
+	t.Run("groups a tab from its menu, and lists the repositories in the toolbar's", func(t *testing.T) {
+		base := t.TempDir()
+		var repos []string
+		for _, name := range []string{"api", "app"} {
+			repo := filepath.Join(base, "acme", name)
+			if err := os.MkdirAll(repo, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := runTestGit(repo, "init", "-q", "-b", "main"); err != nil {
+				t.Fatal(err)
+			}
+			repos = append(repos, repo)
+		}
+		a, _ := newTestApp(t, map[string]string{
+			"settings.json": `{"openTabs":["` + repos[0] + `","` + repos[1] + `"],"activeTab":"` + repos[0] + `"}`,
+			"trusted.json":  `{"version":1,"repos":["` + repos[0] + `","` + repos[1] + `"]}`,
+		})
+		tt := ui.NewTester(a.view, 1440, 900)
+		menu := a.tabMenu(repos[1])
+		for _, label := range []string{"Close", "Close Others", "Add to New Group", revealLabel(), "Copy Path"} {
+			if _, ok := findMenuItem(menu, label); !ok {
+				t.Errorf("no %q in %q", label, menuLabels(menu))
+			}
+		}
+		click(t, menu, "Add to New Group")
+		tt.Frame()
+		if g := a.settings.Peek().TabGroups; len(g) != 1 || g[0].Name != "acme" || len(g[0].Repos) != 1 || g[0].Repos[0] != repos[1] {
+			t.Errorf("groups %+v", g)
+		}
+		click(t, a.tabMenu(repos[0]), "Add to acme")
+		tt.Frame()
+		if g := a.settings.Peek().TabGroups; len(g) != 1 || len(g[0].Repos) != 2 {
+			t.Errorf("groups %+v", g)
+		}
+		labels := menuLabels(a.repoMenu(repos[0]))
+		if !slices.Contains(labels, "api") || !slices.Contains(labels, "app") || !slices.Contains(labels, "Refresh") {
+			t.Errorf("repository menu %q", labels)
+		}
+		if err := tt.Click("Repository"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		shot(t, tt, "repo-menu")
 	})
 
 	t.Run("opens a repository in a tab, with its toolbar and status bar", func(t *testing.T) {
