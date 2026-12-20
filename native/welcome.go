@@ -197,6 +197,9 @@ func (a *app) welcomeFooter() {
 			}
 			return ""
 		})
+		ui.ButtonBase().Label("Settings").OnClick(func() { a.settingsOpen.Set(true) }).Style(s.TextColor(tk.Link), s.Hover(s.Underline(true))).Children(func() {
+			ui.Text("Settings")
+		})
 	})
 }
 

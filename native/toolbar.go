@@ -47,7 +47,9 @@ func (a *app) toolbar() {
 			toolTool("search", "Search commits")
 			toolTool("square-terminal", "Terminal")
 			toolTool("terminal", "Git console")
-			toolTool("settings", "Settings")
+			ui.ButtonBase().Style(toolIcon).Label("Settings").Tooltip("Settings").OnClick(func() { a.settingsOpen.Set(true) }).Children(func() {
+				ui.Icon(icon("settings")).Style(s.Width(17), s.Height(17))
+			})
 		})
 	})
 }

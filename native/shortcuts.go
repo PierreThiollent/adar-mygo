@@ -19,6 +19,7 @@ const (
 func (a *app) shortcuts() {
 	c := ui.Current()
 	ui.Effect(func() { c.SetZoom(float32(a.settings.Get().Zoom)) })
+	ui.Shortcut(ui.Cmd, ui.KeyComma, func() { a.settingsOpen.Set(true) })
 	ui.Shortcut(ui.Cmd, ui.KeyT, func() { a.active.Set("") })
 	ui.Shortcut(ui.Cmd, ui.KeyO, a.openRepoDialog)
 	ui.Shortcut(ui.Cmd, ui.KeyW, func() {

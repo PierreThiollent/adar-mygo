@@ -197,6 +197,32 @@ func TestWindow(t *testing.T) {
 		shot(t, tt, "repo-menu")
 	})
 
+	t.Run("changes the theme from the settings, and keeps it", func(t *testing.T) {
+		a, _ := newTestApp(t, nil)
+		tt := ui.NewTester(a.view, 1440, 900)
+		tt.KeyPress(ui.Cmd, ui.KeyComma)
+		tt.Frame()
+		shot(t, tt, "settings")
+		for _, text := range []string{"APPEARANCE", "Gaua · night", "Eguna · day", "BEHAVIOUR", "Auto-fetch"} {
+			if !tt.HasText(text) {
+				t.Errorf("no %q in %q", text, tt.Texts())
+			}
+		}
+		if err := tt.Click("Eguna"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if th := a.settings.Peek().Theme; th != shared.ThemeLight {
+			t.Errorf("theme %q", th)
+		}
+		shot(t, tt, "settings-light")
+		if err := tt.Click("Close"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		shot(t, tt, "welcome-light")
+	})
+
 	t.Run("opens a repository in a tab, with its toolbar and status bar", func(t *testing.T) {
 		repo := t.TempDir()
 		for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"-c", "user.name=A", "-c", "user.email=a@x", "commit", "-q", "--allow-empty", "-m", "first"}} {

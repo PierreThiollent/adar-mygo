@@ -32,6 +32,7 @@ func (a *app) view() {
 		a.statusBar()
 	})
 	a.trustDialog()
+	a.settingsDialog(a.settingsOpen)
 }
 
 // workspace shows the active repository: its toolbar and, until the graph is ported, an empty centre.

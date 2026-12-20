@@ -35,6 +35,8 @@ type app struct {
 	active *ui.Signal[string]
 	// refs are each open repository's refs, once read.
 	refs *ui.Signal[map[string]shared.RefsResult]
+	// settingsOpen shows the settings.
+	settingsOpen *ui.Signal[bool]
 	// opening is the path being opened, "" when none.
 	opening *ui.Signal[string]
 	// untrusted is the repository waiting for the user to trust it, with what its config runs.
@@ -56,17 +58,18 @@ func deepEqual[T any](a, b T) bool { return reflect.DeepEqual(a, b) }
 // newApp is the state of a window over b, empty until load.
 func newApp(b *backend.Backend) *app {
 	return &app{
-		b:         b,
-		settings:  ui.NewSignalFunc(shared.DefaultSettings, deepEqual[shared.AppSettings]),
-		recent:    ui.NewSignalFunc([]shared.RecentRepo(nil), deepEqual[[]shared.RecentRepo]),
-		info:      ui.NewSignalFunc(shared.AppInfo{}, deepEqual[shared.AppInfo]),
-		identity:  ui.NewSignal[*shared.Identity](nil),
-		tabs:      ui.NewSignalFunc([]openTab(nil), deepEqual[[]openTab]),
-		active:    ui.NewSignal(""),
-		opening:   ui.NewSignal(""),
-		refs:      ui.NewSignalFunc(map[string]shared.RefsResult{}, deepEqual[map[string]shared.RefsResult]),
-		untrusted: ui.NewSignal[*untrustedRepo](nil),
-		run:       func(work func(), done func()) { work(); done() },
+		b:            b,
+		settings:     ui.NewSignalFunc(shared.DefaultSettings, deepEqual[shared.AppSettings]),
+		recent:       ui.NewSignalFunc([]shared.RecentRepo(nil), deepEqual[[]shared.RecentRepo]),
+		info:         ui.NewSignalFunc(shared.AppInfo{}, deepEqual[shared.AppInfo]),
+		identity:     ui.NewSignal[*shared.Identity](nil),
+		tabs:         ui.NewSignalFunc([]openTab(nil), deepEqual[[]openTab]),
+		active:       ui.NewSignal(""),
+		opening:      ui.NewSignal(""),
+		settingsOpen: ui.NewSignal(false),
+		refs:         ui.NewSignalFunc(map[string]shared.RefsResult{}, deepEqual[map[string]shared.RefsResult]),
+		untrusted:    ui.NewSignal[*untrustedRepo](nil),
+		run:          func(work func(), done func()) { work(); done() },
 	}
 }
 
