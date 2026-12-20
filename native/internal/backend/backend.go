@@ -185,11 +185,6 @@ func (b *Backend) Log(repo string, opts shared.LogOptions) (shared.CommitPage, e
 	return r0, errNotPorted
 }
 
-func (b *Backend) Refs(repo string) (shared.RefsResult, error) {
-	var r0 shared.RefsResult
-	return r0, errNotPorted
-}
-
 func (b *Backend) BranchCleanup(repo string, opts shared.BranchCleanupOptions) (shared.BranchCleanupInfo, error) {
 	var r0 shared.BranchCleanupInfo
 	return r0, errNotPorted

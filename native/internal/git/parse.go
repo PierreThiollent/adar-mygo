@@ -4,6 +4,8 @@ package git
 
 import (
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
@@ -183,67 +185,267 @@ func ParseStatusV2(out string) shared.WorkingStatus {
 
 // ParseRefValues reads "<refname>\0<value>" lines (one per ref).
 func ParseRefValues(out string) map[string]string {
-	// not ported
-	return nil
+	m := map[string]string{}
+	for _, line := range strings.Split(out, "\n") {
+		if name, value, ok := strings.Cut(line, "\x00"); ok && name != "" {
+			m[name] = strings.TrimSpace(value)
+		}
+	}
+	return m
 }
 
 // ParseAheadBehind reads "<ahead> <behind>" or "[gone]".
 func ParseAheadBehind(value string) (TrackInfo, bool) {
-	// not ported
-	return TrackInfo{}, false
+	m := aheadBehindRe.FindStringSubmatch(strings.TrimSpace(value))
+	if m == nil {
+		return TrackInfo{}, false
+	}
+	a, _ := strconv.Atoi(m[1])
+	b, _ := strconv.Atoi(m[2])
+	return TrackInfo{Ahead: a, Behind: b}, true
 }
+
+var (
+	aheadBehindRe = regexp.MustCompile(`^(\d+) (\d+)$`)
+	goneRe        = regexp.MustCompile(`\bgone\b`)
+	aheadRe       = regexp.MustCompile(`ahead (\d+)`)
+	behindRe      = regexp.MustCompile(`behind (\d+)`)
+)
 
 // ApplyTracking sets ahead, behind and gone on the branches that have an upstream.
 func ApplyTracking(branches []shared.Ref, tracking map[string]TrackInfo) {
-	// not ported
+	for i := range branches {
+		b := &branches[i]
+		t, ok := tracking[b.FullName]
+		if !ok || b.Upstream == "" {
+			continue
+		}
+		ahead, behind := t.Ahead, t.Behind
+		b.Ahead, b.Behind = &ahead, &behind
+		b.UpstreamGone = t.Gone
+	}
 }
 
 // ParseTrack reads %(upstream:track): "[ahead 2, behind 1]", "[ahead 2]", "[behind 1]", "[gone]".
 func ParseTrack(track string) TrackInfo {
-	// not ported
-	return TrackInfo{}
+	t := strings.TrimSpace(track)
+	var info TrackInfo
+	if t == "" {
+		return info
+	}
+	if goneRe.MatchString(t) {
+		info.Gone = true
+		return info
+	}
+	if m := aheadRe.FindStringSubmatch(t); m != nil {
+		info.Ahead, _ = strconv.Atoi(m[1])
+	}
+	if m := behindRe.FindStringSubmatch(t); m != nil {
+		info.Behind, _ = strconv.Atoi(m[1])
+	}
+	return info
 }
 
 // ShortRefName shortens refs/heads/x, refs/remotes/x and refs/tags/x to x.
 func ShortRefName(fullName string) string {
-	// not ported
-	return ""
+	for _, prefix := range []string{"refs/heads/", "refs/remotes/", "refs/tags/"} {
+		if strings.HasPrefix(fullName, prefix) {
+			return fullName[len(prefix):]
+		}
+	}
+	return strings.TrimPrefix(fullName, "refs/")
 }
 
 // RemoteOf returns the remote of a remote branch, the longest known name first (remote names may hold slashes).
 func RemoteOf(shortName string, remoteNames []string) string {
-	// not ported
-	return ""
+	best := ""
+	for _, r := range remoteNames {
+		if len(r) > len(best) && strings.HasPrefix(shortName, r+"/") {
+			best = r
+		}
+	}
+	if best != "" {
+		return best
+	}
+	name, _, _ := strings.Cut(shortName, "/")
+	return name
 }
 
 // ParseForEachRef reads for-each-ref output in ForEachRefFormat.
 func ParseForEachRef(out string, remoteNames []string) ParsedRefs {
-	// not ported
-	return ParsedRefs{}
+	result := ParsedRefs{Branches: []shared.Ref{}, Remotes: []shared.Ref{}, Tags: []shared.Ref{}, UpstreamOf: map[string]string{}}
+	for _, record := range strings.Split(out, "\x1e") {
+		record = strings.TrimPrefix(record, "\n")
+		if record == "" {
+			continue
+		}
+		f := strings.Split(record, "\x00")
+		if len(f) < len(refFields) {
+			continue
+		}
+		fullName, objectName, peeled, objectType, upstreamFull, track, head, symref, subject := f[0], f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9]
+		body := strings.Join(f[10:], "\x00")
+		if fullName == "" || objectName == "" {
+			continue
+		}
+		name := ShortRefName(fullName)
+		switch {
+		case strings.HasPrefix(fullName, "refs/heads/"):
+			ref := shared.Ref{Name: name, FullName: fullName, Type: shared.RefTypeBranch, SHA: objectName, IsHead: head == "*"}
+			if upstreamFull != "" {
+				result.UpstreamOf[fullName] = upstreamFull
+				ref.Upstream = ShortRefName(upstreamFull)
+				t := ParseTrack(track)
+				ahead, behind := t.Ahead, t.Behind
+				ref.Ahead, ref.Behind = &ahead, &behind
+				ref.UpstreamGone = t.Gone
+			}
+			result.Branches = append(result.Branches, ref)
+		case strings.HasPrefix(fullName, "refs/remotes/"):
+			ref := shared.Ref{Name: name, FullName: fullName, Type: shared.RefTypeRemote, SHA: objectName, Remote: RemoteOf(name, remoteNames)}
+			if symref != "" {
+				ref.IsSymbolic = true
+				ref.Target = ShortRefName(symref)
+			}
+			result.Remotes = append(result.Remotes, ref)
+		case strings.HasPrefix(fullName, "refs/tags/"):
+			annotated := objectType == "tag"
+			sha := objectName
+			if annotated && peeled != "" {
+				sha = peeled
+			}
+			ref := shared.Ref{Name: name, FullName: fullName, Type: shared.RefTypeTag, SHA: sha, Annotated: annotated}
+			if annotated {
+				var parts []string
+				for _, p := range []string{subject, strings.TrimRight(body, "\n")} {
+					if p != "" {
+						parts = append(parts, p)
+					}
+				}
+				ref.TagMessage = strings.TrimRight(strings.Join(parts, "\n\n"), "\n")
+			}
+			result.Tags = append(result.Tags, ref)
+		}
+	}
+	return result
 }
 
 // SortBranches sorts branches HEAD first, then naturally by name.
 func SortBranches(branches []shared.Ref) []shared.Ref {
-	// not ported
-	return nil
+	out := slices.Clone(branches)
+	slices.SortStableFunc(out, func(a, b shared.Ref) int {
+		if a.IsHead != b.IsHead {
+			if a.IsHead {
+				return -1
+			}
+			return 1
+		}
+		return CompareNatural(a.Name, b.Name)
+	})
+	return out
 }
 
 // SortByName sorts refs naturally by name.
 func SortByName(refs []shared.Ref) []shared.Ref {
-	// not ported
-	return nil
+	out := slices.Clone(refs)
+	slices.SortStableFunc(out, func(a, b shared.Ref) int { return CompareNatural(a.Name, b.Name) })
+	return out
 }
+
+// CompareNatural orders names as Intl.Collator with numeric collation and base sensitivity: case aside, numbers
+// by value; names equal so far by their bytes.
+func CompareNatural(a, b string) int {
+	la, lb := strings.ToLower(a), strings.ToLower(b)
+	i, j := 0, 0
+	for i < len(la) && j < len(lb) {
+		ca, cb := la[i], lb[j]
+		if isDigit(ca) && isDigit(cb) {
+			si, sj := i, j
+			for i < len(la) && isDigit(la[i]) {
+				i++
+			}
+			for j < len(lb) && isDigit(lb[j]) {
+				j++
+			}
+			na, nb := strings.TrimLeft(la[si:i], "0"), strings.TrimLeft(lb[sj:j], "0")
+			if len(na) != len(nb) {
+				return len(na) - len(nb)
+			}
+			if c := strings.Compare(na, nb); c != 0 {
+				return c
+			}
+			continue
+		}
+		if ca != cb {
+			return int(ca) - int(cb)
+		}
+		i++
+		j++
+	}
+	if c := (len(la) - i) - (len(lb) - j); c != 0 {
+		return c
+	}
+	return strings.Compare(a, b)
+}
+
+func isDigit(c byte) bool { return c >= '0' && c <= '9' }
 
 // ParseStashList reads git stash list in StashFormat.
 func ParseStashList(out string) []shared.Stash {
-	// not ported
-	return nil
+	stashes := []shared.Stash{}
+	var lines []string
+	for _, l := range strings.Split(out, "\n") {
+		if l != "" {
+			lines = append(lines, l)
+		}
+	}
+	for lineIndex, line := range lines {
+		f := strings.Split(line, "\x00")
+		if len(f) < 5 {
+			continue
+		}
+		sha, selector, parents, date := f[0], f[1], f[2], f[3]
+		subject := strings.Join(f[4:], "\x00")
+		index := lineIndex
+		if m := stashIndexRe.FindStringSubmatch(selector); m != nil {
+			if n, err := strconv.Atoi(m[1]); err == nil {
+				index = n
+			}
+		}
+		base := ""
+		if ps := strings.Fields(parents); len(ps) > 0 {
+			base = ps[0]
+		}
+		when, _ := strconv.ParseInt(date, 10, 64)
+		st := shared.Stash{Index: index, Ref: "stash@{" + strconv.Itoa(index) + "}", SHA: sha, BaseSHA: base, Message: subject, Date: when}
+		if b, ok := ParseStashBranch(subject); ok {
+			st.Branch = b
+		}
+		stashes = append(stashes, st)
+	}
+	return stashes
 }
+
+var (
+	stashIndexRe   = regexp.MustCompile(`\{(\d+)\}`)
+	stashBranchRe  = regexp.MustCompile(`^(?:WIP on|On) (.+?): `)
+	stashBranch2Re = regexp.MustCompile(`^(?:WIP on|On) (.+?):?$`)
+)
 
 // ParseStashBranch reads the branch a stash was made on from its subject.
 func ParseStashBranch(subject string) (string, bool) {
-	// not ported
-	return "", false
+	m := stashBranchRe.FindStringSubmatch(subject)
+	if m == nil {
+		m = stashBranch2Re.FindStringSubmatch(subject)
+	}
+	if m == nil {
+		return "", false
+	}
+	b := strings.TrimSpace(m[1])
+	if b == "" || b == "(no branch)" {
+		return "", false
+	}
+	return b, true
 }
 
 // ParseRemotesVerbose reads git remote -v.
