@@ -6,3 +6,7 @@ release
 *.log
 .adar-dev-token
 coverage
+
+# The native app built by go build
+native/native
+native/native.exe
