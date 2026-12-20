@@ -9,7 +9,6 @@ import (
 	"slices"
 
 	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
-	"github.com/egoist/mygo/ui"
 )
 
 // revealLabel is how the system names showing a file in its file manager.
@@ -101,10 +100,8 @@ func (a *app) tabMenu(path string) []menuItem {
 		menuItem{Kind: menuSeparator},
 		menuItem{Label: revealLabel(), OnClick: func() { a.showInFolder(path) }},
 		menuItem{Label: "Copy Path", OnClick: func() {
-			if c := ui.Current(); c != nil {
-				c.Clipboard().SetText(path)
-				c.Toast("Path copied")
-			}
+			a.CopyText(path)
+			a.toast("Path copied")
 		}},
 	)
 	return items

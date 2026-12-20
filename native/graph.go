@@ -59,8 +59,7 @@ func (a *app) graphFor(path string) *graphView {
 		}
 	}
 	model := buildDisplayRows(displayInput{Commits: commits, Layout: computeGraph(in, loose), HeadSHA: head, Stashes: stashes})
-	// Hiding refs (the left panel's eye) comes with the left panel.
-	pills := buildPillMap(refs, pillOptions{Hidden: map[string]bool{}, ShowRemotes: st.GraphShowRemotes, ShowTags: st.GraphShowTags})
+	pills := buildPillMap(refs, pillOptions{Hidden: a.hidden.Get()[path], ShowRemotes: st.GraphShowRemotes, ShowTags: st.GraphShowTags})
 	return &graphView{model: model, pills: pills, head: head, graphW: autoGraphWidth(model.MaxLanes, autoWidth{Available: math.Inf(1)}), loose: loose, settings: st}
 }
 
@@ -71,7 +70,11 @@ func (a *app) graph() {
 		return a.graphFor(t.Path)
 	}, func(x, y *graphView) bool { return x == y })
 	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Background(tk.Bg0)).Children(func() {
-		ui.Row().Style(grHeader).Children(func() {
+		ui.Row().Style(grHeader).ContextMenu(func(m *ui.Menu) {
+			t, _ := a.activeTab()
+			// The columns' widths are fixed until they can be dragged.
+			fillMenu(m, a.graphMenus().headerMenu(t.Path, func() {}))
+		}).Children(func() {
 			cols := defaultWidths
 			header := func(label string, w float64) {
 				look := s.Of(s.Padding(0, 8), s.MaxLines(1))
@@ -160,7 +163,7 @@ func (a *app) graphRow(r *displayRow, view ui.Reader[*graphView]) {
 			return s.Of(grRow, s.Background(laneColor(r.Color).Alpha(0.07)))
 		}
 		return grRow
-	})).Children(func() {
+	})).ContextMenu(func(m *ui.Menu) { fillMenu(m, a.rowMenu(t.Path, r, pills)) }).Children(func() {
 		// Branches and tags.
 		ui.Row().Style(grCell, s.Width(float64(cols.Refs)), s.NoShrink(true), s.PaddingLeft(6), s.Gap(4)).Children(func() {
 			if len(pills) > 0 {
@@ -367,4 +370,47 @@ func abs(v float64) float64 {
 		return -v
 	}
 	return v
+}
+
+// graphRevisions are the revisions the graph shows: the soloed ref alone, else every ref not hidden; nil for
+// all of them (--all).
+func graphRevisions(refs *shared.RefsResult, hidden map[string]bool, solo string, showRemotes bool) []string {
+	if solo != "" {
+		return []string{solo}
+	}
+	if refs == nil || (len(hidden) == 0 && showRemotes) {
+		return nil
+	}
+	var revs []string
+	add := func(list []shared.Ref) {
+		for _, r := range list {
+			if !r.IsSymbolic && !hidden[r.FullName] {
+				revs = append(revs, r.FullName)
+			}
+		}
+	}
+	add(refs.Branches)
+	if showRemotes {
+		add(refs.Remotes)
+	}
+	add(refs.Tags)
+	if refs.Head.SHA != nil && refs.Head.Detached {
+		revs = append(revs, "HEAD")
+	}
+	if len(revs) == 0 {
+		return []string{"HEAD"}
+	}
+	return revs
+}
+
+// rowMenu is the context menu of a row of the graph.
+func (a *app) rowMenu(repo string, r *displayRow, pills []pill) []menuItem {
+	menus := a.graphMenus()
+	switch r.Kind {
+	case rowStash:
+		return menus.stashMenu(repo, *r.Stash)
+	case rowWip:
+		return menus.wipMenu(repo)
+	}
+	return menus.commitMenu(repo, *r.Commit, pills)
 }

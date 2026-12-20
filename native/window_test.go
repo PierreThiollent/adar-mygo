@@ -310,6 +310,19 @@ func TestWindow(t *testing.T) {
 		tt.Frame()
 		tt.Frame()
 		shot(t, tt, "commit")
+		// The commit's menu copies its hash; hiding a branch reads the log without it.
+		tab0, _ := a.activeTab()
+		row := a.graphFor(tab0.Path).model.Rows[2]
+		click(t, a.rowMenu(tab0.Path, row, nil), "Copy commit SHA")
+		eq(t, "copied", tt.Clipboard(), row.Commit.SHA)
+		before := len(a.logs.Peek()[tab0.Path])
+		a.SetSoloRef(tab0.Path, "refs/heads/main")
+		tt.Frame()
+		if n := len(a.logs.Peek()[tab0.Path]); n == 0 || n >= before {
+			t.Errorf("solo main: %d commits of %d", n, before)
+		}
+		a.SetSoloRef(tab0.Path, "")
+		tt.Frame()
 		// The arrows move the selection.
 		tt.KeyPress(0, ui.KeyDown)
 		tt.Frame()

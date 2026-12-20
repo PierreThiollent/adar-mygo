@@ -19,6 +19,7 @@ var (
 // view makes the window's interface.
 func (a *app) view() {
 	c := ui.Current()
+	a.window = c
 	ui.Effect(func() { applyTheme(c, a.settings.Get().Theme) })
 	// The active repository's refs are read when it shows first.
 	ui.Watch(func() string { return a.active.Get() }, func(path, _ string) {

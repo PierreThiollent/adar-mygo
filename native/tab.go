@@ -12,4 +12,6 @@ type repoTab struct {
 	Info    *shared.RepoInfo
 	Commits []shared.Commit
 	Refs    *shared.RefsResult
+	// SoloRef is the only ref whose history the graph shows, "" for all.
+	SoloRef string
 }

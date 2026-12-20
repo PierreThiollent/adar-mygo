@@ -24,7 +24,7 @@ func (f *fakeActions) CreateBranch(repo, at string)          { f.did("CreateBran
 func (f *fakeActions) CreateTag(repo, at string)             { f.did("CreateTag", repo, at) }
 func (f *fakeActions) CherryPick(repo string, shas []string) { f.did("CherryPick", repo, shas) }
 func (f *fakeActions) Revert(repo string, shas []string)     { f.did("Revert", repo, shas) }
-func (f *fakeActions) Reset(repo, to string)                 { f.did("Reset", repo, to) }
+func (f *fakeActions) Reset(repo, to, mode string)           { f.did("Reset", repo, to, mode) }
 func (f *fakeActions) StartInteractiveRebase(repo, base string) {
 	f.did("StartInteractiveRebase", repo, base)
 }
@@ -32,6 +32,39 @@ func (f *fakeActions) CopyText(text string)               { f.did("CopyText", te
 func (f *fakeActions) OpenWorktree(repo, path string)     { f.did("OpenWorktree", repo, path) }
 func (f *fakeActions) RemoveWorktreeAt(repo, path string) { f.did("RemoveWorktreeAt", repo, path) }
 func (f *fakeActions) ForgetMissingWorktrees(repo string) { f.did("ForgetMissingWorktrees", repo) }
+
+func (f *fakeActions) CheckoutRef(repo string, ref shared.Ref) { f.did("CheckoutRef", repo, ref.Name) }
+func (f *fakeActions) EditMessage(repo, sha string)            { f.did("EditMessage", repo, sha) }
+func (f *fakeActions) Merge(repo, name string)                 { f.did("Merge", repo, name) }
+func (f *fakeActions) Rebase(repo, onto string)                { f.did("Rebase", repo, onto) }
+func (f *fakeActions) FastForward(repo, branch, upstream string) {
+	f.did("FastForward", repo, branch, upstream)
+}
+func (f *fakeActions) Pull(repo string)                        { f.did("Pull", repo) }
+func (f *fakeActions) Push(repo, branch string)                { f.did("Push", repo, branch) }
+func (f *fakeActions) SetUpstream(repo string, ref shared.Ref) { f.did("SetUpstream", repo, ref.Name) }
+func (f *fakeActions) RenameBranch(repo string, ref shared.Ref) {
+	f.did("RenameBranch", repo, ref.Name)
+}
+func (f *fakeActions) DeleteBranch(repo string, ref shared.Ref) {
+	f.did("DeleteBranch", repo, ref.Name)
+}
+func (f *fakeActions) DeleteRemoteBranch(repo string, ref shared.Ref) {
+	f.did("DeleteRemoteBranch", repo, ref.Name)
+}
+func (f *fakeActions) PushTag(repo, name string)             { f.did("PushTag", repo, name) }
+func (f *fakeActions) DeleteTag(repo string, ref shared.Ref) { f.did("DeleteTag", repo, ref.Name) }
+func (f *fakeActions) ApplyStash(repo string, index int)     { f.did("ApplyStash", repo, index) }
+func (f *fakeActions) PopStash(repo string, index int)       { f.did("PopStash", repo, index) }
+func (f *fakeActions) DropStash(repo string, index int)      { f.did("DropStash", repo, index) }
+func (f *fakeActions) StageAll(repo string)                  { f.did("StageAll", repo) }
+func (f *fakeActions) UnstageAll(repo string)                { f.did("UnstageAll", repo) }
+func (f *fakeActions) Stash(repo string, ask bool)           { f.did("Stash", repo, ask) }
+func (f *fakeActions) DiscardAll(repo string)                { f.did("DiscardAll", repo) }
+func (f *fakeActions) SetRefsHidden(repo string, refs []string, h bool) {
+	f.did("SetRefsHidden", repo, refs, h)
+}
+func (f *fakeActions) SetSoloRef(repo, ref string) { f.did("SetSoloRef", repo, ref) }
 
 func (f *fakeActions) last() string {
 	if len(f.calls) == 0 {

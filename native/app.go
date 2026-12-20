@@ -46,6 +46,12 @@ type app struct {
 	details *ui.Signal[map[string]shared.CommitDetails]
 	// selected is each open repository's selection in the graph.
 	selected *ui.Signal[map[string]selection]
+	// window is the window the app shows in, nil until its view is made.
+	window *ui.Context
+	// hidden are the refs hidden from each repository's graph (full names), and solo the one ref it shows
+	// alone, "" for all.
+	hidden *ui.Signal[map[string]map[string]bool]
+	solo   *ui.Signal[map[string]string]
 	// initOpen and cloneOpen show the dialogs that start and clone a repository; lastParent is the folder they
 	// last put one in.
 	initOpen, cloneOpen *ui.Signal[bool]
@@ -91,6 +97,8 @@ func newApp(b *backend.Backend) *app {
 		refs:              ui.NewSignalFunc(map[string]shared.RefsResult{}, deepEqual[map[string]shared.RefsResult]),
 		logs:              ui.NewSignalFunc(map[string][]shared.Commit{}, deepEqual[map[string][]shared.Commit]),
 		selected:          ui.NewSignalFunc(map[string]selection{}, deepEqual[map[string]selection]),
+		hidden:            ui.NewSignalFunc(map[string]map[string]bool{}, deepEqual[map[string]map[string]bool]),
+		solo:              ui.NewSignalFunc(map[string]string{}, deepEqual[map[string]string]),
 		details:           ui.NewSignalFunc(map[string]shared.CommitDetails{}, deepEqual[map[string]shared.CommitDetails]),
 		more:              map[string]bool{},
 		collapsedSections: ui.NewSignalFunc(map[sectionID]bool{}, deepEqual[map[sectionID]bool]),
@@ -250,8 +258,8 @@ func (a *app) activeTab() (openTab, bool) {
 
 // toast shows a message at the bottom of the window.
 func (a *app) toast(message string) {
-	if c := ui.Current(); c != nil {
-		c.Toast(message)
+	if a.window != nil {
+		a.window.Toast(message)
 	}
 }
 
@@ -265,17 +273,20 @@ func (a *app) loadRefs(path string) {
 		page            shared.CommitPage
 		refsErr, logErr error
 	)
-	pageSize := a.settings.Peek().GraphPageSize
+	st := a.settings.Peek()
+	hidden, solo := a.hidden.Peek()[path], a.solo.Peek()[path]
 	a.run(func() {
-		refs, refsErr = a.b.Refs(path)
-		page, logErr = a.b.Log(path, shared.LogOptions{MaxCount: pageSize})
+		if refs, refsErr = a.b.Refs(path); refsErr != nil {
+			return
+		}
+		page, logErr = a.b.Log(path, shared.LogOptions{MaxCount: st.GraphPageSize, Revisions: graphRevisions(&refs, hidden, solo, st.GraphShowRemotes)})
 	}, func() {
 		if refsErr == nil {
 			m := maps.Clone(a.refs.Peek())
 			m[path] = refs
 			a.refs.Set(m)
 		}
-		if logErr == nil {
+		if refsErr == nil && logErr == nil {
 			m := maps.Clone(a.logs.Peek())
 			m[path] = page.Commits
 			a.logs.Set(m)
@@ -340,8 +351,12 @@ func (a *app) loadMore(path string) {
 		page shared.CommitPage
 		err  error
 	)
-	pageSize := a.settings.Peek().GraphPageSize
-	a.run(func() { page, err = a.b.Log(path, shared.LogOptions{MaxCount: pageSize, Skip: skip}) }, func() {
+	st := a.settings.Peek()
+	refs := a.refs.Peek()[path]
+	revs := graphRevisions(&refs, a.hidden.Peek()[path], a.solo.Peek()[path], st.GraphShowRemotes)
+	a.run(func() {
+		page, err = a.b.Log(path, shared.LogOptions{MaxCount: st.GraphPageSize, Skip: skip, Revisions: revs})
+	}, func() {
 		a.loadingMore[path] = false
 		if err != nil {
 			a.more[path] = false
