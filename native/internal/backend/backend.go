@@ -272,18 +272,6 @@ func (b *Backend) TerminalOpenFile(path string) error {
 	return errNotPorted
 }
 
-func (b *Backend) CreateBranch(repo, name, startPoint string, opts shared.CreateBranchOptions) error {
-	return errNotPorted
-}
-
-func (b *Backend) DeleteBranch(repo, name string, opts shared.ForceOptions) error {
-	return errNotPorted
-}
-
-func (b *Backend) MoveBranch(repo, branch, to, from string) error {
-	return errNotPorted
-}
-
 func (b *Backend) AddWorktree(repo string, opts shared.AddWorktreeOptions) (string, error) {
 	var r0 string
 	return r0, errNotPorted
@@ -298,18 +286,6 @@ func (b *Backend) SetWorktreeLocked(repo, worktree string, locked bool) error {
 }
 
 func (b *Backend) PruneWorktrees(repo string) error {
-	return errNotPorted
-}
-
-func (b *Backend) RenameBranch(repo, oldName, newName string) error {
-	return errNotPorted
-}
-
-func (b *Backend) SetUpstream(repo, branch, upstream string) error {
-	return errNotPorted
-}
-
-func (b *Backend) FastForwardBranch(repo, branch, to string) error {
 	return errNotPorted
 }
 
@@ -331,10 +307,6 @@ func (b *Backend) CherryPick(repo string, shas []string, opts shared.CherryPickO
 func (b *Backend) Revert(repo, sha string, opts shared.RevertOptions) (shared.OperationResult, error) {
 	var r0 shared.OperationResult
 	return r0, errNotPorted
-}
-
-func (b *Backend) Reset(repo, target string, mode shared.ResetMode) error {
-	return errNotPorted
 }
 
 func (b *Backend) ContinueOperation(repo string, opts shared.ContinueOptions) (shared.OperationResult, error) {
@@ -389,22 +361,6 @@ func (b *Backend) MarkResolved(repo string, paths []string) error {
 	return errNotPorted
 }
 
-func (b *Backend) CreateTag(repo, name, sha string, opts shared.CreateTagOptions) error {
-	return errNotPorted
-}
-
-func (b *Backend) DeleteTag(repo, name string) error {
-	return errNotPorted
-}
-
-func (b *Backend) PushTag(repo, remote, name string) error {
-	return errNotPorted
-}
-
-func (b *Backend) DeleteRemoteTag(repo, remote, name string) error {
-	return errNotPorted
-}
-
 func (b *Backend) StashSave(repo string, opts shared.StashSaveOptions) error {
 	return errNotPorted
 }
@@ -433,26 +389,6 @@ func (b *Backend) Pull(repo string, opts shared.PullOptions) (shared.OperationRe
 }
 
 func (b *Backend) Push(repo string, opts shared.PushOptions) error {
-	return errNotPorted
-}
-
-func (b *Backend) DeleteRemoteBranch(repo, remote, branch string) error {
-	return errNotPorted
-}
-
-func (b *Backend) AddRemote(repo, name, url string) error {
-	return errNotPorted
-}
-
-func (b *Backend) RemoveRemote(repo, name string) error {
-	return errNotPorted
-}
-
-func (b *Backend) RenameRemote(repo, oldName, newName string) error {
-	return errNotPorted
-}
-
-func (b *Backend) SetRemoteURL(repo, name, url string) error {
 	return errNotPorted
 }
 
