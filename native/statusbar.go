@@ -28,12 +28,29 @@ func (a *app) statusBar() {
 		})
 		ui.Row().Style(s.NoShrink(true), s.Align(s.Center), s.Gap(14)).Children(func() {
 			ui.Show(func() bool { _, ok := a.activeTab(); return ok }, func() {
+				// Fetching comes with feature 4: until then no repository has been fetched by Adar.
+				ui.Row().Style(statusItem).Children(func() {
+					ui.Icon(icon("cloud")).Style(s.Width(12), s.Height(12))
+					ui.Text("not fetched yet")
+				})
 				ui.Row().Style(statusItem).Children(func() {
 					ui.Box().Style(s.Width(7), s.Height(7), s.Radius(4), s.Background(tk.Accent))
 					ui.Text(func() string {
 						t, _ := a.activeTab()
 						return headLabel(headOf(t))
 					}).Style(s.MaxWidth(180), s.MaxLines(1), s.TextColor(tk.Text1), s.Font(fontMono))
+					ui.Text(func() string { ahead, _ := a.tracking(); return "↑" + strconv.Itoa(ahead) }).Style(s.Font(fontMono), s.Dynamic(func() s.Attr {
+						if ahead, _ := a.tracking(); ahead > 0 {
+							return s.TextColor(tk.Accent)
+						}
+						return s.TextColor(tk.Text3)
+					}))
+					ui.Text(func() string { _, behind := a.tracking(); return "↓" + strconv.Itoa(behind) }).Style(s.Font(fontMono), s.Dynamic(func() s.Attr {
+						if _, behind := a.tracking(); behind > 0 {
+							return s.TextColor(tk.Accent)
+						}
+						return s.TextColor(tk.Text3)
+					}))
 				})
 			})
 			ui.Text(func() string {
@@ -73,4 +90,27 @@ func headOf(t openTab) *headView {
 		h.SHA = *t.Info.Head.SHA
 	}
 	return &h
+}
+
+// tracking is how far the active repository's checked-out branch is ahead of and behind its upstream.
+func (a *app) tracking() (ahead, behind int) {
+	t, ok := a.activeTab()
+	if !ok {
+		return 0, 0
+	}
+	refs, ok := a.refs.Get()[t.Path]
+	if !ok {
+		return 0, 0
+	}
+	for _, b := range refs.Branches {
+		if b.IsHead {
+			if b.Ahead != nil {
+				ahead = *b.Ahead
+			}
+			if b.Behind != nil {
+				behind = *b.Behind
+			}
+		}
+	}
+	return ahead, behind
 }
