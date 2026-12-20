@@ -80,6 +80,39 @@ func TestWindow(t *testing.T) {
 		}
 	})
 
+	t.Run("shows tab groups with their chip, and collapses them", func(t *testing.T) {
+		base := t.TempDir()
+		var repos []string
+		for _, name := range []string{"api", "app", "landing"} {
+			repo := filepath.Join(base, "acme", name)
+			if err := os.MkdirAll(repo, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := runTestGit(repo, "init", "-q", "-b", "main"); err != nil {
+				t.Fatal(err)
+			}
+			repos = append(repos, repo)
+		}
+		settings := `{"openTabs":["` + repos[0] + `","` + repos[1] + `","` + repos[2] + `"],"activeTab":"` + repos[1] + `","tabGroups":[{"id":"g1","name":"Acme","color":"sea","repos":["` + repos[0] + `","` + repos[1] + `"]}]}`
+		a, _ := newTestApp(t, map[string]string{"settings.json": settings, "trusted.json": `{"version":1,"repos":["` + repos[0] + `","` + repos[1] + `","` + repos[2] + `"]}`})
+		tt := ui.NewTester(a.view, 1440, 900)
+		shot(t, tt, "groups")
+		if !tt.HasText("Acme") || len(a.tabs.Peek()) != 3 {
+			t.Fatalf("tabs %d, texts %q", len(a.tabs.Peek()), tt.Texts())
+		}
+		if err := tt.Click("Acme"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		shot(t, tt, "groups-collapsed")
+		if g := a.settings.Peek().TabGroups; len(g) != 1 || !g[0].Collapsed {
+			t.Errorf("groups %+v", g)
+		}
+		if tt.HasText("Close api") {
+			t.Error("a collapsed group shows a tab not active")
+		}
+	})
+
 	t.Run("opens a repository in a tab, with its toolbar and status bar", func(t *testing.T) {
 		repo := t.TempDir()
 		for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"-c", "user.name=A", "-c", "user.email=a@x", "commit", "-q", "--allow-empty", "-m", "first"}} {
