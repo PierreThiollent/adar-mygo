@@ -1,0 +1,64 @@
+package main
+
+import "github.com/PierreThiollent/adar-mygo/native/internal/shared"
+
+// projectEntry identifies a repository in the menu bar switcher.
+type projectEntry struct{ path, name string }
+
+// projectSection groups switcher entries under an optionally coloured title.
+type projectSection struct {
+	id, title string
+	color     shared.GroupColor
+	projects  []projectEntry
+}
+
+// menuGroup describes the current project's group.
+type menuGroup struct {
+	name  string
+	color shared.GroupColor
+}
+
+// projectBadges holds the branch and working tree counts.
+type projectBadges struct{ behind, ahead, changes, conflicts int }
+
+// pickProject resolves the pinned project or the best available fallback.
+func pickProject(pinned string, settings shared.AppSettings, recent []shared.RecentRepo) string {
+	// not ported
+	return ""
+}
+
+// projectSections lists matching repositories without duplicates.
+func projectSections(settings shared.AppSettings, recent []shared.RecentRepo, query string) []projectSection {
+	// not ported
+	return nil
+}
+
+// menuGroupOf looks up a saved repository group for the panel.
+func menuGroupOf(settings shared.AppSettings, repo string) *menuGroup {
+	// not ported
+	return nil
+}
+
+// incomingSHAs finds loaded commits reachable only from upstream.
+func incomingSHAs(commits []shared.Commit, head, upstream string) map[string]struct{} {
+	// not ported
+	return nil
+}
+
+// badgesOf summarises the working tree for the project row.
+func badgesOf(status shared.WorkingStatus) projectBadges {
+	// not ported
+	return projectBadges{}
+}
+
+// shortAge formats a commit timestamp relative to now in milliseconds.
+func shortAge(ts shared.UnixSeconds, now int64) string {
+	// not ported
+	return ""
+}
+
+// fetchedLabel describes the optional last fetch time, both times in milliseconds.
+func fetchedLabel(at *int64, now int64) string {
+	// not ported
+	return ""
+}
