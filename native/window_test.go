@@ -442,8 +442,10 @@ func TestWindow(t *testing.T) {
 		if err := os.CopyFS(repo, os.DirFS(demo)); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(repo, "notes.txt"), []byte("new\n"), 0o644); err != nil {
-			t.Fatal(err)
+		for name, text := range map[string]string{"notes.txt": "new\n", "scratch.log": "noise\n"} {
+			if err := os.WriteFile(filepath.Join(repo, name), []byte(text), 0o644); err != nil {
+				t.Fatal(err)
+			}
 		}
 		a, _ := newTestApp(t, map[string]string{
 			"trusted.json":  `{"version":1,"repos":["` + repo + `"]}`,
@@ -459,6 +461,17 @@ func TestWindow(t *testing.T) {
 		tt.Frame()
 		if !tt.HasText("UNSTAGED FILES") || !tt.HasText("notes.txt") {
 			t.Fatalf("no staging area: %q", tt.Texts())
+		}
+		// A file's menu ignores files like it.
+		if err := tt.RightClick("scratch.log"); err != nil {
+			t.Fatal(err)
+		}
+		if err := tt.ChooseMenuItem("Ignore", "Ignore all *.log files"); err != nil {
+			t.Fatalf("%v in %q", err, tt.Menu())
+		}
+		tt.Frame()
+		if gi, _ := os.ReadFile(filepath.Join(repo, ".gitignore")); !strings.Contains(string(gi), "*.log") || tt.HasText("scratch.log") {
+			t.Errorf(".gitignore %q", gi)
 		}
 		// The file shows its diff.
 		if err := tt.Click("notes.txt"); err != nil {

@@ -245,7 +245,9 @@ func (a *app) fileList(repo string, scope changeScope, files []shared.FileChange
 		}
 	})
 	ui.List(files, func(f shared.FileChange) string { return f.Path }, func(f shared.FileChange, _ ui.ListRow) {
-		fileRow(f)
+		ui.Box().Style(s.Width(s.Fill)).ContextMenu(func(m *ui.Menu) {
+			fillMenu(m, a.readOnlyFileMenu(repo, f, makeTarget(scope, f)))
+		}).Children(func() { fileRow(f) })
 	}).Select(chosen).SelectionColor(tk.AccentSoft).SelectionTextColor(tk.Text0).RowHeight(28).Label(label).Style(s.Grow(1), s.Width(s.Fill))
 }
 

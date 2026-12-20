@@ -167,7 +167,13 @@ func (a *app) wipFiles(repo string, kind shared.DiffTargetKind, files func() []s
 	}
 	rows := ui.NewMemoFunc(files, func(x, y []shared.FileChange) bool { return slices.Equal(x, y) })
 	ui.List(rows, func(f shared.FileChange) string { return f.Path }, func(f shared.FileChange, _ ui.ListRow) {
-		a.wipRow(repo, kind, f, func() { apply(targets(f.Path)) })
+		ui.Box().Style(s.Width(s.Fill)).ContextMenu(func(m *ui.Menu) {
+			if kind == "" {
+				fillMenu(m, a.conflictMenu(repo, f.Path))
+				return
+			}
+			fillMenu(m, a.wipFileMenu(repo, kind, f, targets(f.Path)))
+		}).Children(func() { a.wipRow(repo, kind, f, func() { apply(targets(f.Path)) }) })
 	}).SelectMany(picked).Select(chosen).SelectionColor(tk.AccentSoft).SelectionTextColor(tk.Text0).
 		OnActivate(func(f shared.FileChange) { apply(targets(f.Path)) }).
 		RowHeight(28).Label(string(kind)+" files").
