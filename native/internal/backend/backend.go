@@ -171,11 +171,6 @@ func (b *Backend) SetMarkdownDefaultApp() error {
 	return errNotPorted
 }
 
-func (b *Backend) Log(repo string, opts shared.LogOptions) (shared.CommitPage, error) {
-	var r0 shared.CommitPage
-	return r0, errNotPorted
-}
-
 func (b *Backend) BranchCleanup(repo string, opts shared.BranchCleanupOptions) (shared.BranchCleanupInfo, error) {
 	var r0 shared.BranchCleanupInfo
 	return r0, errNotPorted

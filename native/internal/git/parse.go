@@ -125,14 +125,47 @@ func ReadPathToken(s string, from int) (value string, end int, ok bool) {
 
 // ParseLog reads git log output in LogFormat.
 func ParseLog(out string) []shared.Commit {
-	// not ported
-	return nil
+	commits := []shared.Commit{}
+	for _, chunk := range strings.Split(out, "\x1e") {
+		// tformat adds a newline after each record's terminator.
+		chunk = strings.TrimPrefix(chunk, "\n")
+		if chunk == "" {
+			continue
+		}
+		if c, ok := ParseLogRecord(chunk); ok {
+			commits = append(commits, c)
+		}
+	}
+	return commits
 }
+
+var shaRe = regexp.MustCompile(`(?i)^[0-9a-f]{7,64}$`)
 
 // ParseLogRecord reads one commit of LogFormat.
 func ParseLogRecord(record string) (shared.Commit, bool) {
-	// not ported
-	return shared.Commit{}, false
+	f := strings.Split(record, "\x00")
+	if len(f) < 11 {
+		return shared.Commit{}, false
+	}
+	sha := strings.TrimSpace(f[0])
+	if !shaRe.MatchString(sha) {
+		return shared.Commit{}, false
+	}
+	authorDate, _ := strconv.ParseInt(f[5], 10, 64)
+	committerDate, _ := strconv.ParseInt(f[8], 10, 64)
+	return shared.Commit{
+		SHA:            sha,
+		ShortSHA:       f[1],
+		Parents:        strings.Fields(f[2]),
+		AuthorName:     f[3],
+		AuthorEmail:    f[4],
+		AuthorDate:     authorDate,
+		CommitterName:  f[6],
+		CommitterEmail: f[7],
+		CommitterDate:  committerDate,
+		Subject:        f[9],
+		Body:           strings.TrimRight(strings.Join(f[10:], "\x00"), "\n"),
+	}, true
 }
 
 // ParseNumstatZ reads git diff --numstat -z, renames and binaries included.
