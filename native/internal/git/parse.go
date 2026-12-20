@@ -99,30 +99,6 @@ type ParseDiffOptions struct {
 	CountOnly bool
 }
 
-// IsImagePath reports whether a path names a picture Adar shows (by its extension).
-func IsImagePath(p string) bool {
-	// not ported
-	return false
-}
-
-// LooksBinary reports whether the first limit bytes hold a NUL, as git decides a file is binary.
-func LooksBinary(b []byte, limit int) bool {
-	// not ported
-	return false
-}
-
-// UnquoteGitPath undoes git's C-quoting of a path (escapes and octal UTF-8 bytes).
-func UnquoteGitPath(s string) string {
-	// not ported
-	return ""
-}
-
-// ReadPathToken reads a quoted or unquoted path from s at from; end is where it stops.
-func ReadPathToken(s string, from int) (value string, end int, ok bool) {
-	// not ported
-	return "", 0, false
-}
-
 // ParseLog reads git log output in LogFormat.
 func ParseLog(out string) []shared.Commit {
 	commits := []shared.Commit{}
@@ -170,8 +146,28 @@ func ParseLogRecord(record string) (shared.Commit, bool) {
 
 // ParseNumstatZ reads git diff --numstat -z, renames and binaries included.
 func ParseNumstatZ(out string) []NumstatEntry {
-	// not ported
-	return nil
+	entries := []NumstatEntry{}
+	for out != "" {
+		var token string
+		token, out, _ = strings.Cut(out, "\x00")
+		m := numstatRe.FindStringSubmatch(token)
+		if m == nil {
+			continue
+		}
+		e := NumstatEntry{Path: m[3], Binary: m[1] == "-" && m[2] == "-"}
+		if !e.Binary {
+			e.Additions, _ = strconv.Atoi(m[1])
+			e.Deletions, _ = strconv.Atoi(m[2])
+		}
+		if e.Path == "" {
+			e.OldPath, out, _ = strings.Cut(out, "\x00")
+			e.Path, out, _ = strings.Cut(out, "\x00")
+		}
+		if e.Path != "" {
+			entries = append(entries, e)
+		}
+	}
+	return entries
 }
 
 // StatusFromLetter maps a name-status letter to a file status.
@@ -200,8 +196,23 @@ func StatusFromLetter(letter string) shared.FileStatusCode {
 
 // ParseNameStatusZ reads git diff --name-status -z.
 func ParseNameStatusZ(out string) []NameStatusEntry {
-	// not ported
-	return nil
+	entries := []NameStatusEntry{}
+	for out != "" {
+		var code string
+		code, out, _ = strings.Cut(out, "\x00")
+		if !rawCodeRe.MatchString(code) {
+			continue
+		}
+		e := NameStatusEntry{Status: StatusFromLetter(code)}
+		if code[0] == 'R' || code[0] == 'C' {
+			e.OldPath, out, _ = strings.Cut(out, "\x00")
+		}
+		e.Path, out, _ = strings.Cut(out, "\x00")
+		if e.Path != "" {
+			entries = append(entries, e)
+		}
+	}
+	return entries
 }
 
 // ParseRawNumstatZ reads git diff --raw --numstat -z: statuses with their counts.
@@ -312,18 +323,6 @@ func Totals(files []shared.FileChange) (additions, deletions int) {
 		}
 	}
 	return additions, deletions
-}
-
-// ConflictKindFromXY maps the XY of an unmerged path to its kind of conflict.
-func ConflictKindFromXY(xy string) shared.ConflictKind {
-	// not ported
-	return ""
-}
-
-// ParseStatusV2 reads git status --porcelain=v2 --branch -z: staged, unstaged and conflicted paths.
-func ParseStatusV2(out string) shared.WorkingStatus {
-	// not ported
-	return shared.WorkingStatus{}
 }
 
 // ParseRefValues reads "<refname>\0<value>" lines (one per ref).
@@ -629,112 +628,3 @@ func ParseRemotesVerbose(out string) []shared.RemoteInfo {
 }
 
 var remoteVerboseRe = regexp.MustCompile(`^(\S+)\t(.*?)\s+\((fetch|push)\)\s*$`)
-
-// ParseSubmoduleStatus reads git submodule status.
-func ParseSubmoduleStatus(out string) []SubmoduleStatusEntry {
-	// not ported
-	return nil
-}
-
-// ParseGitmodulesConfig reads git config -z --get-regexp of .gitmodules: each submodule's path and URL.
-func ParseGitmodulesConfig(out string) []GitmodulesEntry {
-	// not ported
-	return nil
-}
-
-// BuildSubmodules joins submodule status with .gitmodules; includeUnlisted adds those status does not list.
-func BuildSubmodules(status []SubmoduleStatusEntry, urls []GitmodulesEntry, includeUnlisted bool) []shared.Submodule {
-	// not ported
-	return nil
-}
-
-// ParseBlamePorcelain reads git blame --porcelain.
-func ParseBlamePorcelain(out string) []shared.BlameLine {
-	// not ported
-	return nil
-}
-
-// ParseUnifiedDiff reads git diff output: files, hunks, renames, modes, binaries and combined diffs of unmerged paths.
-func ParseUnifiedDiff(text string, opts ParseDiffOptions) []shared.FileDiff {
-	// not ported
-	return nil
-}
-
-// ParseGitHeaderPaths reads the two paths of a "diff --git" header.
-func ParseGitHeaderPaths(rest string) (old, new string) {
-	// not ported
-	return "", ""
-}
-
-// CoalesceTypeChanges merges a deletion and an addition of the same path into a type change.
-func CoalesceTypeChanges(files []shared.FileDiff) []shared.FileDiff {
-	// not ported
-	return nil
-}
-
-// EmptyFileDiff is the diff of a file with no hunks.
-func EmptyFileDiff(path string, status shared.FileStatusCode, oldPath string) shared.FileDiff {
-	// not ported
-	return shared.FileDiff{}
-}
-
-// ReflogFormat is git log -g --date=unix's format: ref and time (%gD), commit, git's words for the move, subject,
-// author.
-const ReflogFormat = "%gD%x00%H%x00%gs%x00%s%x00%an"
-
-// LostFormat is git log's format of a lost commit.
-const LostFormat = "%H%x00%P%x00%s%x00%an%x00%ae%x00%ct"
-
-// RawMove is an entry of a reflog.
-type RawMove struct {
-	// Ref is the reflog it is in: "HEAD" or "refs/heads/main".
-	Ref  string
-	SHA  string
-	Date int64
-	// Move is git's words ("reset: moving to HEAD~3").
-	Move    string
-	Subject string
-	Author  string
-}
-
-// GroupInput is what GroupLostCommits groups.
-type GroupInput struct {
-	Moves    []RawMove
-	Lost     []shared.LostCommit
-	Branches map[string]bool
-	// ExpireDays is how long git keeps lost commits (nil: never expire).
-	ExpireDays *int
-	Now        int64
-}
-
-// ParseReflog reads lines of ReflogFormat, in git's order (each reflog newest first).
-func ParseReflog(out string) []RawMove {
-	// not ported
-	return nil
-}
-
-// ParseLostCommits reads lines of LostFormat.
-func ParseLostCommits(out string) []shared.LostCommit {
-	// not ported
-	return nil
-}
-
-// DescribeMove tells what a reflog move did, in words.
-func DescribeMove(move string) (shared.ReflogKind, string) {
-	// not ported
-	return "", ""
-}
-
-// GroupLostCommits groups lost commits by what left them behind (a reset, a deleted branch, a detached HEAD, a
-// rewrite); CanMoveBack is left for the caller.
-func GroupLostCommits(in GroupInput) []shared.LostGroup {
-	// not ported
-	return nil
-}
-
-// ExpireDays reads gc.reflogExpireUnreachable: how many days git keeps lost commits (nil: never); 30 when unset or
-// unreadable.
-func ExpireDays(value *string) *int {
-	// not ported
-	return nil
-}
