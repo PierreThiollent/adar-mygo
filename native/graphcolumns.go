@@ -1,5 +1,7 @@
 package main
 
+import "math"
+
 // The commit graph's columns: their widths, kept between runs, and which optional ones fit.
 
 // columnWidths are the widths of the graph's columns.
@@ -41,8 +43,45 @@ var columnLimits = map[columnID]columnLimit{
 
 // sanitizeWidths reads stored widths (decoded JSON, untrusted): unknown or invalid values fall back to defaults.
 func sanitizeWidths(raw any) columnWidths {
-	// not ported
-	return columnWidths{}
+	out := defaultWidths
+	m, ok := raw.(map[string]any)
+	if !ok {
+		return out
+	}
+	for _, id := range []columnID{columnRefs, columnGraph, columnAuthor, columnDate, columnSHA} {
+		v, set := m[string(id)]
+		if !set {
+			continue
+		}
+		if id == columnGraph && v == nil {
+			out.Graph = nil
+			continue
+		}
+		n, ok := v.(float64)
+		if !ok || math.IsNaN(n) || math.IsInf(n, 0) {
+			continue
+		}
+		w := clampWidth(id, n)
+		switch id {
+		case columnRefs:
+			out.Refs = w
+		case columnGraph:
+			out.Graph = &w
+		case columnAuthor:
+			out.Author = w
+		case columnDate:
+			out.Date = w
+		case columnSHA:
+			out.SHA = w
+		}
+	}
+	return out
+}
+
+// clampWidth is a width rounded within the column's limits.
+func clampWidth(id columnID, v float64) int {
+	l := columnLimits[id]
+	return int(math.Round(math.Max(float64(l.Min), math.Min(float64(l.Max), v))))
 }
 
 // shownColumns says which optional columns show.
@@ -55,12 +94,59 @@ type shownColumns struct {
 // fitColumns is the enabled optional columns that fit in room (the width left after the refs, graph and
 // messages' minimum): it drops the SHA, then the date, then the author, so a narrow panel keeps readable messages.
 func fitColumns(enabled shownColumns, widths columnWidths, room int) shownColumns {
-	// not ported
-	return shownColumns{}
+	out := enabled
+	used := func() int {
+		n := 0
+		if out.Author {
+			n += widths.Author
+		}
+		if out.Date {
+			n += widths.Date
+		}
+		if out.SHA {
+			n += widths.SHA
+		}
+		return n
+	}
+	for _, drop := range []*bool{&out.SHA, &out.Date, &out.Author} {
+		if used() <= room {
+			break
+		}
+		*drop = false
+	}
+	return out
 }
 
 // setWidth sets a column's width, rounded and within its limits; nil resets it (the graph to its auto width).
 func setWidth(widths columnWidths, id columnID, value *float64) columnWidths {
-	// not ported
-	return columnWidths{}
+	out := widths
+	if value == nil {
+		switch id {
+		case columnGraph:
+			out.Graph = nil
+		case columnRefs:
+			out.Refs = defaultWidths.Refs
+		case columnAuthor:
+			out.Author = defaultWidths.Author
+		case columnDate:
+			out.Date = defaultWidths.Date
+		case columnSHA:
+			out.SHA = defaultWidths.SHA
+		}
+		return out
+	}
+	w := clampWidth(id, *value)
+	switch id {
+	case columnRefs:
+		out.Refs = w
+	case columnGraph:
+		out.Graph = &w
+	case columnAuthor:
+		out.Author = w
+	case columnDate:
+		out.Date = w
+	case columnSHA:
+		out.SHA = w
+	}
+	return out
 }
