@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -429,6 +430,72 @@ func TestWindow(t *testing.T) {
 		}
 		if !tt.HasText("Initial commit") {
 			t.Errorf("texts %q", tt.Texts())
+		}
+	})
+
+	t.Run("stages the working tree's changes and commits them", func(t *testing.T) {
+		demo := os.Getenv("ADAR_DEMO_REPO")
+		if demo == "" {
+			t.Skip("set ADAR_DEMO_REPO to a repository made by scripts/make-fixture-repo.sh")
+		}
+		repo := filepath.Join(t.TempDir(), "wip")
+		if err := os.CopyFS(repo, os.DirFS(demo)); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(repo, "notes.txt"), []byte("new\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		a, _ := newTestApp(t, map[string]string{
+			"trusted.json":  `{"version":1,"repos":["` + repo + `"]}`,
+			"settings.json": `{"openTabs":["` + repo + `"],"activeTab":"` + repo + `"}`,
+		})
+		tt := ui.NewTester(a.view, 1440, 900)
+		for range 5 {
+			tt.Frame()
+		}
+		if err := tt.Click("// WIP"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if !tt.HasText("UNSTAGED FILES") || !tt.HasText("notes.txt") {
+			t.Fatalf("no staging area: %q", tt.Texts())
+		}
+		// The file shows its diff.
+		if err := tt.Click("notes.txt"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if !tt.HasText("Unstaged changes") {
+			t.Errorf("no diff of the unstaged file")
+		}
+		if err := tt.Click("Stage all"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		st := a.status.Peek()[repo]
+		if len(st.Unstaged) != 0 || !slices.ContainsFunc(st.Staged, func(f shared.FileChange) bool { return f.Path == "notes.txt" }) {
+			t.Fatalf("status after Stage all %+v", st)
+		}
+		if c := a.center.Peek()[repo]; c == nil || c.Kind != shared.DiffStaged {
+			t.Errorf("the diff stays on the unstaged side: %+v", c)
+		}
+		shot(t, tt, "wip")
+		if err := tt.Focus("Commit summary"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Type("Add notes")
+		tt.Frame()
+		if err := tt.Click(fmt.Sprintf("Commit changes to %d files", len(st.Staged))); err != nil {
+			t.Fatal(err)
+		}
+		for range 3 {
+			tt.Frame()
+		}
+		if log := a.logs.Peek()[repo]; len(log) == 0 || log[0].Subject != "Add notes" {
+			t.Errorf("no new commit: %+v", log[:min(1, len(log))])
+		}
+		if st := a.status.Peek()[repo]; len(st.Staged)+len(st.Unstaged) != 0 {
+			t.Errorf("status after the commit %+v", st)
 		}
 	})
 

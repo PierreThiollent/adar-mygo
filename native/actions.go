@@ -173,6 +173,24 @@ func (a *app) unstageFiles(repo string, paths []string) {
 	a.changeIndex(repo, func() error { return a.b.UnstageFiles(repo, paths) })
 }
 
+// followDiff moves the diff shown to the file's other side once it was staged or unstaged entirely.
+func (a *app) followDiff(repo string) {
+	t := a.center.Peek()[repo]
+	st, ok := a.status.Peek()[repo]
+	if t == nil || !ok || (t.Kind != shared.DiffUnstaged && t.Kind != shared.DiffStaged) || stillChanged(&st, *t) {
+		return
+	}
+	other := shared.DiffTarget{Kind: shared.DiffStaged, Path: t.Path}
+	if t.Kind == shared.DiffStaged {
+		other.Kind = shared.DiffUnstaged
+	}
+	if stillChanged(&st, other) {
+		a.openDiff(repo, other)
+		return
+	}
+	a.closeDiff(repo)
+}
+
 // discardFiles puts files back as the index has them, removing the untracked ones.
 func (a *app) discardFiles(repo string, paths []string) {
 	a.changeIndex(repo, func() error { return a.b.DiscardFiles(repo, paths) })
@@ -185,6 +203,6 @@ func (a *app) changeIndex(repo string, change func() error) {
 		if err != nil {
 			a.toast(shared.DescribeError(err))
 		}
-		a.loadStatus(repo)
+		a.loadStatus(repo, func() { a.followDiff(repo) })
 	})
 }

@@ -78,6 +78,8 @@ func (a *app) rightPanel() {
 			switch sel.Kind {
 			case selectCommit:
 				ui.Untrack(func() struct{} { a.commitPanel(t.Path, sel.SHA); return struct{}{} })
+			case selectWip:
+				ui.Untrack(func() struct{} { a.wipPanel(t.Path); return struct{}{} })
 			default:
 				ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(8), s.TextColor(tk.Text3), s.FontSize(fsSM)).Children(func() {
 					ui.Icon(icon("git-commit-horizontal")).Style(s.Width(20), s.Height(20))

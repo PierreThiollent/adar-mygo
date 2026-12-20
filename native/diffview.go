@@ -170,7 +170,7 @@ func (a *app) diffBar(repo string, target shared.DiffTarget, loaded ui.Reader[*l
 		ui.Box().Style(s.Grow(1))
 		switch target.Kind {
 		case shared.DiffUnstaged:
-			diffAction("trash-2", "Discard File", diffTool, func() { a.discardFiles(repo, []string{target.Path}) })
+			diffAction("trash", "Discard File", diffTool, func() { a.discardFiles(repo, []string{target.Path}) })
 			diffAction("plus", "Stage File", diffAct, func() { a.stageFiles(repo, []string{target.Path}) })
 		case shared.DiffStaged:
 			diffAction("minus", "Unstage File", diffTool, func() { a.unstageFiles(repo, []string{target.Path}) })
