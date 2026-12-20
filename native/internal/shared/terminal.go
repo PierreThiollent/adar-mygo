@@ -6,8 +6,11 @@ package shared
 // turn them into the state a tab's dot shows: working, needs you or finished.
 
 import (
+	"cmp"
+	"net/url"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 )
 
 // AgentRunState is what the agent in a terminal is doing; a nil *AgentRunState stands for TS null (a plain
@@ -337,8 +340,86 @@ type TerminalWindowAPI interface {
 // ParseTerminalNotice validates a notice the UI sends (it reaches a system notification and, when clicked, the UI
 // again). v is decoded JSON; ok is false when it is no notice.
 func ParseTerminalNotice(v any) (n TerminalNotice, ok bool) {
-	// not ported
-	return TerminalNotice{}, false
+	r := obj(v)
+	o := r.o("open")
+	if !noticeFields(r) || o.s("owner") == "" || o.s("id") == "" {
+		return TerminalNotice{}, false
+	}
+	return TerminalNotice{
+		Title:    shortText(r.s("title"), 200),
+		Subtitle: shortText(r.s("subtitle"), 200),
+		Body:     shortText(r.s("body"), 500),
+		Open:     TerminalNoticeOpen{Owner: shortText(o.s("owner"), 4096), ID: shortText(o.s("id"), 64)},
+	}, true
+}
+
+var (
+	terminalDrive     = regexp.MustCompile(`(?i)^([a-z]):(?:[\\/](.*))?$`)
+	powershellPlain   = regexp.MustCompile(`^[A-Za-z0-9_\-./\\:]+$`)
+	commandAssignment = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
+	terminalApp       = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,30}$`)
+)
+
+// oscSignal only interprets metadata; terminal output never becomes input.
+func oscSignal(body string) TerminalSignal {
+	if shortText(body, terminalMaxOSC) != body {
+		return TerminalSignal{}
+	}
+	code, rest, _ := strings.Cut(body, ";")
+	switch code {
+	case "0", "2":
+		return TerminalSignal{Kind: "title", Title: CleanText(rest, 120)}
+	case "7":
+		if u, err := url.Parse(rest); err == nil && u.Scheme == "file" && utf8.ValidString(u.Path) {
+			return TerminalSignal{Kind: "cwd", Cwd: u.Path}
+		}
+	case "9":
+		if rest != "" && !strings.HasPrefix(rest, "4;") {
+			return TerminalSignal{Kind: "attention", Message: CleanText(rest, 200)}
+		}
+	case "777":
+		verb, more, _ := strings.Cut(rest, ";")
+		if verb == "notify" {
+			title, detail, _ := strings.Cut(more, ";")
+			if detail != "" {
+				title += ": " + detail
+			}
+			return TerminalSignal{Kind: "attention", Message: CleanText(title, 200)}
+		}
+	case AdarOSC:
+		who, more, _ := strings.Cut(rest, ";")
+		if who != "adar" {
+			break
+		}
+		what, message, _ := strings.Cut(more, ";")
+		switch what {
+		case "command":
+			return TerminalSignal{Kind: "command", Command: ShownCommand(message)}
+		case "working", "asks", "notify", "finished", "idle":
+			return TerminalSignal{Kind: "agent", What: TerminalSignalWhat(what), Message: CleanText(message, 200)}
+		}
+	case AgentStateOSC:
+		fields := map[string]string{}
+		for part := range strings.SplitSeq(rest, ":") {
+			k, v, ok := strings.Cut(part, "=")
+			if _, seen := fields[k]; ok && !seen {
+				fields[k] = v
+			}
+		}
+		what, ok := terminalAgentStates[fields["state"]]
+		if !ok {
+			break
+		}
+		sig := TerminalSignal{Kind: "agent", What: what}
+		if what == "asks" && fields["kind"] == "permission" {
+			sig.Message = "Waits for your approval"
+		}
+		if terminalApp.MatchString(fields["app"]) {
+			sig.App = fields["app"]
+		}
+		return sig
+	}
+	return TerminalSignal{}
 }
 
 // SanitizeTerminalLaunchers keeps the well-formed launchers of v, decoded JSON: a valid id, not the shell's and not
@@ -383,23 +464,55 @@ func clipField(v any, n int) string {
 
 // AgentOfCommand returns the agent a command starts, by its first word ("claude --resume" → claude); "" for none.
 func AgentOfCommand(command string) TerminalAgent {
-	// not ported
+	words := strings.Fields(command)
+	if len(words) == 0 {
+		return ""
+	}
+	first := words[0]
+	base := TerminalAgent(first[strings.LastIndexAny(first, "/\\")+1:])
+	if base == "claude" || base == "codex" {
+		return base
+	}
 	return ""
 }
 
 // WSLDistroOf returns the distribution a \\wsl.localhost\… (or \\wsl$\…) folder is in; ok is false for any other
 // folder.
 func WSLDistroOf(folder string) (distro string, ok bool) {
-	// not ported
-	return "", false
+	m := terminalWSLShare.FindStringSubmatch(strings.TrimSpace(folder))
+	if m == nil {
+		return "", false
+	}
+	return m[1], true
 }
 
 // PathInWSL returns a Windows path as a shell inside distro reaches it (the rule git follows there too): a drive is
 // /mnt/<drive>, a path of its own share is that path; ok is false when it cannot (another distribution, a network
 // share, a path that goes up with "..").
 func PathInWSL(distro, p string) (path string, ok bool) {
-	// not ported
-	return "", false
+	var parts []string
+	var rest string
+	if m := terminalWSLShare.FindStringSubmatch(strings.TrimSpace(p)); m != nil {
+		if !strings.EqualFold(m[1], distro) {
+			return "", false
+		}
+		rest = m[2]
+	} else if m := terminalDrive.FindStringSubmatch(p); m != nil {
+		parts = []string{"mnt", strings.ToLower(m[1])}
+		rest = m[2]
+	} else {
+		return "", false
+	}
+	for _, s := range pathSegments.Split(rest, -1) {
+		switch s {
+		case "", ".":
+			continue
+		case "..":
+			return "", false
+		}
+		parts = append(parts, s)
+	}
+	return "/" + strings.Join(parts, "/"), true
 }
 
 // TypedPathsOf returns what dropping files on a terminal types: their paths as the shell there reads them back
@@ -408,77 +521,258 @@ func PathInWSL(distro, p string) (path string, ok bool) {
 // left out, as is one the shell cannot reach, and Left counts them. (The TS typedPaths: the name TypedPaths is the
 // result's type.)
 func TypedPathsOf(paths []string, style PathStyle) TypedPaths {
-	// not ported
-	return TypedPaths{}
+	var text strings.Builder
+	left := len(paths)
+	for _, p := range paths {
+		if p == "" || controlText.MatchString(p) {
+			continue
+		}
+		if style.Shell == "wsl" {
+			var ok bool
+			p, ok = PathInWSL(style.Distro, p)
+			if !ok {
+				continue
+			}
+		}
+		if style.Shell == "powershell" {
+			if !powershellPlain.MatchString(p) {
+				p = "'" + strings.ReplaceAll(p, "'", "''") + "'"
+			}
+			text.WriteString(p)
+		} else {
+			for _, r := range p {
+				if r <= 127 && !terminalPOSIXPlain.MatchString(string(r)) {
+					text.WriteByte('\\')
+				}
+				text.WriteRune(r)
+			}
+		}
+		text.WriteByte(' ')
+		left--
+	}
+	return TypedPaths{Text: text.String(), Left: left}
 }
 
 // NewScan returns a reader of a terminal's output at its start.
 func NewScan() *ScanState {
-	// not ported
-	return nil
+	return &ScanState{}
 }
 
 // CleanText returns text from a terminal, safe to show: no control characters, one line, cut to max characters
 // (the TS default is 200).
 func CleanText(s string, max int) string {
-	// not ported
-	return ""
+	if max <= 0 {
+		return ""
+	}
+	s = controlText.ReplaceAllString(shortText(s, max*2), " ")
+	return noticeText(s, max)
 }
 
 // ShownCommand returns a command line as a terminal's tab shows it: one line, cut, and without the variables set in
 // front of it ("TOKEN=… npm test" → "npm test": they say little, and are the part most likely to be a secret).
 func ShownCommand(line string) string {
-	// not ported
-	return ""
+	s := CleanText(line, 400)
+	for {
+		loc := commandAssignment.FindStringIndex(s)
+		if loc == nil {
+			break
+		}
+		i := loc[1]
+		var quote byte
+		for ; i < len(s); i++ {
+			ch := s[i]
+			if quote != 0 {
+				if ch == quote {
+					quote = 0
+				} else if ch == '\\' && quote == '"' {
+					i++
+				}
+				continue
+			}
+			if ch == ' ' {
+				break
+			}
+			if ch == '\\' {
+				i++
+			} else if ch == '"' || ch == '\'' {
+				quote = ch
+			}
+		}
+		s = strings.TrimLeft(s[min(i, len(s)):], " ")
+	}
+	return shortText(s, 80)
 }
 
 // ScanOutput reads a chunk of a terminal's output for what Adar listens to: bells, titles, the folder,
 // notifications and an agent's own messages, carrying st from one chunk to the next. Nothing is removed from the
 // output (the terminal ignores the sequences it does not know).
 func ScanOutput(st *ScanState, chunk string) []TerminalSignal {
-	// not ported
-	return nil
+	out := []TerminalSignal{}
+	if st.Mode == terminalScanNormal && !strings.ContainsAny(chunk, "\a\x1b") {
+		return out
+	}
+	// Collect bytes so an escape sequence can span arbitrary PTY reads.
+	buf := []byte(st.Buf)
+	finish := func() {
+		if !st.Over {
+			if sig := oscSignal(string(buf)); sig.Kind != "" {
+				out = append(out, sig)
+			}
+		}
+		buf = buf[:0]
+		st.Mode = terminalScanNormal
+	}
+	for i := 0; i < len(chunk); i++ {
+		c := chunk[i]
+		switch st.Mode {
+		case terminalScanNormal:
+			if c == '\a' {
+				out = append(out, TerminalSignal{Kind: "attention"})
+			} else if c == 27 {
+				st.Mode = terminalScanEscape
+			}
+		case terminalScanEscape:
+			switch c {
+			case ']':
+				st.Mode = terminalScanOSC
+				buf = buf[:0]
+				st.Over = false
+			case 'P', '_', '^', 'X':
+				st.Mode = terminalScanString
+			case 27:
+			default:
+				st.Mode = terminalScanNormal
+			}
+		case terminalScanOSC:
+			switch {
+			case c == '\a':
+				finish()
+			case c == 27:
+				st.Mode = terminalScanOSCEscape
+			case st.Over:
+			case len(buf) >= terminalMaxOSC*3:
+				st.Over = true
+				buf = buf[:0]
+			default:
+				buf = append(buf, c)
+			}
+		case terminalScanOSCEscape:
+			if c == '\\' {
+				finish()
+			} else {
+				buf = buf[:0]
+				st.Mode = terminalScanNormal
+				if c == 27 {
+					st.Mode = terminalScanEscape
+				}
+			}
+		case terminalScanString:
+			if c == 27 {
+				st.Mode = terminalScanStringEscape
+			}
+		case terminalScanStringEscape:
+			if c == '\\' {
+				st.Mode = terminalScanNormal
+			} else if c != 27 {
+				st.Mode = terminalScanString
+			}
+		}
+	}
+	st.Buf = string(buf)
+	if !st.Over && utf8.Valid(buf) && shortText(st.Buf, terminalMaxOSC) != st.Buf {
+		st.Over = true
+		st.Buf = ""
+	}
+	return out
 }
 
 // AfterSignal returns the state after a signal from the terminal's output (cur itself when nothing changes).
 func AfterSignal(cur RunState, sig TerminalSignal) RunState {
-	// not ported
-	return RunState{}
+	switch sig.Kind {
+	case "agent":
+		switch sig.What {
+		case "working":
+			return RunState{State: "working", By: "agent"}
+		case "asks":
+			return RunState{State: "needs-you", By: "agent", Message: sig.Message}
+		case "finished":
+			return RunState{State: "finished", By: "agent"}
+		case "idle":
+			return IdleRun
+		case "notify":
+			if cur.State == "working" || cur.State == "needs-you" {
+				return RunState{State: "needs-you", By: "agent", Message: cmp.Or(sig.Message, cur.Message)}
+			}
+		}
+	case "attention":
+		if cur.By != "agent" || cur.State == "" {
+			if terminalTurnEnded.MatchString(sig.Message) {
+				return RunState{State: "finished", By: "bell"}
+			}
+			return RunState{State: "needs-you", By: "bell", Message: cmp.Or(sig.Message, cur.Message)}
+		}
+	}
+	return cur
 }
 
 // TypedOf returns what the user typed, in what a terminal sends: without its focus and mouse reports.
 func TypedOf(data string) string {
-	// not ported
-	return ""
+	if !strings.Contains(data, "\x1b[") {
+		return data
+	}
+	return terminalReports.ReplaceAllString(data, "")
 }
 
 // AfterInput returns the state after the user typed into the terminal (moving to another pane or tab is no answer
 // to anything).
 func AfterInput(cur RunState, sent string) RunState {
-	// not ported
-	return RunState{}
+	data := TypedOf(sent)
+	if data == "" {
+		return cur
+	}
+	switch cur.State {
+	case "finished":
+		return IdleRun
+	case "needs-you":
+		if cur.By == "agent" {
+			return RunState{State: "working", By: "agent"}
+		}
+		if strings.Contains(data, "\r") {
+			return IdleRun
+		}
+	case "working":
+		if data == "\x1b" || data == "\x03" {
+			return IdleRun
+		}
+	}
+	return cur
 }
 
 // AfterSeen returns the state once the user looked at the terminal: "finished" and a bell are news only until seen.
 func AfterSeen(cur RunState) RunState {
-	// not ported
-	return RunState{}
+	if cur.State == "finished" || cur.State == "needs-you" && cur.By == "bell" {
+		return IdleRun
+	}
+	return cur
 }
 
 // TopState returns the state several terminals show together (a tab's dot): the most urgent one; nil for none.
 func TopState(states []AgentRunState) AgentRunState {
-	// not ported
-	return ""
+	var top AgentRunState
+	for _, s := range states {
+		if terminalUrgency[s] > terminalUrgency[top] {
+			top = s
+		}
+	}
+	return top
 }
 
 // GroupOwner returns the key of a tab group's terminals.
 func GroupOwner(groupID string) string {
-	// not ported
-	return ""
+	return "group:" + groupID
 }
 
 // IsGroupOwner reports whether owner is a tab group's key rather than a repository's folder.
 func IsGroupOwner(owner string) bool {
-	// not ported
-	return false
+	return strings.HasPrefix(owner, "group:")
 }

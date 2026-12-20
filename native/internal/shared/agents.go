@@ -1,6 +1,9 @@
 package shared
 
-import "regexp"
+import (
+	"regexp"
+	"strings"
+)
 
 // AgentCommit is a commit Adar did not make itself.
 type AgentCommit struct {
@@ -107,27 +110,75 @@ var agentFolders = []agentPattern{
 
 // AgentsNamed returns the agents named in a list of trailer values or whole messages, in the order first seen.
 func AgentsNamed(values []string) []string {
-	// not ported
-	return nil
+	var names []string
+	for _, v := range values {
+		for _, p := range agentNames {
+			if p.re.MatchString(v) {
+				names = append(names, p.name)
+			}
+		}
+	}
+	return uniqueNames(names)
+}
+
+var agentSHA = regexp.MustCompile(`(?i)^[0-9a-f]{7,64}$`)
+
+// noticeFields requires all three text fields, even when empty.
+func noticeFields(r object) bool {
+	for _, k := range []string{"title", "subtitle", "body"} {
+		if _, ok := r[k].(string); !ok {
+			return false
+		}
+	}
+	return true
 }
 
 // CoAuthorAgents returns the coding agents named in the Co-Authored-By trailers of commit messages, in the order
 // first seen.
 func CoAuthorAgents(messages []string) []string {
-	// not ported
-	return nil
+	var names []string
+	for _, message := range messages {
+		for line := range strings.SplitSeq(message, "\n") {
+			key, value, ok := strings.Cut(strings.TrimSpace(line), ":")
+			if ok && strings.EqualFold(key, "co-authored-by") {
+				names = append(names, strings.TrimSpace(value))
+			}
+		}
+	}
+	return AgentsNamed(names)
 }
 
 // AgentOf says which agent made some commits: their trailers, else the branch prefix, else the folder they were made
 // in. It returns "" when none is known; branch is "" for a detached HEAD.
 func AgentOf(coAuthors []string, branch, folder string) string {
-	// not ported
+	if len(coAuthors) > 0 {
+		return coAuthors[0]
+	}
+	for _, p := range AgentPrefixes {
+		if strings.HasPrefix(branch, p.Prefix) {
+			return p.Name
+		}
+	}
+	for _, p := range agentFolders {
+		if p.re.MatchString(folder) {
+			return p.name
+		}
+	}
 	return ""
 }
 
 // ParseAgentNotice validates a notice the UI sends (decoded JSON: it reaches a system notification and, when
 // clicked, the UI again). Texts are cut to their limits, a SHA that is not one is dropped.
 func ParseAgentNotice(v any) (AgentNotice, bool) {
-	// not ported
-	return AgentNotice{}, false
+	r := obj(v)
+	o := r.o("open")
+	view := AgentView(o.s("view"))
+	if !noticeFields(r) || view != "changes" && view != "commit" || o.s("repo") == "" || o.s("path") == "" {
+		return AgentNotice{}, false
+	}
+	a := AgentOpen{Path: shortText(o.s("path"), 4096), Repo: shortText(o.s("repo"), 4096), View: view}
+	if sha := o.s("sha"); agentSHA.MatchString(sha) {
+		a.SHA = sha
+	}
+	return AgentNotice{Title: shortText(r.s("title"), 200), Subtitle: shortText(r.s("subtitle"), 200), Body: shortText(r.s("body"), 500), Open: a}, true
 }

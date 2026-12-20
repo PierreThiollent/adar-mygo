@@ -1,6 +1,12 @@
 package shared
 
-import "regexp"
+import (
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+)
 
 // Limits of what is listed and opened.
 const (
@@ -131,55 +137,153 @@ type PathPosition struct {
 // DraftTitle names a draft by its first line with something on it, cleaned of what would not show and cut to 80
 // characters.
 func DraftTitle(text string) string {
-	// not ported
+	for i := 0; i < 200; i++ {
+		line := text
+		pos := strings.IndexAny(text, "\r\n")
+		if pos >= 0 {
+			line = text[:pos]
+			if text[pos] == '\r' && pos+1 < len(text) && text[pos+1] == '\n' {
+				pos++
+			}
+			text = text[pos+1:]
+		}
+		clean := strings.TrimSpace(draftControls.ReplaceAllString(line, " "))
+		if clean != "" {
+			if shortText(clean, draftTitleLength) != clean {
+				return strings.TrimSpace(shortText(clean, draftTitleLength-1)) + "…"
+			}
+			return clean
+		}
+		if pos < 0 {
+			break
+		}
+	}
 	return ""
 }
 
+var (
+	draftControls    = regexp.MustCompile("[\x00-\x1f\x7f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+	draftPunctuation = regexp.MustCompile(`[\\/:*?"<>|]`)
+	pathControls     = regexp.MustCompile(`[\x00-\x1f\x7f]`)
+	pathHidden       = regexp.MustCompile("[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]")
+	drivePrefix      = regexp.MustCompile(`^[a-zA-Z]:`)
+	absoluteArg      = regexp.MustCompile(`^(?:/|[a-zA-Z]:[\\/])`)
+	pathPosition     = regexp.MustCompile(`^(.*?)(?::(\d{1,7})(?::(\d{1,5}))?|\((\d{1,7})(?:,\s?(\d{1,5}))?\))$`)
+)
+
 // DraftFileName is the file name offered when a draft with this title is saved.
 func DraftFileName(title string) string {
-	// not ported
-	return ""
+	name := draftPunctuation.ReplaceAllString(strings.TrimSuffix(title, "…"), " ")
+	name = strings.TrimRight(strings.TrimLeft(strings.Join(strings.Fields(name), " "), " .-"), " .")
+	name = strings.TrimSpace(shortText(name, 60))
+	if name == "" {
+		name = "untitled"
+	}
+	return name + ".txt"
 }
 
 // CheckNewPath says why what was typed for a new file or folder cannot be its name; "" when it can.
 func CheckNewPath(typed string) string {
-	// not ported
+	name := strings.TrimSpace(typed)
+	switch {
+	case name == "":
+		return "Type a name"
+	case pathControls.MatchString(name):
+		return "A name cannot hold control characters"
+	case pathHidden.MatchString(name):
+		return "A name cannot hold characters that do not show"
+	case strings.Contains(name, "\\"):
+		return "Write folders with /, not \\"
+	case strings.HasPrefix(name, "/") || drivePrefix.MatchString(name) || strings.HasPrefix(name, "~/"):
+		return "Give a name inside this folder, not a full path"
+	}
+	parts := strings.Split(strings.TrimRight(name, "/"), "/")
+	for _, p := range parts {
+		switch {
+		case strings.TrimSpace(p) == "":
+			return "A folder on the way has no name"
+		case p == "." || p == "..":
+			return "A name cannot be . or .."
+		case IsGitInternal(p):
+			return "Adar does not create Git’s own files (.git)"
+		case len(p) > 255:
+			return "That name is too long"
+		}
+	}
+	if len(parts) > 32 {
+		return "That is too many folders deep"
+	}
 	return ""
 }
 
 // IsGitInternal reports whether a path is inside Git's own files (a .git folder, however a file system spells it).
 func IsGitInternal(p string) bool {
-	// not ported
+	for _, p := range pathSegments.Split(p, -1) {
+		s := strings.TrimRight(p, ". ")
+		if strings.EqualFold(s, ".git") || strings.EqualFold(s, "git~1") {
+			return true
+		}
+	}
 	return false
 }
 
 // ContentOf returns the content part of a file's version (<hash>.<size>.<time>).
 func ContentOf(version string) string {
-	// not ported
-	return ""
+	s, _, _ := strings.Cut(version, ".")
+	return s
 }
 
 // HasLoneCarriageReturn reports whether text has a \r that is not part of a \r\n (an editor would not keep it).
 func HasLoneCarriageReturn(text string) bool {
-	// not ported
+	for i := 0; i < len(text); i++ {
+		if text[i] == '\r' && (i+1 == len(text) || text[i+1] != '\n') {
+			return true
+		}
+	}
 	return false
 }
 
 // BaseName names a file by the end of its path, / or \ separated.
 func BaseName(p string) string {
-	// not ported
-	return ""
+	s := strings.TrimRight(p, "/\\")
+	if s == "" {
+		return p
+	}
+	return s[strings.LastIndexAny(s, "/\\")+1:]
 }
 
 // SplitPosition splits a path from the line and column a program writes after it (index.ts:120:7, a.ts(12,3)).
 func SplitPosition(text string) PathPosition {
-	// not ported
-	return PathPosition{}
+	m := pathPosition.FindStringSubmatch(text)
+	if m == nil || m[1] == "" {
+		return PathPosition{Path: text}
+	}
+	line, _ := strconv.Atoi(m[2] + m[4])
+	column, _ := strconv.Atoi(m[3] + m[5])
+	if line == 0 {
+		return PathPosition{Path: text}
+	}
+	return PathPosition{Path: m[1], FilePosition: FilePosition{Line: line, Column: column}}
 }
 
 // ParsePathArgs returns the full paths (or file: URLs) of the files a command line starts Adar with, on Windows
 // and Linux; never the program itself.
 func ParsePathArgs(argv []string) []string {
-	// not ported
-	return nil
+	var paths []string
+	for i, arg := range argv {
+		if i == 0 || arg == "" || arg[0] == '-' {
+			continue
+		}
+		if len(arg) >= 8 && strings.EqualFold(arg[:8], "file:///") {
+			u, err := url.Parse(arg)
+			if err != nil || !utf8.ValidString(u.Path) {
+				continue
+			}
+			arg = u.Path
+		}
+		if !strings.ContainsRune(arg, 0) && (absoluteArg.MatchString(arg) || strings.HasPrefix(arg, `\\`)) {
+			paths = append(paths, arg)
+		}
+	}
+	return uniqueNames(paths)
 }

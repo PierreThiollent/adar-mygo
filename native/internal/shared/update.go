@@ -1,6 +1,15 @@
 package shared
 
-import "regexp"
+import (
+	"cmp"
+	"fmt"
+	"net/url"
+	"path"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+)
 
 // UpdateRepo is the GitHub repository Adar's releases come from.
 const UpdateRepo = "mikelgarciaurbina/adar"
@@ -176,60 +185,224 @@ type ExpectedBundle struct {
 // CompareVersions orders two versions numerically (a leading v ignored, a prerelease older than its release):
 // -1, 0 or 1.
 func CompareVersions(a, b string) int {
-	// not ported
-	return 0
+	x, preA := versionParts(a)
+	y, preB := versionParts(b)
+	for i := range max(len(x), len(y)) {
+		var left, right int
+		if i < len(x) {
+			left = x[i]
+		}
+		if i < len(y) {
+			right = y[i]
+		}
+		if left != right {
+			return cmp.Compare(left, right)
+		}
+	}
+	if preA == preB {
+		return 0
+	}
+	if preA == "" {
+		return 1
+	}
+	if preB == "" {
+		return -1
+	}
+	return comparePrerelease(preA, preB)
+}
+
+var (
+	releaseHeading = regexp.MustCompile(`^(#{1,6})\s+(.*)$`)
+	installHeading = regexp.MustCompile(`(?i)^install(ing|ation)?\b`)
+	assetDigest    = regexp.MustCompile(`(?i)^sha256:([0-9a-f]{64})$`)
+	versionDigit   = regexp.MustCompile(`^\s*\+?\d+`)
+	versionChunks  = regexp.MustCompile(`\d+|\D+`)
+)
+
+// versionParts reads numeric components separately from a prerelease suffix.
+func versionParts(v string) ([]int, string) {
+	v = strings.TrimSpace(v)
+	if strings.HasPrefix(v, "v") || strings.HasPrefix(v, "V") {
+		v = v[1:]
+	}
+	main, pre, _ := strings.Cut(v, "-")
+	pre, _, _ = strings.Cut(pre, "-")
+	var nums []int
+	for part := range strings.SplitSeq(main, ".") {
+		n, _ := strconv.Atoi(strings.TrimSpace(versionDigit.FindString(part)))
+		nums = append(nums, n)
+	}
+	return nums, pre
+}
+
+// comparePrerelease orders numeric runs by value rather than lexically.
+func comparePrerelease(a, b string) int {
+	return slices.CompareFunc(versionChunks.FindAllString(a, -1), versionChunks.FindAllString(b, -1), func(x, y string) int {
+		if versionDigit.MatchString(x) && versionDigit.MatchString(y) {
+			x, y = strings.TrimLeft(x, "0"), strings.TrimLeft(y, "0")
+			if len(x) != len(y) {
+				return cmp.Compare(len(x), len(y))
+			}
+		}
+		return strings.Compare(x, y)
+	})
+}
+
+// updateURL rejects credentials and invalid ports before checking the host.
+func updateURL(raw string) (*url.URL, bool) {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.User != nil || u.Hostname() == "" {
+		return nil, false
+	}
+	if port := u.Port(); port != "" {
+		n, err := strconv.Atoi(port)
+		if err != nil || n > 65535 {
+			return nil, false
+		}
+	}
+	return u, true
 }
 
 // UpdatedFrom returns the version Adar was updated from, on the first run after an update ("" when the settings
 // were saved by an Adar that did not record its version); ok is false for a new install, the same version again
 // or a downgrade.
 func UpdatedFrom(lastRunVersion, current string) (from string, ok bool) {
-	// not ported
-	return "", false
+	if lastRunVersion == "" || CompareVersions(current, lastRunVersion) <= 0 {
+		return "", false
+	}
+	if lastRunVersion == UnrecordedVersion {
+		return "", true
+	}
+	return lastRunVersion, true
 }
 
 // WithoutInstallSection returns release notes without their Install section, for the What's new panel.
 func WithoutInstallSection(markdown string) string {
-	// not ported
-	return ""
+	var lines []string
+	skip := 0
+	for line := range strings.SplitSeq(strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(markdown), "\n") {
+		if m := releaseHeading.FindStringSubmatch(line); m != nil && (skip == 0 || len(m[1]) <= skip) {
+			skip = 0
+			if installHeading.MatchString(strings.TrimSpace(m[2])) {
+				skip = len(m[1])
+			}
+		}
+		if skip == 0 {
+			lines = append(lines, line)
+		}
+	}
+	return strings.TrimSpace(strings.Join(lines, "\n"))
 }
 
 // ParseAssetDigest reads the lower-case hex SHA-256 of a release API asset digest ("sha256:<hex>").
 func ParseAssetDigest(digest string) (string, bool) {
-	// not ported
-	return "", false
+	m := assetDigest.FindStringSubmatch(strings.TrimSpace(digest))
+	if m == nil {
+		return "", false
+	}
+	return strings.ToLower(m[1]), true
 }
 
 // PickAssets chooses the zip and the dmg of this system and CPU architecture among a release's assets (none on
 // Windows and Linux, which update from the release page; never an upload still in progress).
 func PickAssets(assets []GithubReleaseAsset, arch, platform string) PickedAssets {
-	// not ported
-	return PickedAssets{}
+	if platform != "darwin" {
+		return PickedAssets{}
+	}
+	own := archNames[arch]
+	if own == nil {
+		own = regexp.MustCompile("(?i)" + regexp.QuoteMeta(arch))
+	}
+	var out PickedAssets
+	var zipScore, dmgScore int
+	for _, a := range assets {
+		if a.State != nil && *a.State != "uploaded" {
+			continue
+		}
+		name := strings.ToLower(a.Name)
+		var best **UpdateAsset
+		var score *int
+		switch {
+		case strings.HasSuffix(name, ".zip"):
+			best, score = &out.Zip, &zipScore
+		case strings.HasSuffix(name, ".dmg"):
+			best, score = &out.DMG, &dmgScore
+		default:
+			continue
+		}
+		if osNames["linux"].MatchString(name) || osNames["win32"].MatchString(name) {
+			continue
+		}
+		rank := 1
+		switch {
+		case own.MatchString(name):
+			rank = 3
+		case strings.Contains(name, "universal"):
+			rank = 2
+		case archNames["x64"].MatchString(name) || archNames["arm64"].MatchString(name):
+			continue
+		}
+		if rank <= *score {
+			continue
+		}
+		asset := &UpdateAsset{Name: a.Name, URL: a.BrowserDownloadURL, Size: a.Size}
+		if a.Digest != nil {
+			if digest, ok := ParseAssetDigest(*a.Digest); ok {
+				asset.SHA256 = &digest
+			}
+		}
+		*best, *score = asset, rank
+	}
+	return out
 }
 
 // UpdatesFromReleasePage reports whether an update is had from its release page, having no asset to download.
 func UpdatesFromReleasePage(info UpdateInfo) bool {
-	// not ported
-	return false
+	return info.Zip == nil && info.DMG == nil
 }
 
 // IsAllowedDownloadURL reports whether an update may be downloaded from url: GitHub release hosts over https only,
 // and loopback http when allowLoopbackHTTP (test feeds).
 func IsAllowedDownloadURL(url string, allowLoopbackHTTP bool) bool {
-	// not ported
-	return false
+	u, ok := updateURL(url)
+	if !ok {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	if u.Scheme == "http" {
+		return allowLoopbackHTTP && host == "127.0.0.1"
+	}
+	if u.Scheme != "https" || u.Port() != "" && u.Port() != "443" {
+		return false
+	}
+	if host == "github.com" {
+		prefix := "/" + strings.ToLower(UpdateRepo) + "/releases/download/"
+		return strings.HasPrefix(strings.ToLower(u.EscapedPath()), prefix) && strings.HasPrefix(strings.ToLower(path.Clean(u.Path)), prefix)
+	}
+	return slices.Contains(UpdateDownloadHosts, host)
 }
 
 // ReleasePageURL returns the release page to open: htmlURL when it is one of Adar's GitHub release pages, else the
 // list of releases.
 func ReleasePageURL(htmlURL string) string {
-	// not ported
-	return ""
+	if u, ok := updateURL(htmlURL); ok && strings.EqualFold(u.Hostname(), "github.com") {
+		if safe, ok := HTTPSURL(htmlURL); ok {
+			return safe
+		}
+	}
+	return "https://github.com/" + UpdateRepo + "/releases"
 }
 
 // BundleMismatch says why an extracted update bundle must not replace the running app ("" when it may): it has to
 // be the same app at exactly the advertised version, and newer than the running one.
 func BundleMismatch(bundle UpdateBundle, expected ExpectedBundle) string {
-	// not ported
+	switch {
+	case bundle.ID != expected.ID:
+		return fmt.Sprintf("The update is a different app (%s, expected %s)", bundle.ID, expected.ID)
+	case bundle.Version != expected.Version:
+		return fmt.Sprintf("The update contains version %s, expected %s", bundle.Version, expected.Version)
+	case CompareVersions(bundle.Version, expected.CurrentVersion) <= 0:
+		return fmt.Sprintf("Refusing to replace Adar %s with %s (not newer)", expected.CurrentVersion, bundle.Version)
+	}
 	return ""
 }

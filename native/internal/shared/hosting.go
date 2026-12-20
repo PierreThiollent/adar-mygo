@@ -1,11 +1,13 @@
 package shared
 
 import (
+	"cmp"
+	"encoding/json"
+	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 )
-
-import "encoding/json"
 
 // Pull requests (opt-in) from GitHub, GitLab (merge requests), Bitbucket Cloud, Bitbucket Data Center and Azure
 // DevOps: types shared by the backend and the UI, GitHub's GraphQL query and the pure mapping of its answer.
@@ -443,9 +445,6 @@ const PullsQuery = `query AdarPulls($owner: String!, $name: String!) {
 
 // ── Mapping (pure; the answer is untrusted data) ─────────────────────────────
 
-// hostingObj is an untrusted JSON object (TS: Obj).
-type hostingObj = map[string]any
-
 // hostingCheckOrder sorts checks: failed first, then running, passed, skipped.
 var hostingCheckOrder = map[PullCheckState]int{
 	PullCheckStateFailed:  0,
@@ -457,14 +456,168 @@ var hostingCheckOrder = map[PullCheckState]int{
 // SameCommit reports whether two SHAs name the same commit (a short one matches the start of a full one); empty
 // never matches.
 func SameCommit(a, b string) bool {
-	// not ported
-	return false
+	if len(a) < 7 || len(b) < 7 {
+		return false
+	}
+	n := min(len(a), len(b))
+	return strings.EqualFold(a[:n], b[:n])
+}
+
+// protectedNames extracts valid branch names from a list of name objects.
+func protectedNames(v any) []string {
+	var names []string
+	for _, r := range objects(v) {
+		names = append(names, r.s("name"))
+	}
+	return KeepPatterns(names, 200)
+}
+
+// fullSHA rejects abbreviated or malformed commit IDs.
+func fullSHA(s string) string {
+	if reviewSHA.MatchString(s) {
+		return strings.ToLower(s)
+	}
+	return ""
+}
+
+// githubChecks combines check runs with legacy commit statuses.
+func githubChecks(r object) (ChecksState, []PullCheck) {
+	var runs []PullCheck
+	for _, c := range r.nodes("contexts") {
+		run := PullCheck{State: "failed"}
+		switch c.s("__typename") {
+		case "CheckRun":
+			run.Name = c.s("name")
+			run.URL = webLink(c.s("detailsUrl"))
+			if status := c.s("status"); status != "" && status != "COMPLETED" {
+				run.State = "running"
+			} else {
+				switch c.s("conclusion") {
+				case "SUCCESS":
+					run.State = "passed"
+				case "NEUTRAL", "SKIPPED", "STALE":
+					run.State = "skipped"
+				case "":
+					run.State = "running"
+				}
+			}
+		case "StatusContext":
+			run.Name = c.s("context")
+			run.URL = webLink(c.s("targetUrl"))
+			switch c.s("state") {
+			case "SUCCESS":
+				run.State = "passed"
+			case "EXPECTED", "PENDING":
+				run.State = "running"
+			}
+		default:
+			continue
+		}
+		runs = append(runs, run)
+	}
+	return SummarizeChecks(runs, r.s("state"))
+}
+
+// githubPull maps both GraphQL nodes and normalised REST requests.
+func githubPull(n object, viewer string) (PullRequest, bool) {
+	p := emptyPull("github")
+	p.Number = n.n("number")
+	p.URL, _ = HTTPSURL(n.s("url"))
+	p.HeadRef = n.s("headRefName")
+	p.BaseRef = n.s("baseRefName")
+	if p.Number == 0 || p.URL == "" || !IsSafeBranchName(p.HeadRef) || !IsSafeBranchName(p.BaseRef) {
+		return PullRequest{}, false
+	}
+	p.State = "open"
+	switch n.s("state") {
+	case "MERGED":
+		p.State = "merged"
+	case "CLOSED":
+		p.State = "closed"
+	default:
+		if n.b("isDraft") {
+			p.State = "draft"
+		}
+	}
+	p.Title = shortText(n.s("title"), MaxTitle*4)
+	p.Author = n.o("author").s("login")
+	p.AuthorName = ptr(n.o("author").s("name"))
+	p.HeadSha = fullSHA(n.s("headRefOid"))
+	if n.b("isCrossRepository") {
+		p.HeadFork = ptr(cmp.Or(n.o("headRepository").s("nameWithOwner"), "a fork"))
+	}
+	p.CreatedAt = n.s("createdAt")
+	p.UpdatedAt = n.s("updatedAt")
+	p.ClosedAt = ptr(cmp.Or(n.s("mergedAt"), n.s("closedAt")))
+	p.Additions = n.n("additions")
+	p.Deletions = n.n("deletions")
+	p.CommitCount = n.o("commits").n("totalCount")
+	if p.State == "open" || p.State == "draft" {
+		p.Body = shortText(n.s("body"), MaxBody)
+		p.Checks, p.CheckRuns = githubChecks(firstObj(n.nodes("commits")).o("commit").o("statusCheckRollup"))
+		switch n.s("reviewDecision") {
+		case "APPROVED":
+			p.Review = "approved"
+		case "CHANGES_REQUESTED":
+			p.Review = "changes-requested"
+		case "REVIEW_REQUIRED":
+			p.Review = "review-required"
+		}
+		if n.has("recent") || n.has("viewerLatestReview") {
+			p.Activity = new(githubActivity(n, viewer, p.BaseRef))
+		}
+	}
+	for _, r := range n.nodes("latestReviews") {
+		who := r.o("author").s("login")
+		switch r.s("state") {
+		case "APPROVED":
+			p.ApprovedBy = append(p.ApprovedBy, who)
+		case "CHANGES_REQUESTED":
+			p.ChangesRequestedBy = append(p.ChangesRequestedBy, who)
+		}
+	}
+	p.ApprovedBy = uniqueNames(p.ApprovedBy)
+	p.ChangesRequestedBy = uniqueNames(p.ChangesRequestedBy)
+	for _, r := range n.nodes("reviewRequests") {
+		who := r.o("requestedReviewer")
+		if name := cmp.Or(who.s("login"), who.s("name")); name != "" {
+			p.ReviewRequests = append(p.ReviewRequests, name)
+		}
+		if viewer != "" && who.s("__typename") == "User" && strings.EqualFold(viewer, who.s("login")) {
+			p.ReviewRequested = true
+		}
+	}
+	switch n.s("mergeable") {
+	case "MERGEABLE":
+		p.Mergeable = "clean"
+	case "CONFLICTING":
+		p.Mergeable = "conflicts"
+	}
+	p.MergeBlocked = n.s("mergeStateStatus") == "BLOCKED"
+	p.ViewerIsAuthor = n.b("viewerDidAuthor") || viewer != "" && strings.EqualFold(viewer, p.Author)
+	return p, true
 }
 
 // HTTPSURL returns v when it is an https URL without credentials.
 func HTTPSURL(v string) (string, bool) {
-	// not ported
-	return "", false
+	u, err := url.Parse(strings.TrimSpace(v))
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil {
+		return "", false
+	}
+	if port := u.Port(); port != "" {
+		n, err := strconv.Atoi(port)
+		if err != nil || n > 65535 {
+			return "", false
+		}
+		if n == 443 {
+			u.Host = strings.TrimSuffix(u.Host, ":"+port)
+		}
+	}
+	u.Host = strings.ToLower(u.Host)
+	if u.Path == "" {
+		u.Path = "/"
+	}
+	return u.String(), true
 }
 
 // IsSafeBranchName reports whether a branch name read from a service can be handed to git: a valid ref name that
@@ -510,21 +663,34 @@ func KeepPatterns(names []string, max int) []string {
 
 // SummarizeChecks sums up check runs (failed beats running beats passed), failed ones listed first.
 func SummarizeChecks(list []PullCheck, overall string) (ChecksState, []PullCheck) {
-	// not ported
-	return "", nil
+	runs := append([]PullCheck{}, list...)
+	slices.SortStableFunc(runs, func(a, b PullCheck) int {
+		if d := hostingCheckOrder[a.State] - hostingCheckOrder[b.State]; d != 0 {
+			return d
+		}
+		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+	})
+	state := ChecksState("none")
+	switch {
+	case overall == "FAILURE" || overall == "ERROR" || len(runs) > 0 && runs[0].State == "failed":
+		state = "failed"
+	case overall == "PENDING" || overall == "EXPECTED" || len(runs) > 0 && runs[0].State == "running":
+		state = "running"
+	case len(runs) > 0 || overall == "SUCCESS":
+		state = "passed"
+	}
+	return state, runs[:min(len(runs), MaxChecks)]
 }
 
 // ChecksOf reads GitHub's statusCheckRollup (raw JSON, null for none).
 func ChecksOf(rollup json.RawMessage) (ChecksState, []PullCheck) {
-	// not ported
-	return "", nil
+	return githubChecks(obj(rollup))
 }
 
 // PullFromNode maps a pull request node of GitHub's GraphQL answer (raw JSON); ok is false for what cannot be
 // trusted (a URL that is not GitHub's, an unsafe branch name, no number).
 func PullFromNode(node json.RawMessage, viewer string) (PullRequest, bool) {
-	// not ported
-	return PullRequest{}, false
+	return githubPull(obj(node), viewer)
 }
 
 // PullsAt is the repository a pull request list query was made for.
@@ -539,30 +705,118 @@ type PullsAt struct {
 // PullsFromQuery reads the whole GraphQL answer (raw JSON): open pull requests first, merge methods, permissions;
 // ok is false when the repository is missing.
 func PullsFromQuery(data json.RawMessage, at PullsAt) (RepoPullRequests, bool) {
-	// not ported
-	return RepoPullRequests{}, false
+	root := obj(data)
+	r := root.o("repository")
+	if r == nil {
+		return RepoPullRequests{}, false
+	}
+	host := cmp.Or(at.Host, "github.com")
+	web, _ := HTTPSURL(r.s("url"))
+	branch := r.o("defaultBranchRef").s("name")
+	if !IsSafeBranchName(branch) {
+		branch = "main"
+	}
+	out := RepoPullRequests{
+		Provider:            "github",
+		Host:                host,
+		Name:                at.Name,
+		Owner:               at.Owner,
+		Remote:              at.Remote,
+		Viewer:              root.o("viewer").s("login"),
+		DefaultBranch:       branch,
+		WebURL:              cmp.Or(web, "https://"+host+"/"+at.Owner+"/"+at.Name),
+		DeleteBranchOnMerge: r.b("deleteBranchOnMerge"),
+		ReportsConflicts:    true,
+		Pulls:               []PullRequest{},
+	}
+	switch r.s("viewerPermission") {
+	case "ADMIN", "MAINTAIN", "WRITE":
+		out.CanMerge = true
+	}
+	if r.b("squashMergeAllowed") {
+		out.MergeMethods = append(out.MergeMethods, "squash")
+	}
+	if r.b("mergeCommitAllowed") {
+		out.MergeMethods = append(out.MergeMethods, "merge")
+	}
+	if r.b("rebaseMergeAllowed") {
+		out.MergeMethods = append(out.MergeMethods, "rebase")
+	}
+	if len(out.MergeMethods) == 0 {
+		out.MergeMethods = []MergeMethod{"merge"}
+	}
+	seen := map[int]bool{}
+	for _, n := range append(r.nodes("open"), r.nodes("done")...) {
+		if p, ok := githubPull(n, out.Viewer); ok && !seen[p.Number] {
+			seen[p.Number] = true
+			out.Pulls = append(out.Pulls, p)
+		}
+	}
+	return out, true
 }
 
 // PullFromRest maps a pull request of GitHub's REST API (raw JSON).
 func PullFromRest(v json.RawMessage, viewer string) (PullRequest, bool) {
-	// not ported
-	return PullRequest{}, false
+	r := obj(v)
+	head, base := r.o("head"), r.o("base")
+	a, b := head.o("repo").s("full_name"), base.o("repo").s("full_name")
+	state := "OPEN"
+	if r.s("merged_at") != "" {
+		state = "MERGED"
+	} else if r.s("state") == "closed" {
+		state = "CLOSED"
+	}
+	return githubPull(object{
+		"number":            r["number"],
+		"title":             r["title"],
+		"body":              r["body"],
+		"url":               r["html_url"],
+		"state":             state,
+		"isDraft":           r["draft"],
+		"createdAt":         r["created_at"],
+		"updatedAt":         r["updated_at"],
+		"mergedAt":          r["merged_at"],
+		"closedAt":          r["closed_at"],
+		"author":            object{"login": r.o("user")["login"]},
+		"headRefName":       head["ref"],
+		"headRefOid":        head["sha"],
+		"isCrossRepository": a != "" && b != "" && a != b,
+		"headRepository":    object{"nameWithOwner": a},
+		"baseRefName":       base["ref"],
+		"additions":         r["additions"],
+		"deletions":         r["deletions"],
+		"commits":           object{"totalCount": r["commits"]},
+	}, viewer)
 }
 
 // PullCommitsFromRest maps a REST list of a pull request's commits (oldest first) to the list shown, newest first.
 func PullCommitsFromRest(v json.RawMessage) []PullCommit {
-	// not ported
-	return nil
+	out := []PullCommit{}
+	for _, c := range objects(v) {
+		if sha := fullSHA(c.s("sha")); sha != "" {
+			commit := c.o("commit")
+			out = append(out, PullCommit{SHA: sha, Subject: shortText(firstLine(commit.s("message")), 300), Author: commit.o("author").s("name")})
+		}
+	}
+	slices.Reverse(out)
+	return out
 }
 
 // GithubErrorMessage returns what an error answer of GitHub says (raw JSON), else fallback.
 func GithubErrorMessage(body json.RawMessage, fallback string) string {
-	// not ported
-	return ""
+	r := obj(body)
+	var details []string
+	for _, v := range array(r["errors"]) {
+		e := obj(v)
+		msg := cmp.Or(str(v), e.s("message"), strings.TrimSpace(e.s("field")+" "+e.s("code")))
+		if msg != "" {
+			details = append(details, msg)
+		}
+	}
+	return cmp.Or(shortText(cmp.Or(strings.Join(details, "; "), r.s("message")), 300), fallback)
 }
 
 // GithubProtected returns the protected branches in GitHub's answer (raw JSON), valid names only, once each.
 func GithubProtected(v json.RawMessage) []string {
-	// not ported
-	return nil
+	return protectedNames(v)
 }

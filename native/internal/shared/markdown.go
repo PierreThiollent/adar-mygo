@@ -35,6 +35,5 @@ type MarkdownLink struct {
 
 // IsMarkdownPath reports whether a path names a Markdown file (by its extension).
 func IsMarkdownPath(p string) bool {
-	// not ported
-	return false
+	return markdownPath.MatchString(p)
 }

@@ -1,8 +1,13 @@
 package shared
 
 import (
+	"cmp"
 	"encoding/json"
 	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
 )
 
 // Reviewing a pull request in Adar: what the review view shows (files viewed, line comment threads, reviews, the
@@ -424,9 +429,6 @@ var ReviewEvents = map[ReviewEvent]string{
 
 // ── Mapping (pure; the answer is untrusted data) ─────────────────────────────
 
-// reviewObj is an untrusted JSON object (TS: Obj).
-type reviewObj = map[string]any
-
 // reviewPushGapMS: commits further apart than this (ms) are shown as separate pushes.
 const reviewPushGapMS = 2 * 3600_000
 
@@ -520,26 +522,232 @@ var reviewSHA = regexp.MustCompile(`(?i)^[0-9a-f]{40}$`)
 
 // SuggestionBlock writes a suggested change as the service reads it: lines that replace the commented ones.
 func SuggestionBlock(kind ReviewFeaturesSuggestions, lines []string) string {
-	// not ported
-	return ""
+	open := "```suggestion"
+	if kind == "gitlab" {
+		open += ":-" + strconv.Itoa(max(0, len(lines)-1)) + "+0"
+	}
+	return open + "\n" + strings.Join(lines, "\n") + "\n```"
+}
+
+var (
+	threadID     = regexp.MustCompile(`^[\w=-]{1,200}$`)
+	sameRange    = regexp.MustCompile(`^\s*\d+:\s+[0-9a-f]+\s+=\s+\d+:\s+[0-9a-f]+`)
+	changedRange = regexp.MustCompile(`^\s*(?:\d+|-+):\s+(?:[0-9a-f]+|-+)\s+[!>]\s+`)
+)
+
+// noticeText reduces notification text to a single bounded line.
+func noticeText(s string, n int) string { return shortText(strings.Join(strings.Fields(s), " "), n) }
+
+// positiveID accepts only positive integers representable exactly by the renderer.
+func positiveID(v any) *int {
+	n := number(v)
+	if n <= 0 || int64(n) > 9007199254740991 {
+		return nil
+	}
+	if f, ok := v.(float64); ok && float64(n) != f {
+		return nil
+	}
+	return &n
+}
+
+// commentBody checks the length and rejects whitespace-only comments.
+func commentBody(r object) string {
+	s := r.s("body")
+	if strings.TrimSpace(s) == "" || shortText(s, MaxComment) != s {
+		return ""
+	}
+	return s
+}
+
+// parseDraft validates a comment and its optional line range.
+func parseDraft(r object) *DraftComment {
+	c := DraftComment{Path: r.s("path"), Line: r.n("line"), Side: DiffSide(r.s("side")), Body: commentBody(r)}
+	if c.Body == "" || !IsSafePath(c.Path) || positiveID(r["line"]) == nil || c.Side != "LEFT" && c.Side != "RIGHT" {
+		return nil
+	}
+	if v := r["startLine"]; v != nil {
+		start := positiveID(v)
+		if start == nil || *start > c.Line {
+			return nil
+		}
+		if *start < c.Line {
+			c.StartLine = *start
+		}
+	}
+	return &c
+}
+
+// reviewerName accepts both users and teams.
+func reviewerName(o object) string { return cmp.Or(o.s("login"), o.s("name")) }
+
+// githubSHA reads either an object ID or a commit object.
+func githubSHA(v any) *string { return ptr(fullSHA(cmp.Or(str(v), obj(v).s("oid")))) }
+
+// githubComment maps a published GitHub comment.
+func githubComment(c object) ReviewComment {
+	return ReviewComment{ID: c.n("databaseId"), Author: c.o("author").s("login"), Body: shortText(c.s("body"), MaxText), CreatedAt: c.s("createdAt"), ViewerDidAuthor: c.b("viewerDidAuthor")}
+}
+
+// setReviewer keeps reviewer order and does not let a comment erase an approval.
+func (d *PullReviewData) setReviewer(who string, v ReviewVerdict) {
+	if who == "" {
+		return
+	}
+	for i, r := range d.Reviewers {
+		if r.Login == who {
+			if v != "commented" || r.Verdict == "commented" {
+				d.Reviewers[i].Verdict = v
+			}
+			return
+		}
+	}
+	d.Reviewers = append(d.Reviewers, PullReviewer{Login: who, Verdict: v})
+}
+
+// Consecutive commits by one author within two hours read as a single push.
+func pushCommit(out []TimelineEvent, c CommitAt, anonymous bool) []TimelineEvent {
+	entry := TimelineCommit{SHA: c.SHA, Subject: shortText(c.Subject, 300)}
+	if len(out) > 0 {
+		last := &out[len(out)-1]
+		if last.Kind == "commits" && (last.Author == c.Author || anonymous) {
+			a, e := time.Parse(time.RFC3339, last.At)
+			b, f := time.Parse(time.RFC3339, c.At)
+			if e == nil && f == nil && a.Sub(b).Abs() <= reviewPushGapMS*time.Millisecond {
+				last.Commits = append(last.Commits, entry)
+				last.At = c.At
+				return out
+			}
+		}
+	}
+	return append(out, TimelineEvent{Kind: "commits", At: c.At, Author: c.Author, Commits: []TimelineCommit{entry}})
+}
+
+// githubTimeline merges adjacent commits but never across a review event.
+func githubTimeline(items []object, author string) []TimelineEvent {
+	out := []TimelineEvent{}
+	for _, n := range items {
+		e := TimelineEvent{At: n.s("createdAt"), Actor: n.o("actor").s("login")}
+		switch n.s("__typename") {
+		case "PullRequestCommit":
+			c := n.o("commit")
+			sha := fullSHA(c.s("oid"))
+			if sha == "" {
+				continue
+			}
+			a := c.o("author")
+			who := cmp.Or(a.o("user").s("login"), a.s("name"))
+			out = pushCommit(out, CommitAt{SHA: sha, Subject: c.s("messageHeadline"), At: c.s("committedDate"), Author: cmp.Or(who, author)}, who == "")
+			continue
+		case "HeadRefForcePushedEvent":
+			e.Kind = "force-push"
+			e.Before = githubSHA(n["beforeCommit"])
+			e.After = githubSHA(n["afterCommit"])
+		case "ReviewRequestedEvent":
+			e.Kind = "review-requested"
+			e.Reviewer = reviewerName(n.o("requestedReviewer"))
+			if e.Reviewer == "" {
+				continue
+			}
+		case "ReadyForReviewEvent":
+			e.Kind = "ready"
+		case "MergedEvent":
+			e.Kind = "merged"
+		case "ClosedEvent":
+			e.Kind = "closed"
+		case "ReopenedEvent":
+			e.Kind = "reopened"
+		default:
+			continue
+		}
+		out = append(out, e)
+	}
+	return out
+}
+
+// comment remembers the viewer’s latest general comment.
+func (a *PullActivity) comment(at string) {
+	if a.ViewerCommentAt == nil || at > *a.ViewerCommentAt {
+		a.ViewerCommentAt = &at
+	}
+}
+
+// sortOthers puts other participants’ replies in chronological order.
+func (a *PullActivity) sortOthers() {
+	slices.SortStableFunc(a.Others, func(x, y PullActivityOther) int { return strings.Compare(x.At, y.At) })
+}
+
+// githubActivity reads the activity embedded in the list query.
+func githubActivity(n object, viewer, base string) PullActivity {
+	a := emptyActivity()
+	r := n.o("viewerLatestReview")
+	if v, ok := VerdictOf(r.s("state")); ok {
+		a.ViewerReview = &PullActivityReview{Commit: githubSHA(r["commit"]), At: r.s("submittedAt"), Verdict: v}
+	}
+	for _, item := range n.nodes("recent") {
+		c := item.o("commit")
+		if sha := fullSHA(c.s("oid")); sha != "" {
+			a.Commits = append(a.Commits, PullActivityCommit{SHA: sha, At: c.s("committedDate"), BaseMerge: c.o("parents").n("totalCount") > 1 && IsBaseMerge(c.s("messageHeadline"), base)})
+		}
+	}
+	a.MoreCommits = n.o("recent").n("totalCount") > len(a.Commits)
+	for _, c := range n.nodes("talk") {
+		who, at := c.o("author").s("login"), c.s("createdAt")
+		if who == "" || at == "" {
+			continue
+		}
+		if strings.EqualFold(who, viewer) {
+			a.comment(at)
+		} else {
+			a.Others = append(a.Others, PullActivityOther{Who: who, At: at, Kind: "comment"})
+		}
+	}
+	for _, r := range n.nodes("said") {
+		who, at := r.o("author").s("login"), r.s("submittedAt")
+		v, ok := VerdictOf(r.s("state"))
+		if who != "" && at != "" && ok && !strings.EqualFold(who, viewer) {
+			a.Others = append(a.Others, PullActivityOther{Who: who, At: at, Kind: "review", Verdict: v})
+		}
+	}
+	a.sortOthers()
+	return a
 }
 
 // DraftThread is a comment Adar wrote, as a thread of GitHub's addPullRequestReview input.
 func DraftThread(c DraftComment) map[string]any {
-	// not ported
-	return nil
+	d := map[string]any{"path": c.Path, "line": c.Line, "side": string(c.Side), "body": c.Body}
+	if c.StartLine > 0 && c.StartLine < c.Line {
+		d["startLine"] = c.StartLine
+		d["startSide"] = string(c.Side)
+	}
+	return d
 }
 
 // VerdictOf reads a review's state as GitHub names it ("APPROVED"…); ok is false for one that is no verdict.
 func VerdictOf(state string) (ReviewVerdict, bool) {
-	// not ported
+	switch state {
+	case "APPROVED":
+		return "approved", true
+	case "CHANGES_REQUESTED":
+		return "changes-requested", true
+	case "COMMENTED":
+		return "commented", true
+	case "DISMISSED":
+		return "dismissed", true
+	}
 	return "", false
 }
 
 // IsSafePath reports whether p is a path inside the repository: relative, no "..", no control characters.
 func IsSafePath(p string) bool {
-	// not ported
-	return false
+	if p == "" || shortText(p, 4096) != p || strings.Contains(p, "\\") || strings.IndexFunc(p, func(r rune) bool { return r < 32 }) >= 0 {
+		return false
+	}
+	for part := range strings.SplitSeq(p, "/") {
+		if part == "" || part == ".." || part == "." {
+			return false
+		}
+	}
+	return true
 }
 
 // CommitAt is a commit of a pull request, for its timeline.
@@ -549,48 +757,247 @@ type CommitAt struct {
 
 // CommitsTimeline groups commits pushed close together by the same author into one event each.
 func CommitsTimeline(commits []CommitAt) []TimelineEvent {
-	// not ported
-	return nil
+	out := []TimelineEvent{}
+	for _, c := range commits {
+		out = pushCommit(out, c, false)
+	}
+	return out
+}
+
+// sortReview orders timeline events and reviews independently.
+func (d *PullReviewData) sortReview() {
+	slices.SortStableFunc(d.Timeline, func(x, y TimelineEvent) int { return strings.Compare(x.At, y.At) })
+	slices.SortStableFunc(d.Reviews, func(x, y ReviewSummary) int { return strings.Compare(x.SubmittedAt, y.SubmittedAt) })
+}
+
+// record distinguishes the viewer’s own activity from notifications about others.
+func (a *PullActivity) record(who, at string, mine bool, v ReviewVerdict, sha string) {
+	if mine {
+		if v == "" {
+			a.comment(at)
+		} else if a.ViewerReview == nil || at > a.ViewerReview.At {
+			a.ViewerReview = &PullActivityReview{Commit: ptr(sha), At: at, Verdict: v}
+		}
+		return
+	}
+	kind := PullActivityOtherKind("comment")
+	if v != "" {
+		kind = "review"
+	}
+	a.Others = append(a.Others, PullActivityOther{Who: who, At: at, Kind: kind, Verdict: v})
+}
+
+// sortComments orders the conversation independently of inline threads.
+func sortComments(comments []ConversationComment) {
+	slices.SortStableFunc(comments, func(a, b ConversationComment) int { return strings.Compare(a.CreatedAt, b.CreatedAt) })
 }
 
 // ReviewFromQuery maps GitHub's answer to the review query; ok is false when it holds no pull request.
 func ReviewFromQuery(data json.RawMessage) (PullReviewData, bool) {
-	// not ported
-	return PullReviewData{}, false
+	root := obj(data)
+	p := root.o("repository").o("pullRequest")
+	if p.s("id") == "" || p.n("number") == 0 {
+		return PullReviewData{}, false
+	}
+	d := emptyReview(GithubFeatures)
+	d.Number = p.n("number")
+	d.NodeID = p.s("id")
+	d.Viewer = root.o("viewer").s("login")
+	d.Author = p.o("author").s("login")
+	d.Title = p.s("title")
+	d.Body = shortText(p.s("body"), MaxText)
+	d.HeadSha = fullSHA(p.s("headRefOid"))
+	d.BaseSha = fullSHA(p.s("baseRefOid"))
+	for _, f := range p.nodes("files") {
+		path := f.s("path")
+		if !IsSafePath(path) {
+			continue
+		}
+		state := FileViewed("unviewed")
+		switch f.s("viewerViewedState") {
+		case "VIEWED":
+			state = "viewed"
+		case "DISMISSED":
+			state = "changed"
+		}
+		d.Viewed[path] = state
+	}
+	pending := 0
+	for _, t := range p.nodes("reviewThreads") {
+		if !IsSafePath(t.s("path")) || t.s("id") == "" {
+			continue
+		}
+		th := ReviewThread{
+			ID:           t.s("id"),
+			Path:         t.s("path"),
+			Side:         "RIGHT",
+			Line:         positiveID(t["line"]),
+			StartLine:    positiveID(t["startLine"]),
+			OriginalLine: positiveID(t["originalLine"]),
+			Resolved:     t.b("isResolved"),
+			CanReply:     t["viewerCanReply"] != false,
+			CanResolve:   t.b("viewerCanResolve"),
+		}
+		if th.Resolved {
+			th.CanResolve = t.b("viewerCanUnresolve")
+		}
+		if t.s("diffSide") == "LEFT" {
+			th.Side = "LEFT"
+		}
+		th.Outdated = t.b("isOutdated") || th.Line == nil
+		for _, c := range t.nodes("comments") {
+			if c.s("state") == "PENDING" {
+				pending++
+				continue
+			}
+			if c.n("databaseId") != 0 {
+				th.Comments = append(th.Comments, githubComment(c))
+			}
+		}
+		if len(th.Comments) > 0 {
+			d.Threads = append(d.Threads, th)
+		}
+	}
+	for _, r := range p.nodes("reviews") {
+		id, who := r.s("id"), r.o("author").s("login")
+		if id == "" {
+			continue
+		}
+		if r.s("state") == "PENDING" && strings.EqualFold(who, d.Viewer) {
+			d.PendingOnService = &PullReviewPending{ID: id, Comments: pending}
+		}
+		v, ok := VerdictOf(r.s("state"))
+		if !ok {
+			continue
+		}
+		d.Reviews = append(d.Reviews, ReviewSummary{
+			ID:          id,
+			Author:      who,
+			Verdict:     v,
+			Body:        shortText(r.s("body"), MaxText),
+			SubmittedAt: r.s("submittedAt"),
+			Commit:      githubSHA(r["commit"]),
+			Comments:    r.o("comments").n("totalCount"),
+		})
+		if who != d.Author {
+			d.setReviewer(who, v)
+		}
+	}
+	for _, r := range p.nodes("reviewRequests") {
+		d.setReviewer(reviewerName(r.o("requestedReviewer")), "requested")
+	}
+	for _, c := range p.nodes("comments") {
+		if c.n("databaseId") > 0 {
+			d.Comments = append(d.Comments, ConversationComment(githubComment(c)))
+		}
+	}
+	d.Timeline = githubTimeline(p.nodes("timelineItems"), d.Author)
+	return d, true
 }
 
 // IsBaseMerge reports whether a commit's subject says it merged the base branch in.
 func IsBaseMerge(subject, base string) bool {
-	// not ported
-	return false
+	s, ok := strings.CutPrefix(subject, "Merge ")
+	if !ok {
+		return false
+	}
+	s = strings.TrimPrefix(s, "remote-tracking ")
+	s, ok = strings.CutPrefix(s, "branch '")
+	if !ok {
+		return false
+	}
+	name, _, ok := strings.Cut(s, "'")
+	prefix, tail, slash := strings.Cut(name, "/")
+	return ok && (name == base || slash && prefix != "" && tail == base)
 }
 
 // ActivityOf reads the signed-in user's part in a pull request, and what others did, from a node of the list query.
 func ActivityOf(node json.RawMessage, viewer, baseRef string) PullActivity {
-	// not ported
-	return PullActivity{}
+	return githubActivity(obj(node), viewer, baseRef)
 }
 
 // ParseReviewAction checks what the UI asks a review to do; ok is false for anything malformed.
 func ParseReviewAction(raw json.RawMessage) (ReviewAction, bool) {
-	// not ported
-	return ReviewAction{}, false
+	r := obj(raw)
+	a := ReviewAction{Kind: ReviewActionKind(r.s("kind"))}
+	var ok bool
+	switch a.Kind {
+	case "comment":
+		a.Comment = parseDraft(r.o("comment"))
+		a.Commit = fullSHA(r.s("commit"))
+		ok = a.Comment != nil && a.Commit != ""
+	case "reply":
+		a.ThreadID = r.s("threadId")
+		a.Body = commentBody(r)
+		a.CommentID = r.n("commentId")
+		ok = positiveID(r["commentId"]) != nil && threadID.MatchString(a.ThreadID) && a.Body != ""
+	case "resolve":
+		a.ThreadID = r.s("threadId")
+		a.Resolved, ok = r["resolved"].(bool)
+		ok = ok && threadID.MatchString(a.ThreadID)
+	case "viewed":
+		a.Path = r.s("path")
+		a.Viewed, ok = r["viewed"].(bool)
+		ok = ok && IsSafePath(a.Path)
+	case "conversation":
+		a.Body = commentBody(r)
+		ok = a.Body != ""
+	case "submit":
+		a.Commit = fullSHA(r.s("commit"))
+		a.Event = ReviewEvent(r.s("event"))
+		a.Body, ok = r["body"].(string)
+		comments := array(r["comments"])
+		if !ok || a.Commit == "" || shortText(a.Body, MaxComment) != a.Body || comments == nil || len(comments) > MaxDrafts || ReviewEvents[a.Event] == "" {
+			return ReviewAction{}, false
+		}
+		a.Comments = []DraftComment{}
+		for _, c := range comments {
+			draft := parseDraft(obj(c))
+			if draft == nil {
+				return ReviewAction{}, false
+			}
+			a.Comments = append(a.Comments, *draft)
+		}
+		ok = a.Event == "approve" || strings.TrimSpace(a.Body) != "" || len(comments) > 0
+	}
+	if !ok {
+		return ReviewAction{}, false
+	}
+	return a, true
 }
 
 // ParsePullNotice cleans a notification the UI asks for; ok is false for a malformed one.
 func ParsePullNotice(raw json.RawMessage) (PullNotice, bool) {
-	// not ported
-	return PullNotice{}, false
+	r := obj(raw)
+	open := PullNoticeOpen(r.s("open"))
+	if positiveID(r["number"]) == nil || strings.TrimSpace(r.s("title")) == "" || !(open == "review" || open == "conversation" || open == "inbox") {
+		return PullNotice{}, false
+	}
+	return PullNotice{Number: r.n("number"), Open: open, Title: noticeText(r.s("title"), 120), Subtitle: noticeText(r.s("subtitle"), 160), Body: noticeText(r.s("body"), 300)}, true
 }
 
 // RangeDiffSame reports whether git range-diff output says every commit is the same.
 func RangeDiffSame(output string) bool {
-	// not ported
-	return false
+	found := false
+	for line := range strings.SplitSeq(output, "\n") {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		if !sameRange.MatchString(line) {
+			return false
+		}
+		found = true
+	}
+	return found
 }
 
 // RangeDiffChanged counts the commits git range-diff output says changed, were added or removed.
 func RangeDiffChanged(output string) int {
-	// not ported
-	return 0
+	n := 0
+	for line := range strings.SplitSeq(output, "\n") {
+		if changedRange.MatchString(line) {
+			n++
+		}
+	}
+	return n
 }

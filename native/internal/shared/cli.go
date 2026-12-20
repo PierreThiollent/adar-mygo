@@ -1,5 +1,9 @@
 package shared
 
+import (
+	"strings"
+)
+
 // CliStatus says whether the adar command is installed.
 type CliStatus struct {
 	// Available: the script exists in this build (false in the browser dev bridge or a broken bundle).
@@ -51,6 +55,11 @@ const OpenRepoFlag = "--open-repo="
 // ParseOpenRepoArgs returns the folders requested on a command line: only explicit --open-repo=<absolute path>
 // arguments are honoured, once each.
 func ParseOpenRepoArgs(argv []string) []string {
-	// not ported
-	return nil
+	var paths []string
+	for _, arg := range argv {
+		if p, ok := strings.CutPrefix(arg, OpenRepoFlag); ok && absoluteArg.MatchString(p) {
+			paths = append(paths, p)
+		}
+	}
+	return uniqueNames(paths)
 }
