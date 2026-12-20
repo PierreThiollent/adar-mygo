@@ -7,6 +7,8 @@ import "github.com/PierreThiollent/adar-mygo/native/internal/shared"
 type repoTab struct {
 	// Path is the repository's root.
 	Path    string
+	Name    string
+	Status  *shared.WorkingStatus
 	Info    *shared.RepoInfo
 	Commits []shared.Commit
 	Refs    *shared.RefsResult
