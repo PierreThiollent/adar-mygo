@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"time"
 
 	"github.com/PierreThiollent/adar-mygo/native/internal/backend"
 	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
@@ -52,6 +53,11 @@ type app struct {
 	center *ui.Signal[map[string]*shared.DiffTarget]
 	// columns are the widths of the graph's columns.
 	columns *ui.Signal[columnWidths]
+	// fetchedAt is when each repository was fetched last, and fetching whether a fetch runs.
+	fetchedAt *ui.Signal[map[string]time.Time]
+	fetching  map[string]bool
+	// now is the time, a minute at most behind.
+	now *ui.Signal[time.Time]
 	// question is the question the window asks, nil for none.
 	question *ui.Signal[*question]
 	// fileView shows the right panel's files as paths or as a tree.
@@ -118,6 +124,9 @@ func newApp(b *backend.Backend) *app {
 		identityOpen:      ui.NewSignal[*string](nil),
 		fileView:          ui.NewSignal(detailsPath),
 		question:          ui.NewSignal[*question](nil),
+		fetchedAt:         ui.NewSignalFunc(map[string]time.Time{}, deepEqual[map[string]time.Time]),
+		fetching:          map[string]bool{},
+		now:               ui.NewSignal(time.Now()),
 		columns:           ui.NewSignalFunc(defaultWidths, deepEqual[columnWidths]),
 		center:            ui.NewSignalFunc(map[string]*shared.DiffTarget{}, deepEqual[map[string]*shared.DiffTarget]),
 		drafts:            ui.NewSignalFunc(map[string]commitDraft{}, deepEqual[map[string]commitDraft]),

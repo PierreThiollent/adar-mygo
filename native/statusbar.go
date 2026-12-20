@@ -28,10 +28,16 @@ func (a *app) statusBar() {
 		})
 		ui.Row().Style(s.NoShrink(true), s.Align(s.Center), s.Gap(14)).Children(func() {
 			ui.Show(func() bool { _, ok := a.activeTab(); return ok }, func() {
-				// Fetching comes with feature 4: until then no repository has been fetched by Adar.
 				ui.Row().Style(statusItem).Children(func() {
 					ui.Icon(icon("cloud")).Style(s.Width(12), s.Height(12))
-					ui.Text("not fetched yet")
+					ui.Text(func() string {
+						t, _ := a.activeTab()
+						at, ok := a.fetchedAt.Get()[t.Path]
+						if !ok {
+							return "not fetched yet"
+						}
+						return "fetched " + relativeTime(at.Unix(), a.now.Get().Unix())
+					})
 				})
 				ui.Row().Style(statusItem).Children(func() {
 					ui.Box().Style(s.Width(7), s.Height(7), s.Radius(4), s.Background(tk.Accent))

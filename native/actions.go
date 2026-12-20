@@ -128,8 +128,6 @@ func (a *app) StartInteractiveRebase(repo, base string) { a.later("Interactive r
 func (a *app) EditMessage(repo, sha string)             { a.later("Editing a commit message") }
 func (a *app) Merge(repo, name string)                  { a.later("Merge") }
 func (a *app) Rebase(repo, onto string)                 { a.later("Rebase") }
-func (a *app) Pull(repo string)                         { a.later("Pull") }
-func (a *app) Push(repo, branch string)                 { a.later("Push") }
 func (a *app) ApplyStash(repo string, index int)        { a.later("Applying a stash") }
 func (a *app) PopStash(repo string, index int)          { a.later("Popping a stash") }
 func (a *app) DropStash(repo string, index int)         { a.later("Deleting a stash") }
@@ -144,8 +142,6 @@ func (a *app) NewWorktree(repo, branch string)          { a.later("Worktrees") }
 func (a *app) CleanUpBranches(repo string)              { a.later("Cleaning up branches") }
 func (a *app) KeptBranches(repo string)                 { a.later("Cleaning up branches") }
 func (a *app) RecoverLostCommits(repo string)           { a.later("Recovering lost commits") }
-func (a *app) FetchRemote(repo, name string)            { a.later("Fetch") }
-func (a *app) FetchAll(repo string)                     { a.later("Fetch") }
 func (a *app) OpenURL(url string)                       { a.later("Opening links") }
 func (a *app) UpdateSubmodules(repo string)             { a.later("Updating submodules") }
 

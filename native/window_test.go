@@ -673,6 +673,64 @@ func TestWindow(t *testing.T) {
 		}
 	})
 
+	t.Run("pushes and pulls from the toolbar", func(t *testing.T) {
+		parent := t.TempDir()
+		mustGit := func(dir string, args ...string) {
+			t.Helper()
+			if out, err := runTestGit(dir, args...); err != nil {
+				t.Fatalf("git %v: %v %s", args, err, out)
+			}
+		}
+		commit := func(dir, file, message string) {
+			t.Helper()
+			if err := os.WriteFile(filepath.Join(dir, file), []byte(message+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			mustGit(dir, "add", file)
+			mustGit(dir, "-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-q", "-m", message)
+		}
+		mustGit(parent, "init", "-q", "--bare", "-b", "main", "origin.git")
+		mustGit(parent, "clone", "-q", "origin.git", "work")
+		mustGit(parent, "clone", "-q", "origin.git", "other")
+		work, other := filepath.Join(parent, "work"), filepath.Join(parent, "other")
+		commit(work, "a.txt", "first")
+		mustGit(work, "push", "-q", "-u", "origin", "main")
+		commit(work, "b.txt", "second")
+		a, _ := newTestApp(t, map[string]string{
+			"trusted.json":  `{"version":1,"repos":["` + work + `"]}`,
+			"settings.json": `{"openTabs":["` + work + `"],"activeTab":"` + work + `"}`,
+		})
+		tt := ui.NewTester(a.view, 1440, 900)
+		for range 5 {
+			tt.Frame()
+		}
+		if err := tt.Click("Push"); err != nil {
+			t.Fatal(err)
+		}
+		for range 3 {
+			tt.Frame()
+		}
+		if out, _ := runTestGit(parent+"/origin.git", "log", "-1", "--format=%s", "main"); strings.TrimSpace(out) != "second" {
+			t.Errorf("origin's main at %q", out)
+		}
+		// Someone else pushes; Pull brings it in.
+		mustGit(other, "pull", "-q")
+		commit(other, "c.txt", "third")
+		mustGit(other, "push", "-q")
+		if err := tt.Click("Pull"); err != nil {
+			t.Fatal(err)
+		}
+		for range 3 {
+			tt.Frame()
+		}
+		if out, _ := runTestGit(work, "log", "-1", "--format=%s"); strings.TrimSpace(out) != "third" {
+			t.Errorf("work at %q", out)
+		}
+		if !slices.ContainsFunc(tt.Texts(), func(s string) bool { return strings.HasPrefix(s, "fetched ") }) {
+			t.Errorf("status bar %q", tt.Texts())
+		}
+	})
+
 	t.Run("reads the next pages of the log as they come into view", func(t *testing.T) {
 		demo := os.Getenv("ADAR_DEMO_REPO")
 		if demo == "" {
