@@ -112,6 +112,17 @@ func TestWindow(t *testing.T) {
 		if tt.HasText("Close api") {
 			t.Error("a collapsed group shows a tab not active")
 		}
+		// Dropped on the right half of the group's first tab, landing joins the group there.
+		a.toggleGroup("g1")
+		a.dropTab(repos[2], repos[0], true)
+		tt.Frame()
+		var order []string
+		for _, tab := range a.tabs.Peek() {
+			order = append(order, filepath.Base(tab.Path))
+		}
+		if g := a.settings.Peek().TabGroups; len(g) != 1 || len(g[0].Repos) != 3 || strings.Join(order, " ") != "api landing app" {
+			t.Errorf("order %q, groups %+v", order, g)
+		}
 	})
 
 	t.Run("switches branch from the toolbar's picker", func(t *testing.T) {
