@@ -314,40 +314,6 @@ func (b *Backend) PruneWorktrees(repo string) error {
 	return errNotPorted
 }
 
-func (b *Backend) Merge(repo, ref string, opts shared.MergeOptions) (shared.OperationResult, error) {
-	var r0 shared.OperationResult
-	return r0, errNotPorted
-}
-
-func (b *Backend) Rebase(repo, onto string) (shared.OperationResult, error) {
-	var r0 shared.OperationResult
-	return r0, errNotPorted
-}
-
-func (b *Backend) CherryPick(repo string, shas []string, opts shared.CherryPickOptions) (shared.OperationResult, error) {
-	var r0 shared.OperationResult
-	return r0, errNotPorted
-}
-
-func (b *Backend) Revert(repo, sha string, opts shared.RevertOptions) (shared.OperationResult, error) {
-	var r0 shared.OperationResult
-	return r0, errNotPorted
-}
-
-func (b *Backend) ContinueOperation(repo string, opts shared.ContinueOptions) (shared.OperationResult, error) {
-	var r0 shared.OperationResult
-	return r0, errNotPorted
-}
-
-func (b *Backend) AbortOperation(repo string) error {
-	return errNotPorted
-}
-
-func (b *Backend) SkipOperation(repo string) (shared.OperationResult, error) {
-	var r0 shared.OperationResult
-	return r0, errNotPorted
-}
-
 func (b *Backend) RewordInfo(repo, sha string) (shared.RewordInfo, error) {
 	var r0 shared.RewordInfo
 	return r0, errNotPorted
@@ -355,52 +321,6 @@ func (b *Backend) RewordInfo(repo, sha string) (shared.RewordInfo, error) {
 
 func (b *Backend) RewordCommit(repo, sha, message string) (shared.RewordResult, error) {
 	var r0 shared.RewordResult
-	return r0, errNotPorted
-}
-
-func (b *Backend) RebaseCommits(repo, base string) ([]shared.Commit, error) {
-	var r0 []shared.Commit
-	return r0, errNotPorted
-}
-
-func (b *Backend) RebaseMergeCount(repo, base string) (int, error) {
-	var r0 int
-	return r0, errNotPorted
-}
-
-func (b *Backend) InteractiveRebase(repo, base string, todo []shared.RebaseTodoItem, opts shared.InteractiveRebaseOptions) (shared.OperationResult, error) {
-	var r0 shared.OperationResult
-	return r0, errNotPorted
-}
-
-func (b *Backend) ConflictVersions(repo, path string) (shared.ConflictVersions, error) {
-	var r0 shared.ConflictVersions
-	return r0, errNotPorted
-}
-
-func (b *Backend) ResolveConflict(repo, path string, resolution shared.ConflictResolution) error {
-	return errNotPorted
-}
-
-func (b *Backend) MarkResolved(repo string, paths []string) error {
-	return errNotPorted
-}
-
-func (b *Backend) StashSave(repo string, opts shared.StashSaveOptions) error {
-	return errNotPorted
-}
-
-func (b *Backend) StashApply(repo string, index int, opts shared.StashApplyOptions) (shared.OperationResult, error) {
-	var r0 shared.OperationResult
-	return r0, errNotPorted
-}
-
-func (b *Backend) StashDrop(repo string, index int) error {
-	return errNotPorted
-}
-
-func (b *Backend) StashDetails(repo string, index int) (shared.CommitDetails, error) {
-	var r0 shared.CommitDetails
 	return r0, errNotPorted
 }
 

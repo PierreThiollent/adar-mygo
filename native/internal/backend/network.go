@@ -116,16 +116,23 @@ func combinedOutput(r gitrun.Result) string {
 }
 
 // finishOperation reads what a command that can stop on conflicts left: done, stopped on conflicts or still in
-// progress (one of family), or failed.
-func (b *Backend) finishOperation(repo string, args []string, r gitrun.Result, family []shared.RepoOperationState) (shared.OperationResult, error) {
-	if r.Code >= 128 {
+// progress (one of family), or failed. extra, when given, goes before git's output in the message.
+func (b *Backend) finishOperation(repo string, args []string, r gitrun.Result, family []shared.RepoOperationState, extra ...string) (shared.OperationResult, error) {
+	// git am reports a patch that does not apply with exit 128, but stays in progress.
+	if r.Code >= 128 && !(slices.Contains(family, shared.RepoOperationStateAm) && b.repoState(repo) == shared.RepoOperationStateAm) {
 		return shared.OperationResult{}, reclassifyDirty(gitrun.GitError(gitrun.CommandDisplay(args), r))
 	}
 	conflicts, state := b.conflictedPaths(repo), b.repoState(repo)
 	if conflicts == nil {
 		conflicts = []string{}
 	}
-	out := shared.OperationResult{Conflicts: conflicts, Message: combinedOutput(r), State: state}
+	var parts []string
+	for _, p := range append(extra, combinedOutput(r)) {
+		if p != "" {
+			parts = append(parts, p)
+		}
+	}
+	out := shared.OperationResult{Conflicts: conflicts, Message: strings.Join(parts, "\n"), State: state}
 	inProgress := slices.Contains(family, state)
 	switch {
 	case r.Code == 0:

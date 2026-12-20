@@ -185,6 +185,17 @@ func (b *Backend) readHead(repo string) shared.HeadInfo {
 
 // operationState is the operation in progress (merge, rebase, cherry-pick…), from the files in the git dir.
 func operationState(gitDir string) shared.RepoOperationState {
+	state := readOperationState(gitDir)
+	if state != shared.RepoOperationStateRebase && state != shared.RepoOperationStateRebaseInteractive {
+		// A marker left by an interactive rebase that ended outside Adar would make the next plain rebase look
+		// interactive.
+		os.Remove(filepath.Join(gitDir, interactiveRebaseMarker)) // best effort: usually there is none
+	}
+	return state
+}
+
+// readOperationState tells the operation in progress from the files git keeps in the git dir.
+func readOperationState(gitDir string) shared.RepoOperationState {
 	has := func(p string) bool {
 		_, err := os.Stat(filepath.Join(gitDir, filepath.FromSlash(p)))
 		return err == nil
