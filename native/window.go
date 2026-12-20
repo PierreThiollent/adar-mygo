@@ -46,6 +46,8 @@ func (a *app) view() {
 	a.questionDialog()
 	a.cleanupDialog()
 	a.keptDialog()
+	a.remotesDialog()
+	a.addRemoteDialog()
 	a.credentialDialog()
 }
 

@@ -673,7 +673,7 @@ func (a *app) cleanupDialog() {
 			if nothing() {
 				w = 460
 			}
-			return s.Of(s.Width(w), s.Gap(14), s.MaxHeight(760))
+			return s.Of(s.Width(w), s.MaxWidth(w), s.Gap(14), s.MaxHeight(760))
 		}))
 		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 			ui.Icon(icon("brush-cleaning")).Style(s.Width(16), s.Height(16))
