@@ -143,10 +143,11 @@ func (a *app) generalSettings() {
 			ui.Segmented(zoom, "90%", "100%", "110%", "125%").OnChange(func() { a.update(map[string]any{"zoom": zoomChoices[zoom.Peek()]}) })
 		})
 		settingRow("Dates", "How commit dates are shown in the graph and details.", false, func() {
-			format := ui.NewSignal(0)
+			initial := 0
 			if a.settings.Peek().DateFormat == shared.DateAbsolute {
-				format.Set(1)
+				initial = 1
 			}
+			format := ui.NewSignal(initial)
 			ui.Segmented(format, "3 hours ago", "Oct 19, 11:24").OnChange(func() {
 				a.update(map[string]any{"dateFormat": []string{"relative", "absolute"}[format.Peek()]})
 			})
