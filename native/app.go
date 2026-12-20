@@ -1,0 +1,224 @@
+package main
+
+// The app's state: what the window shows lives in signals, loaded from the backend and changed by the user's
+// actions (src/renderer/src/store/appStore.ts).
+
+import (
+	"errors"
+	"path/filepath"
+	"reflect"
+	"slices"
+
+	"github.com/PierreThiollent/adar-mygo/native/internal/backend"
+	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
+	"github.com/egoist/mygo/ui"
+)
+
+// openTab is an open repository's tab.
+type openTab struct {
+	Path string
+	Info shared.RepoInfo
+}
+
+// app is Adar's window state.
+type app struct {
+	b *backend.Backend
+
+	settings *ui.Signal[shared.AppSettings]
+	recent   *ui.Signal[[]shared.RecentRepo]
+	info     *ui.Signal[shared.AppInfo]
+	identity *ui.Signal[*shared.Identity]
+	// tabs are the open repositories, in the tab bar's order; active is the path of the one shown ("" for the
+	// welcome screen).
+	tabs   *ui.Signal[[]openTab]
+	active *ui.Signal[string]
+	// opening is the path being opened, "" when none.
+	opening *ui.Signal[string]
+	// untrusted is the repository waiting for the user to trust it, with what its config runs.
+	untrusted *ui.Signal[*untrustedRepo]
+	// run runs work off the window's thread and done back on it (a goroutine and Context.Post; synchronous in
+	// tests).
+	run func(work func(), done func())
+}
+
+// untrustedRepo is a repository the trust gate held back.
+type untrustedRepo struct {
+	Path    string
+	Message string
+	Details []string
+}
+
+func deepEqual[T any](a, b T) bool { return reflect.DeepEqual(a, b) }
+
+// newApp is the state of a window over b, empty until load.
+func newApp(b *backend.Backend) *app {
+	return &app{
+		b:         b,
+		settings:  ui.NewSignalFunc(shared.DefaultSettings, deepEqual[shared.AppSettings]),
+		recent:    ui.NewSignalFunc([]shared.RecentRepo(nil), deepEqual[[]shared.RecentRepo]),
+		info:      ui.NewSignalFunc(shared.AppInfo{}, deepEqual[shared.AppInfo]),
+		identity:  ui.NewSignal[*shared.Identity](nil),
+		tabs:      ui.NewSignalFunc([]openTab(nil), deepEqual[[]openTab]),
+		active:    ui.NewSignal(""),
+		opening:   ui.NewSignal(""),
+		untrusted: ui.NewSignal[*untrustedRepo](nil),
+		run:       func(work func(), done func()) { work(); done() },
+	}
+}
+
+// load reads the settings, the recent repositories, the app's info and the identity, and reopens the tabs
+// open when Adar last quit. It blocks: call it off the window's thread, or before the window opens.
+func (a *app) load() {
+	if s, err := a.b.Settings(); err == nil {
+		a.settings.Set(s)
+	}
+	a.refreshRecent()
+	if info, err := a.b.AppInfo(); err == nil {
+		a.info.Set(info)
+	}
+	if id, err := a.b.Identity(""); err == nil {
+		a.identity.Set(&id)
+	}
+	s := a.settings.Peek()
+	var tabs []openTab
+	for _, p := range s.OpenTabs {
+		// A repository gone or no longer trusted stays closed.
+		if info, err := a.b.OpenRepo(p); err == nil && !slices.ContainsFunc(tabs, func(t openTab) bool { return t.Path == info.Path }) {
+			tabs = append(tabs, openTab{Path: info.Path, Info: info})
+		}
+	}
+	a.tabs.Set(tabs)
+	if s.ActiveTab != nil && slices.ContainsFunc(tabs, func(t openTab) bool { return t.Path == *s.ActiveTab }) {
+		a.active.Set(*s.ActiveTab)
+	} else if len(tabs) > 0 {
+		a.active.Set(tabs[0].Path)
+	}
+}
+
+func (a *app) refreshRecent() {
+	if r, err := a.b.RecentRepos(); err == nil {
+		a.recent.Set(r)
+	}
+}
+
+// saveTabs keeps the open tabs and the active one in the settings.
+func (a *app) saveTabs() {
+	var paths []string
+	for _, t := range a.tabs.Peek() {
+		paths = append(paths, t.Path)
+	}
+	active := a.active.Peek()
+	patch := map[string]any{"openTabs": append([]string{}, paths...), "activeTab": nil}
+	if active != "" {
+		patch["activeTab"] = active
+	}
+	if s, err := a.b.UpdateSettings(patch); err == nil {
+		a.settings.Set(s)
+	}
+}
+
+// openRepo opens the repository at path in a tab, or shows its tab when it is open; an untrusted one asks the
+// user first.
+func (a *app) openRepo(path string) {
+	if a.opening.Peek() != "" {
+		return
+	}
+	a.opening.Set(path)
+	var (
+		info shared.RepoInfo
+		err  error
+	)
+	a.run(func() { info, err = a.b.OpenRepo(path) }, func() {
+		a.opening.Set("")
+		var e *shared.AdarError
+		if errors.As(err, &e) && e.Code == shared.CodeUntrustedRepo {
+			a.untrusted.Set(&untrustedRepo{Path: path, Message: e.Message, Details: e.Details})
+			return
+		}
+		if err != nil {
+			a.toast(shared.DescribeError(err))
+			return
+		}
+		a.showTab(info)
+		a.refreshRecent()
+	})
+}
+
+// trustAndOpen trusts the repository the gate held back, then opens it.
+func (a *app) trustAndOpen() {
+	u := a.untrusted.Peek()
+	a.untrusted.Set(nil)
+	if u == nil {
+		return
+	}
+	var err error
+	a.run(func() { err = a.b.TrustRepo(u.Path) }, func() {
+		if err != nil {
+			a.toast(shared.DescribeError(err))
+			return
+		}
+		a.openRepo(u.Path)
+	})
+}
+
+// showTab adds a tab for info (or keeps its tab) and shows it.
+func (a *app) showTab(info shared.RepoInfo) {
+	tabs := slices.Clone(a.tabs.Peek())
+	if i := slices.IndexFunc(tabs, func(t openTab) bool { return t.Path == info.Path }); i >= 0 {
+		tabs[i].Info = info
+	} else {
+		tabs = append(tabs, openTab{Path: info.Path, Info: info})
+	}
+	a.tabs.Set(tabs)
+	a.active.Set(info.Path)
+	a.saveTabs()
+}
+
+// closeTab closes the tab of path; the one beside it shows when it was active.
+func (a *app) closeTab(path string) {
+	tabs := slices.Clone(a.tabs.Peek())
+	i := slices.IndexFunc(tabs, func(t openTab) bool { return t.Path == path })
+	if i < 0 {
+		return
+	}
+	tabs = slices.Delete(tabs, i, i+1)
+	a.tabs.Set(tabs)
+	if a.active.Peek() == path {
+		next := ""
+		if len(tabs) > 0 {
+			next = tabs[min(i, len(tabs)-1)].Path
+		}
+		a.active.Set(next)
+	}
+	a.b.CloseRepo(path)
+	a.saveTabs()
+}
+
+// removeRecent forgets a recent repository.
+func (a *app) removeRecent(path string) {
+	if err := a.b.RemoveRecentRepo(path); err != nil {
+		a.toast(shared.DescribeError(err))
+	}
+	a.refreshRecent()
+}
+
+// activeTab is the tab shown, following the choice; ok is false on the welcome screen.
+func (a *app) activeTab() (openTab, bool) {
+	p := a.active.Get()
+	for _, t := range a.tabs.Get() {
+		if t.Path == p {
+			return t, true
+		}
+	}
+	return openTab{}, false
+}
+
+// toast shows a message at the bottom of the window.
+func (a *app) toast(message string) {
+	if c := ui.Current(); c != nil {
+		c.Toast(message)
+	}
+}
+
+// repoName is the name a repository shows under.
+func repoName(path string) string { return filepath.Base(path) }

@@ -628,6 +628,11 @@ func leadingDigits(s string) string {
 	return s[:i]
 }
 
+// PickDirectory asks the user for a folder; "" when they cancel.
+func (b *Backend) PickDirectory(opts shared.PickDirectoryOptions) (string, error) {
+	return b.opts.Platform.PickDirectory(opts)
+}
+
 // AppInfo reports the running Adar, the system and git's version.
 func (b *Backend) AppInfo() (shared.AppInfo, error) {
 	home, _ := os.UserHomeDir()

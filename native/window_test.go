@@ -1,0 +1,120 @@
+package main
+
+import (
+	"image/png"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/PierreThiollent/adar-mygo/native/internal/backend"
+	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
+	"github.com/egoist/mygo/ui"
+)
+
+// testPlatform picks nothing.
+type testPlatform struct{ picked string }
+
+func (p *testPlatform) PickDirectory(shared.PickDirectoryOptions) (string, error) {
+	return p.picked, nil
+}
+func (*testPlatform) OpenExternal(string) error                       { return nil }
+func (*testPlatform) ShowInFolder(string) error                       { return nil }
+func (*testPlatform) PickFile(backend.PickFileDialog) (string, error) { return "", nil }
+func (*testPlatform) PickSaveFile(string) (string, error)             { return "", nil }
+
+// newTestApp is an app over a backend of its own, its user data seeded with files (name → content).
+func newTestApp(t *testing.T, files map[string]string) (*app, *testPlatform) {
+	t.Helper()
+	dir := t.TempDir()
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p := &testPlatform{}
+	b := backend.New(backend.Options{UserDataDir: dir, AppVersion: "0.9.0", Platform: p, Emit: func(shared.AdarEvent) {}})
+	t.Cleanup(func() { b.Close() })
+	a := newApp(b)
+	a.load()
+	return a, p
+}
+
+// shot writes what the tester shows to ADAR_SHOTS/name.png when ADAR_SHOTS is set (to look at it).
+func shot(t *testing.T, tt *ui.Tester, name string) {
+	t.Helper()
+	dir := os.Getenv("ADAR_SHOTS")
+	if dir == "" {
+		return
+	}
+	tt.Frame()
+	f, err := os.Create(filepath.Join(dir, name+".png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if err := png.Encode(f, tt.Image()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWindow(t *testing.T) {
+	// Without a text engine (a server with no Pango), the tester draws in its own font.
+	if err := registerFonts(); err != nil {
+		t.Log(err)
+	}
+
+	t.Run("shows the welcome screen with the recent repositories", func(t *testing.T) {
+		a, _ := newTestApp(t, map[string]string{
+			"recents.json": `[{"path":"/Users/me/Projects/demo","name":"demo","lastOpened":1700000000000},{"path":"/Users/me/work/api","name":"api","lastOpened":1690000000000}]`,
+		})
+		tt := ui.NewTester(a.view, 1440, 900)
+		shot(t, tt, "welcome")
+		for _, text := range []string{"adar", "Open a repository", "Clone a repository", "RECENT REPOSITORIES", "demo", "api"} {
+			if !tt.HasText(text) {
+				t.Errorf("no %q in %q", text, tt.Texts())
+			}
+		}
+		if u := tt.Untracked(); len(u) > 0 {
+			t.Errorf("signals read outside bindings at %v", u)
+		}
+	})
+
+	t.Run("opens a repository in a tab, with its toolbar and status bar", func(t *testing.T) {
+		repo := t.TempDir()
+		for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"-c", "user.name=A", "-c", "user.email=a@x", "commit", "-q", "--allow-empty", "-m", "first"}} {
+			if _, err := runTestGit(repo, args...); err != nil {
+				t.Fatal(err)
+			}
+		}
+		a, p := newTestApp(t, nil)
+		p.picked = repo
+		tt := ui.NewTester(a.view, 1440, 900)
+		if err := tt.Click("Open a repository"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		shot(t, tt, "repo")
+		real, _ := filepath.EvalSymlinks(repo)
+		if got := a.active.Peek(); got != real && got != repo {
+			t.Fatalf("active %q, want %q", got, repo)
+		}
+		for _, text := range []string{"REPOSITORY", "BRANCH", "main", "Pull", "Push"} {
+			if !tt.HasText(text) {
+				t.Errorf("no %q in %q", text, tt.Texts())
+			}
+		}
+		s := a.settings.Peek()
+		if len(s.OpenTabs) != 1 || s.ActiveTab == nil || !strings.HasSuffix(*s.ActiveTab, filepath.Base(repo)) {
+			t.Errorf("tabs kept %+v, active %v", s.OpenTabs, s.ActiveTab)
+		}
+		// Closing the tab shows the welcome screen again.
+		if err := tt.Click("Close " + filepath.Base(repo)); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if a.active.Peek() != "" || !tt.HasText("Open a repository") {
+			t.Errorf("active %q after closing", a.active.Peek())
+		}
+	})
+}

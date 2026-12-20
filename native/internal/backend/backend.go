@@ -68,11 +68,6 @@ func (b *Backend) Close() error {
 	return nil
 }
 
-func (b *Backend) PickDirectory(opts shared.PickDirectoryOptions) (string, error) {
-	var r0 string
-	return r0, errNotPorted
-}
-
 func (b *Backend) WSLHomeFolder() (string, error) {
 	var r0 string
 	return r0, errNotPorted

@@ -3,5 +3,66 @@
 // The renderer's models (src/renderer) live here as flat files by subject, each beside its _test.go.
 package main
 
-// main is not ported: the window comes with feature 1.
-func main() {}
+import (
+	"log"
+	"os"
+	"path/filepath"
+
+	"github.com/PierreThiollent/adar-mygo/native/internal/backend"
+	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+)
+
+// version is Adar's version, set by the build.
+var version = "0.0.0-dev"
+
+func main() {
+	if err := registerFonts(); err != nil {
+		log.Fatal(err)
+	}
+	dir, err := userDataDir()
+	if err != nil {
+		log.Fatal(err)
+	}
+	b := backend.New(backend.Options{UserDataDir: dir, AppVersion: version, Platform: &platform{}, Emit: func(shared.AdarEvent) {}})
+	defer b.Close()
+	a := newApp(b)
+	a.load()
+	mygo.App.WhenReady(func() {
+		mygo.NewWindow(mygo.WindowOptions{
+			Title:         "Adar",
+			Width:         1440,
+			Height:        900,
+			MinWidth:      900,
+			MinHeight:     560,
+			StateKey:      "main",
+			TitleBarStyle: mygo.TitleBarHidden,
+			Content: ui.View(func() {
+				c := ui.Current()
+				a.run = func(work func(), done func()) {
+					go func() {
+						work()
+						c.Post(done)
+					}()
+				}
+				a.view()
+			}),
+		})
+	})
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// userDataDir is where Adar keeps its settings: the Electron version's folder, so both read the same files.
+func userDataDir() (string, error) {
+	if d := os.Getenv("ADAR_USER_DATA"); d != "" {
+		return d, nil
+	}
+	base, err := os.UserConfigDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(base, "Adar"), nil
+}
