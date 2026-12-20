@@ -314,16 +314,6 @@ func (b *Backend) PruneWorktrees(repo string) error {
 	return errNotPorted
 }
 
-func (b *Backend) RewordInfo(repo, sha string) (shared.RewordInfo, error) {
-	var r0 shared.RewordInfo
-	return r0, errNotPorted
-}
-
-func (b *Backend) RewordCommit(repo, sha, message string) (shared.RewordResult, error) {
-	var r0 shared.RewordResult
-	return r0, errNotPorted
-}
-
 func (b *Backend) UpdateSubmodules(repo string, opts shared.SubmoduleOptions) error {
 	return errNotPorted
 }
