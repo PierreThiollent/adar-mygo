@@ -60,15 +60,14 @@ func (a *app) loadDetails(repo, sha string) {
 }
 
 var (
-	detPanel  = s.Of(s.Height(s.Fill), s.NoShrink(true), s.Background(tk.Bg1), s.BorderWidth(0, 0, 0, 1), s.BorderColor(tk.Border))
+	detPanel  = s.Of(s.Height(s.Fill), s.NoShrink(true), s.Background(tk.Bg1))
 	detHeader = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8), s.Height(panelHeadH), s.NoShrink(true), s.Padding(0, 12), s.BorderWidth(0, 0, 1, 0), s.BorderColor(tk.Border), s.FontSize(fsSM))
 	detLabel  = s.Of(s.FontSize(fsXS), s.FontWeight(s.Semibold), s.LetterSpacing(0.6), s.TextColor(tk.Text3))
 )
 
 // rightPanel shows what is selected in the active repository's graph.
 func (a *app) rightPanel() {
-	width := ui.NewMemo(func() float64 { return max(280, a.settings.Get().RightPanelWidth) })
-	ui.Column().Style(detPanel, s.Dynamic(func() s.Attr { return s.Width(width.Get()) })).Children(func() {
+	ui.Column().Style(detPanel, s.Width(s.Fill)).Children(func() {
 		ui.Dynamic(func() {
 			t, ok := a.activeTab()
 			if !ok {

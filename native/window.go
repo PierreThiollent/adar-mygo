@@ -4,6 +4,9 @@ package main
 // (src/renderer/src/App.tsx).
 
 import (
+	"math"
+	"time"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -40,9 +43,24 @@ func (a *app) view() {
 // workspace shows the active repository: its toolbar and, until the graph is ported, an empty centre.
 func (a *app) workspace() {
 	a.toolbar()
-	ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Align(s.Stretch)).Children(func() {
-		a.leftPanel()
-		a.graph()
-		a.rightPanel()
-	})
+	// The panels' widths, which their dividers set, are saved a moment after they stop moving.
+	st := ui.Untrack(a.settings.Get)
+	left := ui.NewSignal(float32(max(180, st.LeftPanelWidth)))
+	right := ui.NewSignal(float32(max(280, st.RightPanelWidth)))
+	c := ui.Current()
+	var save *time.Timer
+	saveLater := func(key string, w float32) {
+		if save != nil {
+			save.Stop()
+		}
+		save = time.AfterFunc(400*time.Millisecond, func() { c.Post(func() { a.update(map[string]any{key: math.Round(float64(w))}) }) })
+	}
+	ui.Watch(left.Get, func(w, _ float32) { saveLater("leftPanelWidth", w) })
+	ui.Watch(right.Get, func(w, _ float32) { saveLater("rightPanelWidth", w) })
+	ui.Split(left, a.leftPanel, func() {
+		ui.Split(right, a.graph, a.rightPanel).Second().Reset(380).
+			Limits(ui.SplitLimits{FirstMin: 360, SecondMin: 280, SecondMax: 720}).
+			Style(s.Width(s.Fill), s.Height(s.Fill))
+	}).Reset(260).Limits(ui.SplitLimits{FirstMin: 180, FirstMax: 520, SecondMin: 640}).
+		Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
 }

@@ -20,8 +20,7 @@ var (
 // leftPanel shows the active repository's refs.
 func (a *app) leftPanel() {
 	filter := ui.NewSignal("")
-	width := ui.NewMemo(func() float64 { return max(180, a.settings.Get().LeftPanelWidth) })
-	ui.Column().Style(s.Height(s.Fill), s.NoShrink(true), s.Background(tk.Bg1), s.BorderWidth(0, 1, 0, 0), s.BorderColor(tk.Border), s.Dynamic(func() s.Attr { return s.Width(width.Get()) })).Children(func() {
+	ui.Column().Style(s.Height(s.Fill), s.NoShrink(true), s.Width(s.Fill), s.Background(tk.Bg1)).Children(func() {
 		ui.Row().Style(s.Padding(8), s.BorderWidth(0, 0, 1, 0), s.BorderColor(tk.Border)).Children(func() {
 			ui.Row().Style(s.Align(s.Center), s.Gap(6), s.Width(s.Fill), s.Height(26), s.Padding(0, 8), s.Radius(radius), s.BorderWidth(1), s.BorderColor(tk.BorderStrong), s.Background(tk.BgInput), s.TextColor(tk.Text3)).Children(func() {
 				ui.Icon(icon("search")).Style(s.Width(13), s.Height(13))
