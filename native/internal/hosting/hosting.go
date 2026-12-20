@@ -62,7 +62,9 @@ type Deps struct {
 	Glab GlabCLI
 	// GithubOAuth is the app for signing in from the browser (Adar's own when nil).
 	GithubOAuth *OAuth
-	AppVersion  string
+	// Notify shows a notification about a pull request of repo.
+	Notify     func(repo string, notice shared.PullNotice)
+	AppVersion string
 }
 
 // Service serves the hosting part of shared.API. Its methods may be called from any goroutine.
@@ -257,4 +259,10 @@ func (s *Service) PreparePullReview(repo string, number int, opts shared.Prepare
 	var r0 shared.ReviewRange
 	// not ported
 	return r0, nil
+}
+
+// NotifyPullRequest shows a notification about a pull request, cleaned first.
+func (s *Service) NotifyPullRequest(repo string, notice shared.PullNotice) error {
+	// not ported
+	return nil
 }

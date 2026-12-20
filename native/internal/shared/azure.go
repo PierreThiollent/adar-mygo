@@ -157,3 +157,15 @@ func AzureProtected(configurations json.RawMessage, repoID string) []string {
 	// not ported
 	return nil
 }
+
+// AzureReview maps Azure DevOps' answers to a review; ok is false without a pull request.
+func AzureReview(a AzureReviewAnswers) (PullReviewData, bool) {
+	// not ported
+	return PullReviewData{}, false
+}
+
+// AzureActivity is the signed-in user's part in an Azure DevOps pull request and what others did.
+func AzureActivity(threads, iterations, commits any, viewer *AzureUser, baseRef string, maxCommits int) PullActivity {
+	// not ported
+	return PullActivity{}
+}

@@ -1,6 +1,9 @@
 package shared
 
-import "regexp"
+import (
+	"encoding/json"
+	"regexp"
+)
 
 // Reviewing a pull request in Adar: what the review view shows (files viewed, line comment threads, reviews, the
 // conversation and its timeline) whatever the service, what each service lets it do (ReviewFeatures), what it can
@@ -514,3 +517,80 @@ type PullNotice struct {
 
 // reviewSHA matches a full commit id (TS: SHA).
 var reviewSHA = regexp.MustCompile(`(?i)^[0-9a-f]{40}$`)
+
+// SuggestionBlock writes a suggested change as the service reads it: lines that replace the commented ones.
+func SuggestionBlock(kind ReviewFeaturesSuggestions, lines []string) string {
+	// not ported
+	return ""
+}
+
+// DraftThread is a comment Adar wrote, as a thread of GitHub's addPullRequestReview input.
+func DraftThread(c DraftComment) map[string]any {
+	// not ported
+	return nil
+}
+
+// VerdictOf reads a review's state as GitHub names it ("APPROVED"…); ok is false for one that is no verdict.
+func VerdictOf(state string) (ReviewVerdict, bool) {
+	// not ported
+	return "", false
+}
+
+// IsSafePath reports whether p is a path inside the repository: relative, no "..", no control characters.
+func IsSafePath(p string) bool {
+	// not ported
+	return false
+}
+
+// CommitAt is a commit of a pull request, for its timeline.
+type CommitAt struct {
+	SHA, Subject, Author, At string
+}
+
+// CommitsTimeline groups commits pushed close together by the same author into one event each.
+func CommitsTimeline(commits []CommitAt) []TimelineEvent {
+	// not ported
+	return nil
+}
+
+// ReviewFromQuery maps GitHub's answer to the review query; ok is false when it holds no pull request.
+func ReviewFromQuery(data json.RawMessage) (PullReviewData, bool) {
+	// not ported
+	return PullReviewData{}, false
+}
+
+// IsBaseMerge reports whether a commit's subject says it merged the base branch in.
+func IsBaseMerge(subject, base string) bool {
+	// not ported
+	return false
+}
+
+// ActivityOf reads the signed-in user's part in a pull request, and what others did, from a node of the list query.
+func ActivityOf(node json.RawMessage, viewer, baseRef string) PullActivity {
+	// not ported
+	return PullActivity{}
+}
+
+// ParseReviewAction checks what the UI asks a review to do; ok is false for anything malformed.
+func ParseReviewAction(raw json.RawMessage) (ReviewAction, bool) {
+	// not ported
+	return ReviewAction{}, false
+}
+
+// ParsePullNotice cleans a notification the UI asks for; ok is false for a malformed one.
+func ParsePullNotice(raw json.RawMessage) (PullNotice, bool) {
+	// not ported
+	return PullNotice{}, false
+}
+
+// RangeDiffSame reports whether git range-diff output says every commit is the same.
+func RangeDiffSame(output string) bool {
+	// not ported
+	return false
+}
+
+// RangeDiffChanged counts the commits git range-diff output says changed, were added or removed.
+func RangeDiffChanged(output string) int {
+	// not ported
+	return 0
+}

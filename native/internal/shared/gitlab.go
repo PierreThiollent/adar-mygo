@@ -186,3 +186,15 @@ func GitlabProtected(v json.RawMessage) []string {
 	// not ported
 	return nil
 }
+
+// GitlabReview maps GitLab's answers to a review; ok is false without a merge request.
+func GitlabReview(a GitlabReviewAnswers) (PullReviewData, bool) {
+	// not ported
+	return PullReviewData{}, false
+}
+
+// GitlabActivity is the signed-in user's part in a merge request and what others said.
+func GitlabActivity(a GitlabActivityAnswers, viewer *GitlabUser, baseRef string) PullActivity {
+	// not ported
+	return PullActivity{}
+}

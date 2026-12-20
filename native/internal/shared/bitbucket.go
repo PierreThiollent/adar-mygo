@@ -187,3 +187,27 @@ func ServerProtected(v json.RawMessage) []string {
 	// not ported
 	return nil
 }
+
+// CloudReview maps Bitbucket Cloud's answers to a review; ok is false without a pull request.
+func CloudReview(a CloudReviewAnswers) (PullReviewData, bool) {
+	// not ported
+	return PullReviewData{}, false
+}
+
+// CloudActivity is the signed-in user's part in a Bitbucket Cloud pull request and what others did.
+func CloudActivity(activity, commitsNewestFirst []map[string]any, viewer *CloudViewer, baseRef string, maxCommits int) PullActivity {
+	// not ported
+	return PullActivity{}
+}
+
+// ServerReview maps Bitbucket Data Center's answers to a review; ok is false without a pull request.
+func ServerReview(a ServerReviewAnswers) (PullReviewData, bool) {
+	// not ported
+	return PullReviewData{}, false
+}
+
+// ServerActivity is the signed-in user's part in a Bitbucket Data Center pull request and what others did.
+func ServerActivity(activities, commitsNewestFirst []map[string]any, viewer, baseRef string, maxCommits int) PullActivity {
+	// not ported
+	return PullActivity{}
+}

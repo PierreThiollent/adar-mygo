@@ -69,9 +69,7 @@ func initRepo(t *testing.T) string {
 // commitFile writes a file, commits it and returns the commit.
 func commitFile(t *testing.T, dir, rel, content, message string) string {
 	t.Helper()
-	if err := os.WriteFile(filepath.Join(dir, rel), []byte(content), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	writeFile(t, dir, rel, content)
 	git(t, dir, "add", "--", rel)
 	git(t, dir, "commit", "-q", "-m", message)
 	return head(t, dir, "HEAD")
@@ -119,6 +117,8 @@ type fakeHTTP struct {
 	mu     sync.Mutex
 	routes map[string]route
 	calls  []call
+	// fallback answers what no route does; ok false is a 404.
+	fallback func(c call) (reply, bool)
 }
 
 func (f *fakeHTTP) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -142,8 +142,13 @@ func (f *fakeHTTP) RoundTrip(req *http.Request) (*http.Response, error) {
 	r, ok := f.routes[req.Method+" "+c.URL]
 	f.mu.Unlock()
 	rep := reply{status: 404, json: map[string]any{"message": "Not Found", "errors": []any{map[string]any{"message": "No route for " + req.Method + " " + c.URL}}}}
-	if ok {
+	switch {
+	case ok:
 		rep = r(body)
+	case f.fallback != nil:
+		if r, ok := f.fallback(c); ok {
+			rep = r
+		}
 	}
 	if rep.status == 0 {
 		rep.status = 200
@@ -461,5 +466,42 @@ func mustJSON(t *testing.T, v any) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return b
+}
+
+// writeFile writes a file of the repository, with its folders.
+func writeFile(t *testing.T, dir, rel, content string) {
+	t.Helper()
+	path := filepath.Join(dir, filepath.FromSlash(rel))
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// decode is JSON text as decoded JSON.
+func decode(t *testing.T, s string) any {
+	t.Helper()
+	var v any
+	if err := json.Unmarshal([]byte(s), &v); err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+// paths are the calls as "METHOD url", with prefix taken out of the URLs.
+func paths(calls []call, prefix string) []string {
+	out := []string{}
+	for _, c := range calls {
+		out = append(out, c.Method+" "+strings.Replace(c.URL, prefix, "", 1))
+	}
+	return out
+}
+
+// bodyOf is a call's JSON body as an object.
+func bodyOf(c call) map[string]any {
+	b, _ := c.Body.(map[string]any)
 	return b
 }
