@@ -39,6 +39,9 @@ type app struct {
 	// more says, for each open repository, whether its log has more pages, and loadingMore whether one is read.
 	more        map[string]bool
 	loadingMore map[string]bool
+	// collapsedSections and folders are what the user closed or opened in the left panel.
+	collapsedSections *ui.Signal[map[sectionID]bool]
+	folders           *ui.Signal[folderChoices]
 	// details are the commits' details read, by detailsKey.
 	details *ui.Signal[map[string]shared.CommitDetails]
 	// selected is each open repository's selection in the graph.
@@ -72,27 +75,29 @@ func deepEqual[T any](a, b T) bool { return reflect.DeepEqual(a, b) }
 // newApp is the state of a window over b, empty until load.
 func newApp(b *backend.Backend) *app {
 	return &app{
-		b:            b,
-		settings:     ui.NewSignalFunc(shared.DefaultSettings, deepEqual[shared.AppSettings]),
-		recent:       ui.NewSignalFunc([]shared.RecentRepo(nil), deepEqual[[]shared.RecentRepo]),
-		info:         ui.NewSignalFunc(shared.AppInfo{}, deepEqual[shared.AppInfo]),
-		identity:     ui.NewSignal[*shared.Identity](nil),
-		tabs:         ui.NewSignalFunc([]openTab(nil), deepEqual[[]openTab]),
-		active:       ui.NewSignal(""),
-		opening:      ui.NewSignal(""),
-		settingsOpen: ui.NewSignal(false),
-		initOpen:     ui.NewSignal(false),
-		cloneOpen:    ui.NewSignal(false),
-		lastParent:   ui.NewSignal(""),
-		progress:     ui.NewSignal(""),
-		refs:         ui.NewSignalFunc(map[string]shared.RefsResult{}, deepEqual[map[string]shared.RefsResult]),
-		logs:         ui.NewSignalFunc(map[string][]shared.Commit{}, deepEqual[map[string][]shared.Commit]),
-		selected:     ui.NewSignalFunc(map[string]selection{}, deepEqual[map[string]selection]),
-		details:      ui.NewSignalFunc(map[string]shared.CommitDetails{}, deepEqual[map[string]shared.CommitDetails]),
-		more:         map[string]bool{},
-		loadingMore:  map[string]bool{},
-		untrusted:    ui.NewSignal[*untrustedRepo](nil),
-		run:          func(work func(), done func()) { work(); done() },
+		b:                 b,
+		settings:          ui.NewSignalFunc(shared.DefaultSettings, deepEqual[shared.AppSettings]),
+		recent:            ui.NewSignalFunc([]shared.RecentRepo(nil), deepEqual[[]shared.RecentRepo]),
+		info:              ui.NewSignalFunc(shared.AppInfo{}, deepEqual[shared.AppInfo]),
+		identity:          ui.NewSignal[*shared.Identity](nil),
+		tabs:              ui.NewSignalFunc([]openTab(nil), deepEqual[[]openTab]),
+		active:            ui.NewSignal(""),
+		opening:           ui.NewSignal(""),
+		settingsOpen:      ui.NewSignal(false),
+		initOpen:          ui.NewSignal(false),
+		cloneOpen:         ui.NewSignal(false),
+		lastParent:        ui.NewSignal(""),
+		progress:          ui.NewSignal(""),
+		refs:              ui.NewSignalFunc(map[string]shared.RefsResult{}, deepEqual[map[string]shared.RefsResult]),
+		logs:              ui.NewSignalFunc(map[string][]shared.Commit{}, deepEqual[map[string][]shared.Commit]),
+		selected:          ui.NewSignalFunc(map[string]selection{}, deepEqual[map[string]selection]),
+		details:           ui.NewSignalFunc(map[string]shared.CommitDetails{}, deepEqual[map[string]shared.CommitDetails]),
+		more:              map[string]bool{},
+		collapsedSections: ui.NewSignalFunc(map[sectionID]bool{}, deepEqual[map[sectionID]bool]),
+		folders:           ui.NewSignalFunc(folderChoices(nil), deepEqual[folderChoices]),
+		loadingMore:       map[string]bool{},
+		untrusted:         ui.NewSignal[*untrustedRepo](nil),
+		run:               func(work func(), done func()) { work(); done() },
 	}
 }
 

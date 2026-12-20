@@ -1,0 +1,168 @@
+package main
+
+// The left panel (src/renderer/src/components/sidebar/LeftPanel.tsx): a filter, then the repository's local
+// branches, remotes, tags and stashes as a tree; a click selects the commit a ref points at.
+
+import (
+	"strconv"
+
+	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+var (
+	sbRow     = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(6), s.Height(24), s.Width(s.Fill), s.PaddingRight(12), s.FontSize(fsMD), s.TextColor(tk.Text1), s.Hover(s.Background(tk.Bg3)))
+	sbSection = s.Of(s.FontSize(fsXS), s.FontWeight(s.Semibold), s.LetterSpacing(0.66), s.TextColor(tk.Text2))
+	sbCount   = s.Of(s.FontSize(fsXS), s.TextColor(tk.Text3), s.Font(fontMono))
+)
+
+// leftPanel shows the active repository's refs.
+func (a *app) leftPanel() {
+	filter := ui.NewSignal("")
+	width := ui.NewMemo(func() float64 { return max(180, a.settings.Get().LeftPanelWidth) })
+	ui.Column().Style(s.Height(s.Fill), s.NoShrink(true), s.Background(tk.Bg1), s.BorderWidth(0, 1, 0, 0), s.BorderColor(tk.Border), s.Dynamic(func() s.Attr { return s.Width(width.Get()) })).Children(func() {
+		ui.Row().Style(s.Padding(8), s.BorderWidth(0, 0, 1, 0), s.BorderColor(tk.Border)).Children(func() {
+			ui.Row().Style(s.Align(s.Center), s.Gap(6), s.Width(s.Fill), s.Height(26), s.Padding(0, 8), s.Radius(radius), s.BorderWidth(1), s.BorderColor(tk.BorderStrong), s.Background(tk.BgInput), s.TextColor(tk.Text3)).Children(func() {
+				ui.Icon(icon("search")).Style(s.Width(13), s.Height(13))
+				in := ui.TextInput(filter).Placeholder("Filter")
+				in.Label("Filter branches").Style(s.Grow(1), s.BorderWidth(0), s.Background(s.Transparent), s.Padding(0), s.FontSize(fsSM))
+			})
+		})
+		rows := ui.NewMemoFunc(func() []sidebarRow {
+			t, ok := a.activeTab()
+			if !ok {
+				return nil
+			}
+			refs, ok := a.refs.Get()[t.Path]
+			if !ok {
+				return nil
+			}
+			tree := buildTree(refs, t.Info.Remotes, nil, nil)
+			return flattenTree(tree, flattenOptions{filter: filter.Get(), collapsedSections: a.collapsedSections.Get(), folders: a.folders.Get(), filterCollapsed: map[string]bool{}})
+		}, func(x, y []sidebarRow) bool { return false })
+		ui.List(rows, func(r sidebarRow) string { return r.key }, func(r sidebarRow, _ ui.ListRow) {
+			a.sidebarRow(r, filter)
+		}).RowHeight(24).Label("Branches").Style(s.Grow(1), s.Width(s.Fill), s.PaddingTop(4))
+	})
+}
+
+// sidebarRow is a row of the left panel.
+func (a *app) sidebarRow(r sidebarRow, filter *ui.Signal[string]) {
+	indent := float64(8 + 14*r.depth)
+	chevron := func(open bool) {
+		name := "chevron-right"
+		if open {
+			name = "chevron-down"
+		}
+		ui.Icon(icon(name)).Style(s.Width(12), s.Height(12), s.NoShrink(true), s.TextColor(tk.Text3))
+	}
+	label := func(text string, look s.Attr) {
+		ui.Row().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+			for _, seg := range splitMatch(text, ui.Untrack(filter.Get)) {
+				st := s.Of(look, s.MaxLines(1))
+				if seg.match {
+					st = s.Of(st, s.TextColor(tk.Accent), s.FontWeight(s.Semibold))
+				}
+				ui.Text(seg.text).Style(st)
+			}
+		})
+	}
+	count := func(n int) {
+		if n > 0 {
+			ui.Text(strconv.Itoa(n)).Style(sbCount)
+		}
+	}
+	switch r.kind {
+	case sidebarKindSection:
+		ui.ButtonBase().Label(r.title).Style(sbRow, s.PaddingLeft(8), s.Height(24)).OnClick(func() { a.toggleSection(r.id) }).Children(func() {
+			chevron(r.expanded)
+			ui.Text(upper(r.title)).Style(sbSection, s.Grow(1))
+			count(r.count)
+		})
+	case sidebarKindFolder, sidebarKindRemote:
+		iconName := "folder"
+		if r.kind == sidebarKindRemote {
+			iconName = "cloud"
+		}
+		ui.ButtonBase().Label(r.node.label).Style(sbRow, s.PaddingLeft(indent-14)).OnClick(func() { a.toggleFolder(r.node) }).Children(func() {
+			chevron(r.expanded)
+			ui.Icon(icon(iconName)).Style(s.Width(14), s.Height(14), s.NoShrink(true), s.TextColor(tk.Text2))
+			label(r.node.label, s.Of())
+			count(r.count)
+		})
+	case sidebarKindRef:
+		ref := *r.node.ref
+		ui.ButtonBase().Label(ref.Name).Tooltip(ref.Name).Style(sbRow, s.PaddingLeft(indent)).OnClick(func() { a.revealRef(ref) }).Children(func() {
+			switch {
+			case ref.Type == shared.RefTypeTag:
+				ui.Icon(icon("tag")).Style(s.Width(13), s.Height(13), s.NoShrink(true), s.TextColor(tk.RefTag))
+			case ref.IsHead:
+				ui.Box().Style(s.Width(9), s.Height(9), s.Radius(5), s.NoShrink(true), s.Background(tk.Accent), s.MarginX(2))
+			default:
+				ui.Box().Style(s.Width(9), s.Height(9), s.Radius(5), s.NoShrink(true), s.BorderWidth(2), s.BorderColor(tk.Lane3), s.MarginX(2))
+			}
+			look := s.Of()
+			if ref.IsHead {
+				look = s.Of(s.FontWeight(s.Semibold), s.TextColor(tk.Text0))
+			}
+			label(r.node.label, look)
+			if ref.Ahead != nil && *ref.Ahead > 0 {
+				ui.Text("↑"+strconv.Itoa(*ref.Ahead)).Style(s.Font(fontMono), s.FontSize(fsXS), s.TextColor(tk.Accent))
+			}
+			if ref.Behind != nil && *ref.Behind > 0 {
+				ui.Text("↓"+strconv.Itoa(*ref.Behind)).Style(s.Font(fontMono), s.FontSize(fsXS), s.TextColor(tk.Accent))
+			}
+		})
+	case sidebarKindStash:
+		st := *r.node.stash
+		ui.ButtonBase().Label(r.node.label).Tooltip(st.Ref).Style(sbRow, s.PaddingLeft(indent)).OnClick(func() {
+			t, _ := a.activeTab()
+			a.selectRow(t.Path, selection{Kind: selectStash, Index: st.Index, SHA: st.SHA})
+		}).Children(func() {
+			ui.Icon(icon("archive")).Style(s.Width(13), s.Height(13), s.NoShrink(true), s.TextColor(tk.RefStash))
+			label(r.node.label, s.Of())
+		})
+	case sidebarKindHead:
+		ui.Row().Style(sbRow, s.PaddingLeft(indent)).Children(func() {
+			ui.Icon(icon("circle-dot")).Style(s.Width(13), s.Height(13), s.NoShrink(true), s.TextColor(tk.Accent))
+			label(r.node.label, s.Of(s.FontWeight(s.Semibold)))
+		})
+	case sidebarKindHint:
+		ui.Text(r.text).Style(s.Height(24), s.PaddingLeft(indent+6), s.FontSize(fsSM), s.TextColor(tk.Text3))
+	default:
+		ui.Row().Style(sbRow, s.PaddingLeft(indent)).Children(func() { label(r.node.label, s.Of()) })
+	}
+}
+
+// upper is text in capitals.
+func upper(text string) string {
+	out := []rune(text)
+	for i, r := range out {
+		if r >= 'a' && r <= 'z' {
+			out[i] = r - 'a' + 'A'
+		}
+	}
+	return string(out)
+}
+
+// toggleSection collapses or opens a section of the left panel.
+func (a *app) toggleSection(id sectionID) {
+	m := map[sectionID]bool{}
+	for k, v := range a.collapsedSections.Peek() {
+		m[k] = v
+	}
+	m[id] = !m[id]
+	a.collapsedSections.Set(m)
+}
+
+// toggleFolder opens or closes a folder or remote of the left panel.
+func (a *app) toggleFolder(node sidebarNode) {
+	a.folders.Set(withToggled(a.folders.Peek(), node))
+}
+
+// revealRef selects the commit a ref points at.
+func (a *app) revealRef(ref shared.Ref) {
+	t, _ := a.activeTab()
+	a.selectRow(t.Path, selection{Kind: selectCommit, SHA: ref.SHA})
+}

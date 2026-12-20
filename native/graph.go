@@ -133,7 +133,7 @@ func (a *app) graph() {
 					t := ui.Untrack(func() openTab { t, _ := a.activeTab(); return t })
 					c.Post(func() { a.loadMore(t.Path) })
 				}
-			}).Select(chosen).RowHeight(graphRowH).RowStyle(s.Background(s.Transparent)).Label("Commits").Style(s.Grow(1), s.Width(s.Fill))
+			}).Select(chosen).SelectionColor(tk.AccentSoft).SelectionTextColor(tk.Text0).RowHeight(graphRowH).Label("Commits").Style(s.Grow(1), s.Width(s.Fill))
 		})
 	})
 }
