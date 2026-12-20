@@ -28,7 +28,7 @@ func (f *fakeActions) Reset(repo, to, mode string)           { f.did("Reset", re
 func (f *fakeActions) StartInteractiveRebase(repo, base string) {
 	f.did("StartInteractiveRebase", repo, base)
 }
-func (f *fakeActions) CopyText(text string)               { f.did("CopyText", text) }
+func (f *fakeActions) CopyText(text, _ string)            { f.did("CopyText", text) }
 func (f *fakeActions) OpenWorktree(repo, path string)     { f.did("OpenWorktree", repo, path) }
 func (f *fakeActions) RemoveWorktreeAt(repo, path string) { f.did("RemoveWorktreeAt", repo, path) }
 func (f *fakeActions) ForgetMissingWorktrees(repo string) { f.did("ForgetMissingWorktrees", repo) }

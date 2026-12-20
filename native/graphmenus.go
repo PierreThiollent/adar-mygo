@@ -49,7 +49,8 @@ type graphActions interface {
 	SetRefsHidden(repo string, refs []string, hidden bool)
 	// SetSoloRef shows only one ref's history in the graph, every ref when "".
 	SetSoloRef(repo, ref string)
-	CopyText(text string)
+	// CopyText copies text, saying message.
+	CopyText(text, message string)
 	OpenWorktree(repo, path string)
 	RemoveWorktreeAt(repo, path string)
 	ForgetMissingWorktrees(repo string)
@@ -74,7 +75,7 @@ func (g graphMenus) refMenu(repo string, p pill) []menuItem {
 	tab := g.tab(repo)
 	act := g.Actions
 	ref := p.Ref
-	copySHA := menuItem{Label: "Copy commit SHA", Icon: "copy", OnClick: func() { act.CopyText(ref.SHA) }}
+	copySHA := menuItem{Label: "Copy commit SHA", Icon: "copy", OnClick: func() { act.CopyText(ref.SHA, "Copied commit SHA") }}
 	branchHere := menuItem{Label: "Create branch here…", Icon: "git-branch", OnClick: func() { act.CreateBranch(repo, ref.SHA) }}
 	switch {
 	case p.Kind == pillDetached:
@@ -147,7 +148,7 @@ func (g graphMenus) refMenu(repo string, p pill) []menuItem {
 		what = "tag"
 	}
 	items = append(items, menuItem{Kind: menuSeparator}, branchHere,
-		menuItem{Label: "Copy " + what + " name", Icon: "copy", OnClick: func() { act.CopyText(name) }},
+		menuItem{Label: "Copy " + what + " name", Icon: "copy", OnClick: func() { act.CopyText(name, "Copied "+name) }},
 		menuItem{Kind: menuSeparator})
 	all := []string{ref.FullName}
 	for _, r := range p.Remotes {
@@ -289,8 +290,8 @@ func (g graphMenus) commitMenu(repo string, c shared.Commit, pills []pill) []men
 		}
 	}
 	return append(items, menuItem{Kind: menuSeparator},
-		menuItem{Label: "Copy commit SHA", Icon: "copy", OnClick: func() { act.CopyText(c.SHA) }},
-		menuItem{Label: "Copy commit message", Icon: "copy", OnClick: func() { act.CopyText(commitText(c)) }})
+		menuItem{Label: "Copy commit SHA", Icon: "copy", OnClick: func() { act.CopyText(c.SHA, "Copied commit SHA") }},
+		menuItem{Label: "Copy commit message", Icon: "copy", OnClick: func() { act.CopyText(commitText(c), "Copied commit message") }})
 }
 
 // multiCommitMenu is the menu of several selected commits.
@@ -318,7 +319,7 @@ func (g graphMenus) multiCommitMenu(repo string, shas []string) []menuItem {
 	}
 	// Comparing two commits comes with the diff (feature 3).
 	return append(items, menuItem{Kind: menuSeparator},
-		menuItem{Label: "Copy commit SHAs", Icon: "copy", OnClick: func() { act.CopyText(strings.Join(all, "\n")) }})
+		menuItem{Label: "Copy commit SHAs", Icon: "copy", OnClick: func() { act.CopyText(strings.Join(all, "\n"), fmt.Sprintf("Copied %d SHAs", n)) }})
 }
 
 // stashMenu is the menu of a stash row.
@@ -330,7 +331,7 @@ func (g graphMenus) stashMenu(repo string, s shared.Stash) []menuItem {
 		{Label: "Pop stash", Icon: "archive", OnClick: func() { act.PopStash(repo, s.Index) }},
 		{Kind: menuSeparator},
 		{Label: "Create branch here…", Icon: "git-branch", OnClick: func() { act.CreateBranch(repo, s.BaseSHA) }},
-		{Label: "Copy stash message", Icon: "copy", OnClick: func() { act.CopyText(s.Message) }},
+		{Label: "Copy stash message", Icon: "copy", OnClick: func() { act.CopyText(s.Message, "Copied stash message") }},
 		{Kind: menuSeparator},
 		{Label: "Delete stash…", Icon: "trash", Danger: true, OnClick: func() { act.DropStash(repo, s.Index) }},
 	}

@@ -120,7 +120,7 @@ func (a *app) commitPanel(repo, sha string) {
 		ui.Text(c.SHA[:min(7, len(c.SHA))]).Style(s.Font(fontMono), s.FontSize(fsSM), s.TextColor(tk.Text1)).Tooltip(c.SHA)
 		ui.ButtonBase().Label("Copy full commit SHA").Tooltip("Copy full commit SHA").Style(s.Width(22), s.Height(22), s.Align(s.Center), s.Justify(s.Center), s.Radius(radiusSM), s.TextColor(tk.Text2), s.Hover(s.Background(tk.Bg3))).
 			OnClick(func() {
-				a.CopyText(c.SHA)
+				a.CopyText(c.SHA, "Copied commit SHA")
 				a.toast("Commit SHA copied")
 			}).Children(func() { ui.Icon(icon("copy")).Style(s.Width(13), s.Height(13)) })
 		ui.Box().Style(s.Grow(1))

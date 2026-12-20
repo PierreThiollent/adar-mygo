@@ -41,7 +41,10 @@ func (a *app) leftPanel() {
 			return flattenTree(tree, flattenOptions{filter: filter.Get(), collapsedSections: a.collapsedSections.Get(), folders: a.folders.Get(), filterCollapsed: map[string]bool{}})
 		}, func(x, y []sidebarRow) bool { return false })
 		ui.List(rows, func(r sidebarRow) string { return r.key }, func(r sidebarRow, _ ui.ListRow) {
-			a.sidebarRow(r, filter)
+			ui.Box().Style(s.Width(s.Fill)).ContextMenu(func(m *ui.Menu) {
+				t, _ := a.activeTab()
+				fillMenu(m, a.sidebarRowMenu(t, r))
+			}).Children(func() { a.sidebarRow(r, filter) })
 		}).RowHeight(24).Label("Branches").Style(s.Grow(1), s.Width(s.Fill), s.PaddingTop(4))
 	})
 }
@@ -164,4 +167,51 @@ func (a *app) toggleFolder(node sidebarNode) {
 func (a *app) revealRef(ref shared.Ref) {
 	t, _ := a.activeTab()
 	a.selectRow(t.Path, selection{Kind: selectCommit, SHA: ref.SHA})
+}
+
+// sidebarRowMenu is the context menu of a row of the left panel.
+func (a *app) sidebarRowMenu(t openTab, r sidebarRow) []menuItem {
+	menus, c := a.sidebarMenus(), a.menuContext(t.Path)
+	n := r.node
+	switch r.kind {
+	case sidebarKindSection:
+		return menus.sectionMenu(c, r.id, a.containerMenu(t.Path, n))
+	case sidebarKindRemote:
+		return menus.remoteMenu(c, sidebarRemote{name: n.name, url: n.url, refs: collectRefs(n)}, false)
+	case sidebarKindFolder:
+		return menus.folderMenu(c, n.label, r.expanded, func() { a.toggleFolder(n) }, a.containerMenu(t.Path, n))
+	case sidebarKindRef:
+		switch {
+		case n.ref.Type == shared.RefTypeTag:
+			return menus.tagMenu(c, *n.ref)
+		case r.section == sectionRemote:
+			return menus.remoteBranchMenu(c, *n.ref)
+		}
+		return menus.localBranchMenu(c, *n.ref)
+	case sidebarKindStash:
+		return menus.stashMenu(c, *n.stash)
+	case sidebarKindSubmodule:
+		return menus.submoduleMenu(c, *n.submodule)
+	case sidebarKindHead:
+		sha := ""
+		if n.sha != nil {
+			sha = *n.sha
+		}
+		return menus.headMenu(c, sha)
+	}
+	return nil
+}
+
+// containerMenu is what a section's or folder's menu acts on: the refs below it and its folders.
+func (a *app) containerMenu(repo string, n sidebarNode) sidebarContainerMenu {
+	folders := collectContainerKeys([]sidebarNode{n}, "")
+	if n.kind == sidebarKindSection {
+		folders = collectContainerKeys([]sidebarNode{n}, n.id)
+	}
+	return sidebarContainerMenu{
+		refs:         collectRefs(n),
+		canExpandAll: len(folders) > 0,
+		expandAll:    func() { a.folders.Set(withExpanded(a.folders.Peek(), folders, true)) },
+		collapseAll:  func() { a.folders.Set(withExpanded(a.folders.Peek(), folders, false)) },
+	}
 }

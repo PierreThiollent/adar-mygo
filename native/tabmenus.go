@@ -100,8 +100,7 @@ func (a *app) tabMenu(path string) []menuItem {
 		menuItem{Kind: menuSeparator},
 		menuItem{Label: revealLabel(), OnClick: func() { a.showInFolder(path) }},
 		menuItem{Label: "Copy Path", OnClick: func() {
-			a.CopyText(path)
-			a.toast("Path copied")
+			a.CopyText(path, "Path copied")
 		}},
 	)
 	return items

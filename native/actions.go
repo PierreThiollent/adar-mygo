@@ -5,13 +5,37 @@ package main
 
 import (
 	"maps"
+	"path/filepath"
 	"slices"
 
 	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
 )
 
-// The app runs the graph's menus.
-var _ graphActions = (*app)(nil)
+// The app runs the graph's and the left panel's menus.
+var (
+	_ graphActions   = (*app)(nil)
+	_ sidebarActions = (*app)(nil)
+)
+
+// sidebarMenus are the left panel's menus over the app's tabs.
+func (a *app) sidebarMenus() sidebarMenus { return sidebarMenus{Tab: a.repoTab, Actions: a} }
+
+// menuContext is what the left panel's menus read of a repository.
+func (a *app) menuContext(repo string) sidebarMenuContext {
+	c := sidebarMenuContext{repo: repo, refs: a.refs.Peek()[repo], hidden: a.hidden.Peek()[repo], soloRef: a.solo.Peek()[repo]}
+	if tab := a.repoTab(repo); tab != nil && tab.Info != nil {
+		c.remotes = tab.Info.Remotes
+	}
+	return c
+}
+
+// ShowInFolder shows a file in the file manager.
+func (a *app) ShowInFolder(path string) { a.showInFolder(path) }
+
+// OpenSubmodule opens a submodule in a tab of its own.
+func (a *app) OpenSubmodule(repo, path string) {
+	a.openRepo(filepath.Join(repo, filepath.FromSlash(path)))
+}
 
 // graphMenus are the graph's menus over the app's tabs.
 func (a *app) graphMenus() graphMenus {
@@ -54,11 +78,12 @@ func (a *app) CheckoutRef(repo string, ref shared.Ref) {
 	a.checkout(repo, ref.Name)
 }
 
-// CopyText copies text to the clipboard.
-func (a *app) CopyText(text string) {
+// CopyText copies text to the clipboard, saying message.
+func (a *app) CopyText(text, message string) {
 	if a.window != nil {
 		a.window.Clipboard().SetText(text)
 	}
+	a.toast(message)
 }
 
 // SetRefsHidden hides refs from the graph, or shows them again.
@@ -123,3 +148,17 @@ func (a *app) DiscardAll(repo string)                         { a.later("Discard
 func (a *app) OpenWorktree(repo, path string)                 { a.later("Worktrees") }
 func (a *app) RemoveWorktreeAt(repo, path string)             { a.later("Worktrees") }
 func (a *app) ForgetMissingWorktrees(repo string)             { a.later("Worktrees") }
+func (a *app) CheckoutRemote(repo string, ref shared.Ref)     { a.later("Checking out a remote branch") }
+func (a *app) SetKept(repo, name string, kept bool)           { a.later("Keeping a branch") }
+func (a *app) NewWorktree(repo, branch string)                { a.later("Worktrees") }
+func (a *app) CleanUpBranches(repo string)                    { a.later("Cleaning up branches") }
+func (a *app) KeptBranches(repo string)                       { a.later("Cleaning up branches") }
+func (a *app) RecoverLostCommits(repo string)                 { a.later("Recovering lost commits") }
+func (a *app) FetchRemote(repo, name string)                  { a.later("Fetch") }
+func (a *app) FetchAll(repo string)                           { a.later("Fetch") }
+func (a *app) EditRemoteURL(repo, name, url string)           { a.later("Editing a remote") }
+func (a *app) RenameRemote(repo, name string)                 { a.later("Renaming a remote") }
+func (a *app) RemoveRemote(repo, name string)                 { a.later("Removing a remote") }
+func (a *app) ManageRemotes(repo string)                      { a.later("Managing remotes") }
+func (a *app) OpenURL(url string)                             { a.later("Opening links") }
+func (a *app) UpdateSubmodules(repo string)                   { a.later("Updating submodules") }

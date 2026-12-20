@@ -369,6 +369,24 @@ func TestWindow(t *testing.T) {
 		}
 		tt.Click("Add value v7")
 		tt.Frame()
+		// The left panel's menu of a remote branch hides it from the graph.
+		if err := tt.RightClick("experiment"); err != nil {
+			t.Fatal(err)
+		}
+		if menu := tt.Menu(); !slices.Contains(menu, "Checkout (create tracking branch)") {
+			t.Errorf("menu %q", menu)
+		}
+		if err := tt.ChooseMenuItem("Hide in graph"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if !a.hidden.Peek()[tab0.Path]["refs/remotes/origin/experiment"] || tt.HasText("Try an experimental idea") {
+			t.Errorf("hidden %v", a.hidden.Peek()[tab0.Path])
+		}
+		a.SetRefsHidden(tab0.Path, []string{"refs/remotes/origin/experiment"}, false)
+		tt.Frame()
+		tt.Click("Add value v7")
+		tt.Frame()
 		// The arrows move the selection.
 		tt.KeyPress(0, ui.KeyDown)
 		tt.Frame()

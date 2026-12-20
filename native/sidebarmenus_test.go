@@ -78,6 +78,80 @@ func (f *fakeSidebarActions) CreateTag(repo, sha string) {
 	f.calls = append(f.calls, []any{"CreateTag", repo, sha})
 }
 
+// The other operations are recorded the same way.
+
+func (f *fakeSidebarActions) Pull(repo string) { f.calls = append(f.calls, []any{"Pull", repo}) }
+func (f *fakeSidebarActions) DeleteTag(repo string, ref shared.Ref) {
+	f.calls = append(f.calls, []any{"DeleteTag", repo, ref})
+}
+func (f *fakeSidebarActions) Stash(repo string, ask bool) {
+	f.calls = append(f.calls, []any{"Stash", repo, ask})
+}
+func (f *fakeSidebarActions) CreateBranch(repo, at string) {
+	f.calls = append(f.calls, []any{"CreateBranch", repo, at})
+}
+func (f *fakeSidebarActions) RenameBranch(repo string, ref shared.Ref) {
+	f.calls = append(f.calls, []any{"RenameBranch", repo, ref})
+}
+func (f *fakeSidebarActions) DeleteBranch(repo string, ref shared.Ref) {
+	f.calls = append(f.calls, []any{"DeleteBranch", repo, ref})
+}
+func (f *fakeSidebarActions) SetUpstream(repo string, ref shared.Ref) {
+	f.calls = append(f.calls, []any{"SetUpstream", repo, ref})
+}
+func (f *fakeSidebarActions) SetKept(repo, name string, kept bool) {
+	f.calls = append(f.calls, []any{"SetKept", repo, name, kept})
+}
+func (f *fakeSidebarActions) SetRefsHidden(repo string, refs []string, hidden bool) {
+	f.calls = append(f.calls, []any{"SetRefsHidden", repo, refs, hidden})
+}
+func (f *fakeSidebarActions) SetSoloRef(repo, ref string) {
+	f.calls = append(f.calls, []any{"SetSoloRef", repo, ref})
+}
+func (f *fakeSidebarActions) NewWorktree(repo, branch string) {
+	f.calls = append(f.calls, []any{"NewWorktree", repo, branch})
+}
+func (f *fakeSidebarActions) OpenWorktree(repo, path string) {
+	f.calls = append(f.calls, []any{"OpenWorktree", repo, path})
+}
+func (f *fakeSidebarActions) CleanUpBranches(repo string) {
+	f.calls = append(f.calls, []any{"CleanUpBranches", repo})
+}
+func (f *fakeSidebarActions) KeptBranches(repo string) {
+	f.calls = append(f.calls, []any{"KeptBranches", repo})
+}
+func (f *fakeSidebarActions) RecoverLostCommits(repo string) {
+	f.calls = append(f.calls, []any{"RecoverLostCommits", repo})
+}
+func (f *fakeSidebarActions) FetchRemote(repo, name string) {
+	f.calls = append(f.calls, []any{"FetchRemote", repo, name})
+}
+func (f *fakeSidebarActions) FetchAll(repo string) {
+	f.calls = append(f.calls, []any{"FetchAll", repo})
+}
+func (f *fakeSidebarActions) EditRemoteURL(repo, name, url string) {
+	f.calls = append(f.calls, []any{"EditRemoteURL", repo, name, url})
+}
+func (f *fakeSidebarActions) RenameRemote(repo, name string) {
+	f.calls = append(f.calls, []any{"RenameRemote", repo, name})
+}
+func (f *fakeSidebarActions) RemoveRemote(repo, name string) {
+	f.calls = append(f.calls, []any{"RemoveRemote", repo, name})
+}
+func (f *fakeSidebarActions) ManageRemotes(repo string) {
+	f.calls = append(f.calls, []any{"ManageRemotes", repo})
+}
+func (f *fakeSidebarActions) OpenURL(url string) { f.calls = append(f.calls, []any{"OpenURL", url}) }
+func (f *fakeSidebarActions) OpenSubmodule(repo, path string) {
+	f.calls = append(f.calls, []any{"OpenSubmodule", repo, path})
+}
+func (f *fakeSidebarActions) UpdateSubmodules(repo string) {
+	f.calls = append(f.calls, []any{"UpdateSubmodules", repo})
+}
+func (f *fakeSidebarActions) ShowInFolder(path string) {
+	f.calls = append(f.calls, []any{"ShowInFolder", path})
+}
+
 // sidebarMenuFixture supplies tracking, diverged, gone and remote-only branches.
 func sidebarMenuFixture() (sidebarMenus, sidebarMenuContext, *fakeSidebarActions) {
 	branches := []shared.Ref{pullBranch("main", "a", "origin/main"), pullBranch("feature/behind", "a", "origin/feature/behind"), pullBranch("feature/diverged", "a", "origin/feature/diverged"), pullBranch("old", "a", "origin/old")}
