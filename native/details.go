@@ -6,6 +6,7 @@ package main
 import (
 	"maps"
 	"path"
+	"slices"
 	"strconv"
 	"time"
 
@@ -193,9 +194,7 @@ func (a *app) commitPanel(repo, sha string) {
 			ui.Text("+"+strconv.Itoa(d.Additions)).Style(s.Font(fontMono), s.TextColor(tk.FileAdded))
 			ui.Text("−"+strconv.Itoa(d.Deletions)).Style(s.Font(fontMono), s.TextColor(tk.FileDeleted))
 		})
-		ui.List(d.Files, func(f shared.FileChange) string { return f.Path }, func(f shared.FileChange, _ ui.ListRow) {
-			fileRow(f)
-		}).RowHeight(28).Label("Files changed in this commit").Style(s.Grow(1), s.Width(s.Fill))
+		a.fileList(repo, changeScope{kind: shared.DiffCommit, sha: sha}, d.Files, "Files changed in this commit")
 	}, func() {
 		ui.Row().Style(s.Grow(1), s.Justify(s.Center), s.Align(s.Start), s.Padding(20)).Children(func() {
 			ui.Spinner().Style(s.Width(16), s.Height(16))
@@ -221,4 +220,23 @@ func fileRow(f shared.FileChange) {
 			ui.Text("−"+strconv.Itoa(*f.Deletions)).Style(s.Font(fontMono), s.FontSize(fsXS), s.TextColor(tk.FileDeleted))
 		}
 	})
+}
+
+// fileList lists the files of a commit, a comparison or a stash; choosing one shows its diff in the centre.
+func (a *app) fileList(repo string, scope changeScope, files []shared.FileChange, label string) {
+	sample := makeTarget(scope, shared.FileChange{})
+	shown := func() string { return activePathIn(a.center.Get()[repo], sample) }
+	chosen := ui.NewSignal(ui.Untrack(shown))
+	ui.Watch(shown, func(p, _ string) { chosen.Set(p) })
+	ui.Watch(chosen.Get, func(p, _ string) {
+		if p == "" || p == ui.Untrack(shown) {
+			return
+		}
+		if i := slices.IndexFunc(files, func(f shared.FileChange) bool { return f.Path == p }); i >= 0 {
+			a.openDiff(repo, makeTarget(scope, files[i]))
+		}
+	})
+	ui.List(files, func(f shared.FileChange) string { return f.Path }, func(f shared.FileChange, _ ui.ListRow) {
+		fileRow(f)
+	}).Select(chosen).SelectionColor(tk.AccentSoft).SelectionTextColor(tk.Text0).RowHeight(28).Label(label).Style(s.Grow(1), s.Width(s.Fill))
 }

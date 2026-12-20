@@ -7,6 +7,8 @@ import (
 	"math"
 	"time"
 
+	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -57,9 +59,26 @@ func (a *app) workspace() {
 	ui.Watch(left.Get, func(w, _ float32) { saveLater("leftPanelWidth", w) })
 	ui.Watch(right.Get, func(w, _ float32) { saveLater("rightPanelWidth", w) })
 	ui.Split(left, a.leftPanel, func() {
-		ui.Split(right, a.graph, a.rightPanel).Second().Reset(380).
+		ui.Split(right, a.centre, a.rightPanel).Second().Reset(380).
 			Limits(ui.SplitLimits{FirstMin: 360, SecondMin: 280, SecondMax: 720}).
 			Style(s.Width(s.Fill), s.Height(s.Fill))
 	}).Reset(260).Limits(ui.SplitLimits{FirstMin: 180, FirstMax: 520, SecondMin: 640}).
 		Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
+}
+
+// centre is the graph, or the diff of a file in its place. The graph stays made under the diff, keeping its
+// scroll and search.
+func (a *app) centre() {
+	diff := ui.NewMemoFunc(func() *shared.DiffTarget {
+		t, _ := a.activeTab()
+		return a.center.Get()[t.Path]
+	}, func(x, y *shared.DiffTarget) bool { return sameTarget(x, y) })
+	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Hidden(func() bool { return diff.Get() != nil }).Children(a.graph)
+		ui.Dynamic(func() {
+			if target := diff.Get(); target != nil {
+				a.diffView(a.active.Peek(), *target)
+			}
+		})
+	})
 }

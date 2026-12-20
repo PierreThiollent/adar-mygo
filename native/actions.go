@@ -162,3 +162,29 @@ func (a *app) RemoveRemote(repo, name string)                 { a.later("Removin
 func (a *app) ManageRemotes(repo string)                      { a.later("Managing remotes") }
 func (a *app) OpenURL(url string)                             { a.later("Opening links") }
 func (a *app) UpdateSubmodules(repo string)                   { a.later("Updating submodules") }
+
+// stageFiles stages files of the working tree, with the sources of their renames.
+func (a *app) stageFiles(repo string, paths []string) {
+	a.changeIndex(repo, func() error { return a.b.StageFiles(repo, paths) })
+}
+
+// unstageFiles takes files out of the index.
+func (a *app) unstageFiles(repo string, paths []string) {
+	a.changeIndex(repo, func() error { return a.b.UnstageFiles(repo, paths) })
+}
+
+// discardFiles puts files back as the index has them, removing the untracked ones.
+func (a *app) discardFiles(repo string, paths []string) {
+	a.changeIndex(repo, func() error { return a.b.DiscardFiles(repo, paths) })
+}
+
+// changeIndex runs a change of the index or the working tree, then reads the status again.
+func (a *app) changeIndex(repo string, change func() error) {
+	var err error
+	a.run(func() { err = change() }, func() {
+		if err != nil {
+			a.toast(shared.DescribeError(err))
+		}
+		a.loadStatus(repo)
+	})
+}

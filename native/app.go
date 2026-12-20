@@ -46,6 +46,8 @@ type app struct {
 	details *ui.Signal[map[string]shared.CommitDetails]
 	// selected is each open repository's selection in the graph.
 	selected *ui.Signal[map[string]selection]
+	// center is the diff shown in each repository's tab in place of the graph, nil for the graph.
+	center *ui.Signal[map[string]*shared.DiffTarget]
 	// columns are the widths of the graph's columns.
 	columns *ui.Signal[columnWidths]
 	// searchOpen shows the graph's search bar.
@@ -106,6 +108,7 @@ func newApp(b *backend.Backend) *app {
 		status:            ui.NewSignalFunc(map[string]shared.WorkingStatus{}, deepEqual[map[string]shared.WorkingStatus]),
 		searchOpen:        ui.NewSignal(false),
 		columns:           ui.NewSignalFunc(defaultWidths, deepEqual[columnWidths]),
+		center:            ui.NewSignalFunc(map[string]*shared.DiffTarget{}, deepEqual[map[string]*shared.DiffTarget]),
 		hidden:            ui.NewSignalFunc(map[string]map[string]bool{}, deepEqual[map[string]map[string]bool]),
 		solo:              ui.NewSignalFunc(map[string]string{}, deepEqual[map[string]string]),
 		details:           ui.NewSignalFunc(map[string]shared.CommitDetails{}, deepEqual[map[string]shared.CommitDetails]),
@@ -382,5 +385,21 @@ func (a *app) loadMore(path string) {
 		m[path] = append(slices.Clone(m[path]), page.Commits...)
 		a.logs.Set(m)
 		a.more[path] = page.HasMore
+	})
+}
+
+// loadStatus reads a repository's working tree status again.
+func (a *app) loadStatus(path string) {
+	var (
+		status shared.WorkingStatus
+		err    error
+	)
+	a.run(func() { status, err = a.b.Status(path) }, func() {
+		if err != nil {
+			return
+		}
+		m := maps.Clone(a.status.Peek())
+		m[path] = status
+		a.status.Set(m)
 	})
 }

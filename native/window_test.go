@@ -311,6 +311,24 @@ func TestWindow(t *testing.T) {
 		tt.Frame()
 		tt.Frame()
 		shot(t, tt, "commit")
+		// A file of the commit shows its diff in place of the graph; Close puts the graph back.
+		if err := tt.Click("values.ts"); err != nil {
+			t.Fatal(err)
+		}
+		for range 5 {
+			tt.Frame()
+		}
+		if tab, _ := a.activeTab(); a.center.Peek()[tab.Path] == nil || !tt.HasText("commit 91b758d") {
+			t.Errorf("no diff: %v", a.center.Peek())
+		}
+		shot(t, tt, "diff")
+		if err := tt.Click("Close (Esc)"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if tab, _ := a.activeTab(); a.center.Peek()[tab.Path] != nil {
+			t.Error("the diff stays")
+		}
 		// The commit's menu copies its hash; hiding a branch reads the log without it.
 		tab0, _ := a.activeTab()
 		row := a.graphFor(tab0.Path).model.Rows[2]
