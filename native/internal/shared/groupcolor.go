@@ -1,5 +1,10 @@
 package shared
 
+import (
+	"regexp"
+	"strings"
+)
+
 // Custom tab group colours: reading what the user types, and drawing one colour in both themes. Each theme keeps the
 // colour's hue and chroma (OKLCH) and moves only its lightness into the range the eight Basoa group colours sit in,
 // so a pale or a very dark pick still reads on Gaua and Eguna.
@@ -37,9 +42,18 @@ type HSV struct {
 // NormalizeHexColor reads #rrggbb, rrggbb and #rgb (spaces around allowed) as lower-case #rrggbb; ok is false for
 // anything else.
 func NormalizeHexColor(raw string) (c CustomGroupColor, ok bool) {
-	// not ported
-	return "", false
+	m := hexColorRe.FindStringSubmatch(strings.TrimSpace(raw))
+	if m == nil {
+		return "", false
+	}
+	hex := m[1]
+	if len(hex) == 3 {
+		hex = string([]byte{hex[0], hex[0], hex[1], hex[1], hex[2], hex[2]})
+	}
+	return CustomGroupColor("#" + strings.ToLower(hex)), true
 }
+
+var hexColorRe = regexp.MustCompile(`(?i)^#?([0-9a-f]{3}|[0-9a-f]{6})$`)
 
 // IsCustomGroupColor reports whether a group's colour is a custom #rrggbb rather than a Basoa one by name.
 func IsCustomGroupColor(color GroupColor) bool {

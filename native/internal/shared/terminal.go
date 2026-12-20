@@ -5,7 +5,10 @@ package shared
 // signals read from a terminal's output (its title, a bell, what an agent says about itself) and the rules that
 // turn them into the state a tab's dot shows: working, needs you or finished.
 
-import "regexp"
+import (
+	"regexp"
+	"strings"
+)
 
 // AgentRunState is what the agent in a terminal is doing; a nil *AgentRunState stands for TS null (a plain
 // shell, or already seen).
@@ -342,8 +345,40 @@ func ParseTerminalNotice(v any) (n TerminalNotice, ok bool) {
 // seen before, a name and a command on one line, at most MaxTerminalLaunchers of them. ok is false when v is no
 // list.
 func SanitizeTerminalLaunchers(v any) (launchers []TerminalLauncher, ok bool) {
-	// not ported
-	return nil, false
+	list, ok := v.([]any)
+	if !ok {
+		return nil, false
+	}
+	out := []TerminalLauncher{}
+	seen := map[string]bool{ShellLauncher: true}
+	for _, raw := range list {
+		l, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		id, name, command := clipField(l["id"], 40), clipField(l["name"], 40), clipField(l["command"], 500)
+		if !launcherIDRe.MatchString(id) || seen[id] || name == "" || command == "" || strings.ContainsAny(command, "\r\n\x00") {
+			continue
+		}
+		seen[id] = true
+		out = append(out, TerminalLauncher{ID: id, Name: name, Command: command})
+		if len(out) >= MaxTerminalLaunchers {
+			break
+		}
+	}
+	return out, true
+}
+
+var launcherIDRe = regexp.MustCompile(`(?i)^[a-z0-9][a-z0-9_-]*$`)
+
+// clipField is a string value trimmed and cut to n characters, "" for anything else.
+func clipField(v any, n int) string {
+	s, _ := v.(string)
+	r := []rune(strings.TrimSpace(s))
+	if len(r) > n {
+		r = r[:n]
+	}
+	return string(r)
 }
 
 // AgentOfCommand returns the agent a command starts, by its first word ("claude --resume" → claude); "" for none.
