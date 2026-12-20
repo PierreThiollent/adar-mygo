@@ -177,7 +177,9 @@ func (a *app) cloneDialog() {
 				info shared.RepoInfo
 				err  error
 			)
-			a.run(func() { info, err = a.b.CloneRepo(u, dir, shared.CloneOptions{DirName: folder, OpID: "clone"}) }, func() {
+			a.run(func() {
+				info, err = a.b.CloneRepo(u, dir, shared.CloneOptions{DirName: folder, OpID: a.newOpID("clone")})
+			}, func() {
 				cloning.Set(false)
 				if err != nil {
 					a.toast(shared.DescribeError(err))

@@ -71,6 +71,35 @@ func realTempDir(t *testing.T) string {
 	return dir
 }
 
+func TestNetworkProgress(t *testing.T) {
+	t.Run("shows git's progress of the active repository's operation in the status bar, until it is done", func(t *testing.T) {
+		repo := realTempDir(t)
+		if out, err := runTestGit(repo, "init", "-q", "-b", "main"); err != nil {
+			t.Fatal(err, out)
+		}
+		a, _ := newTestApp(t, map[string]string{
+			"trusted.json":  `{"version":1,"repos":["` + repo + `"]}`,
+			"settings.json": `{"openTabs":["` + repo + `"],"activeTab":"` + repo + `"}`,
+		})
+		tt := ui.NewTester(a.view, 1440, 900)
+		tt.Frame()
+		half := 45.0
+		a.onEvent(shared.AdarEvent{Type: shared.EventProgress, OpID: a.newOpID("fetch"), RepoPath: "/elsewhere", Message: "Counting objects"})
+		op := a.newOpID("fetch")
+		a.onEvent(shared.AdarEvent{Type: shared.EventProgress, OpID: op, RepoPath: repo, Message: "Receiving objects:  45% (450/1000)", Percent: &half})
+		tt.Frame()
+		shot(t, tt, "progress")
+		if !tt.HasExactText("Receiving objects:  45% (450/1000)") || !tt.HasExactText("45%") || tt.HasText("Counting objects") {
+			t.Errorf("texts %q", tt.Texts())
+		}
+		a.onEvent(shared.AdarEvent{Type: shared.EventProgress, OpID: op, RepoPath: repo, Done: true})
+		tt.Frame()
+		if tt.HasText("Receiving objects") || !tt.HasExactText(tildify(repo, a.info.Peek().HomeDir)) {
+			t.Errorf("after: %q", tt.Texts())
+		}
+	})
+}
+
 func TestWindow(t *testing.T) {
 	t.Run("leaves the traffic lights their room, and moves the window from the tab bar and the toolbar", func(t *testing.T) {
 		repo := t.TempDir()

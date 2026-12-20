@@ -4,8 +4,11 @@ package main
 // (src/renderer/src/components/layout/StatusBar.tsx).
 
 import (
+	"maps"
+	"slices"
 	"strconv"
 
+	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -15,16 +18,76 @@ var (
 	statusItem = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(4), s.NoShrink(true))
 )
 
+// opsProgress is the latest progress line of each network operation running, in the order they started.
+type opsProgress struct {
+	ids  []string
+	byID map[string]progressState
+}
+
+// with is the progress after ev: a done operation leaves it.
+func (p opsProgress) with(ev shared.AdarEvent) opsProgress {
+	next := opsProgress{ids: slices.Clone(p.ids), byID: maps.Clone(p.byID)}
+	if next.byID == nil {
+		next.byID = map[string]progressState{}
+	}
+	if ev.Done {
+		next.ids = slices.DeleteFunc(next.ids, func(id string) bool { return id == ev.OpID })
+		delete(next.byID, ev.OpID)
+		return next
+	}
+	if _, ok := next.byID[ev.OpID]; !ok {
+		next.ids = append(next.ids, ev.OpID)
+	}
+	next.byID[ev.OpID] = progressState{Message: ev.Message, RepoPath: ev.RepoPath, Percent: ev.Percent}
+	return next
+}
+
+// newOpID is a new id for an operation of that kind ("fetch", "pull", "push", "clone"), which its progress
+// events carry. It may be called off the window's thread.
+func (a *app) newOpID(kind string) string {
+	return kind + "-" + strconv.FormatInt(a.opSeq.Add(1), 10)
+}
+
 // statusBar shows where the active repository is and what runs.
 func (a *app) statusBar() {
 	ui.Row().Style(statusLook).Children(func() {
 		ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Align(s.Center), s.Gap(10)).Children(func() {
-			ui.Text(func() string {
-				if t, ok := a.activeTab(); ok {
-					return tildify(t.Path, a.info.Get().HomeDir)
-				}
-				return ""
-			}).Style(s.Font(fontMono), s.FontSize(10.5), s.MaxLines(1))
+			running := func() (progressEntry, bool) {
+				ops := a.ops.Get()
+				return pickProgress(ops.byID, ops.ids, a.active.Get())
+			}
+			ui.Show(func() bool { _, ok := running(); return ok }, func() {
+				ui.Row().Style(s.Gap(7), s.Align(s.Center), s.MinWidth(0), s.TextColor(tk.Text1)).Children(func() {
+					ui.Spinner().Style(s.Width(11), s.Height(11), s.NoShrink(true))
+					ui.Text(func() string {
+						p, _ := running()
+						if p.State.Message == "" {
+							return "Working…"
+						}
+						return p.State.Message
+					}).Style(s.MaxLines(1), s.Shrink(1))
+					percent := func() (float64, bool) {
+						p, _ := running()
+						if p.State.Percent == nil {
+							return 0, false
+						}
+						return min(max(*p.State.Percent, 0), 100), true
+					}
+					ui.Show(func() bool { _, ok := percent(); return ok }, func() {
+						ui.Box().Style(s.Width(120), s.Height(4), s.Radius(2), s.NoShrink(true), s.Overflow(s.Clip), s.Background(tk.Bg4)).Children(func() {
+							ui.Box().Style(s.Height(s.Fill), s.Background(tk.Accent), s.Dynamic(func() s.Attr { v, _ := percent(); return s.Width(1.2 * v) }))
+						})
+						ui.Text(func() string { v, _ := percent(); return strconv.Itoa(int(v+0.5)) + "%" }).Style(s.NoShrink(true), s.Font(fontMono))
+					})
+				})
+			}, func() {
+				ui.Text(func() string {
+					if t, ok := a.activeTab(); ok {
+						return tildify(t.Path, a.info.Get().HomeDir)
+					}
+					return ""
+				}).Style(s.Font(fontMono), s.FontSize(10.5), s.MaxLines(1))
+			})
 		})
 		ui.Row().Style(s.NoShrink(true), s.Align(s.Center), s.Gap(14)).Children(func() {
 			ui.Show(func() bool { _, ok := a.activeTab(); return ok }, func() {

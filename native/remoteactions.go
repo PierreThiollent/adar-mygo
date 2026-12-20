@@ -85,7 +85,7 @@ func (a *app) pull(repo string, mode shared.PullMode) {
 		res shared.OperationResult
 		err error
 	)
-	a.run(func() { res, err = a.b.Pull(repo, shared.PullOptions{Mode: mode, OpID: "pull"}) }, func() {
+	a.run(func() { res, err = a.b.Pull(repo, shared.PullOptions{Mode: mode, OpID: a.newOpID("pull")}) }, func() {
 		a.markFetched(repo)
 		a.refresh(repo)
 		a.loadRefs(repo)
@@ -177,7 +177,7 @@ var leaseRefusedRe = regexp.MustCompile(`(?i)force push refused|stale info|remot
 
 // push runs a push, offering to overwrite what someone else pushed when the lease refuses.
 func (a *app) push(repo, branch string, opts shared.PushOptions, dest string) {
-	opts.OpID = "push"
+	opts.OpID = a.newOpID("push")
 	var err error
 	a.run(func() { err = a.b.Push(repo, opts) }, func() {
 		a.refresh(repo)
@@ -198,12 +198,12 @@ func (a *app) push(repo, branch string, opts shared.PushOptions, dest string) {
 
 // FetchAll fetches every remote, pruning the branches deleted there.
 func (a *app) FetchAll(repo string) {
-	a.fetch(repo, shared.FetchOptions{All: true, Prune: true, OpID: "fetch"}, "Fetched all remotes", false)
+	a.fetch(repo, shared.FetchOptions{All: true, Prune: true, OpID: a.newOpID("fetch")}, "Fetched all remotes", false)
 }
 
 // FetchRemote fetches one remote.
 func (a *app) FetchRemote(repo, name string) {
-	a.fetch(repo, shared.FetchOptions{Remote: name, Prune: true, OpID: "fetch"}, "Fetched "+name, false)
+	a.fetch(repo, shared.FetchOptions{Remote: name, Prune: true, OpID: a.newOpID("fetch")}, "Fetched "+name, false)
 }
 
 // fetch runs a fetch, unless one runs already; a quiet one (auto-fetch) says nothing, not even its errors.

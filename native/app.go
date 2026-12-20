@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"github.com/PierreThiollent/adar-mygo/native/internal/backend"
@@ -87,6 +88,9 @@ type app struct {
 	lastParent          *ui.Signal[string]
 	// progress is git's latest progress line of the operation shown.
 	progress *ui.Signal[string]
+	// ops is the progress of the network operations running, as git reports it; opSeq numbers their ids.
+	ops   *ui.Signal[opsProgress]
+	opSeq atomic.Int64
 	// settingsOpen shows the settings.
 	settingsOpen *ui.Signal[bool]
 	// opening is the path being opened, "" when none.
@@ -123,6 +127,7 @@ func newApp(b *backend.Backend) *app {
 		cloneOpen:         ui.NewSignal(false),
 		lastParent:        ui.NewSignal(""),
 		progress:          ui.NewSignal(""),
+		ops:               ui.NewSignalFunc(opsProgress{}, deepEqual[opsProgress]),
 		refs:              ui.NewSignalFunc(map[string]shared.RefsResult{}, deepEqual[map[string]shared.RefsResult]),
 		logs:              ui.NewSignalFunc(map[string][]shared.Commit{}, deepEqual[map[string][]shared.Commit]),
 		selected:          ui.NewSignalFunc(map[string]selection{}, deepEqual[map[string]selection]),
@@ -393,6 +398,7 @@ func (a *app) onEvent(ev shared.AdarEvent) {
 		if !ev.Done {
 			a.progress.Set(ev.Message)
 		}
+		a.ops.Set(a.ops.Peek().with(ev))
 	case shared.EventCredentialRequest:
 		a.onCredentialRequest(ev)
 	}

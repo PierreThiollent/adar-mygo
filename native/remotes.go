@@ -86,7 +86,9 @@ func (a *app) remotesDialog() {
 			working.Set(name)
 			a.fetching[repo] = true
 			var err error
-			a.run(func() { err = a.b.Fetch(repo, shared.FetchOptions{Remote: name, Prune: true, OpID: "fetch"}) }, func() {
+			a.run(func() {
+				err = a.b.Fetch(repo, shared.FetchOptions{Remote: name, Prune: true, OpID: a.newOpID("fetch")})
+			}, func() {
 				a.fetching[repo] = false
 				working.Set("")
 				if err != nil {
@@ -209,7 +211,7 @@ func (a *app) addRemoteDialog() {
 			var err error
 			a.run(func() {
 				if err = a.b.AddRemote(repo, n, u); err == nil && then {
-					err = a.b.Fetch(repo, shared.FetchOptions{Remote: n, Prune: true, OpID: "fetch"})
+					err = a.b.Fetch(repo, shared.FetchOptions{Remote: n, Prune: true, OpID: a.newOpID("fetch")})
 				}
 			}, func() {
 				a.refresh(repo)
