@@ -48,6 +48,8 @@ type app struct {
 	selected *ui.Signal[map[string]selection]
 	// window is the window the app shows in, nil until its view is made.
 	window *ui.Context
+	// status is each repository's working tree status.
+	status *ui.Signal[map[string]shared.WorkingStatus]
 	// hidden are the refs hidden from each repository's graph (full names), and solo the one ref it shows
 	// alone, "" for all.
 	hidden *ui.Signal[map[string]map[string]bool]
@@ -97,6 +99,7 @@ func newApp(b *backend.Backend) *app {
 		refs:              ui.NewSignalFunc(map[string]shared.RefsResult{}, deepEqual[map[string]shared.RefsResult]),
 		logs:              ui.NewSignalFunc(map[string][]shared.Commit{}, deepEqual[map[string][]shared.Commit]),
 		selected:          ui.NewSignalFunc(map[string]selection{}, deepEqual[map[string]selection]),
+		status:            ui.NewSignalFunc(map[string]shared.WorkingStatus{}, deepEqual[map[string]shared.WorkingStatus]),
 		hidden:            ui.NewSignalFunc(map[string]map[string]bool{}, deepEqual[map[string]map[string]bool]),
 		solo:              ui.NewSignalFunc(map[string]string{}, deepEqual[map[string]string]),
 		details:           ui.NewSignalFunc(map[string]shared.CommitDetails{}, deepEqual[map[string]shared.CommitDetails]),
@@ -269,9 +272,10 @@ func repoName(path string) string { return filepath.Base(path) }
 // loadRefs reads the refs and the graph's first page of an open repository.
 func (a *app) loadRefs(path string) {
 	var (
-		refs            shared.RefsResult
-		page            shared.CommitPage
-		refsErr, logErr error
+		refs                       shared.RefsResult
+		page                       shared.CommitPage
+		status                     shared.WorkingStatus
+		refsErr, logErr, statusErr error
 	)
 	st := a.settings.Peek()
 	hidden, solo := a.hidden.Peek()[path], a.solo.Peek()[path]
@@ -280,7 +284,13 @@ func (a *app) loadRefs(path string) {
 			return
 		}
 		page, logErr = a.b.Log(path, shared.LogOptions{MaxCount: st.GraphPageSize, Revisions: graphRevisions(&refs, hidden, solo, st.GraphShowRemotes)})
+		status, statusErr = a.b.Status(path)
 	}, func() {
+		if statusErr == nil {
+			m := maps.Clone(a.status.Peek())
+			m[path] = status
+			a.status.Set(m)
+		}
 		if refsErr == nil {
 			m := maps.Clone(a.refs.Peek())
 			m[path] = refs

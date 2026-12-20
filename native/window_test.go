@@ -313,7 +313,7 @@ func TestWindow(t *testing.T) {
 		// The commit's menu copies its hash; hiding a branch reads the log without it.
 		tab0, _ := a.activeTab()
 		row := a.graphFor(tab0.Path).model.Rows[2]
-		click(t, a.rowMenu(tab0.Path, row, nil), "Copy commit SHA")
+		click(t, a.rowMenu(tab0.Path, row, nil, nil), "Copy commit SHA")
 		eq(t, "copied", tt.Clipboard(), row.Commit.SHA)
 		before := len(a.logs.Peek()[tab0.Path])
 		a.SetSoloRef(tab0.Path, "refs/heads/main")
@@ -322,6 +322,29 @@ func TestWindow(t *testing.T) {
 			t.Errorf("solo main: %d commits of %d", n, before)
 		}
 		a.SetSoloRef(tab0.Path, "")
+		tt.Frame()
+		// Cmd-click picks a second commit: the menu acts on both.
+		if err := tt.Click("Graph work part 2"); err != nil {
+			t.Fatal(err)
+		}
+		tt.HoldModifiers(ui.Cmd)
+		if err := tt.Click("Graph work part 1"); err != nil {
+			t.Fatal(err)
+		}
+		tt.HoldModifiers(0)
+		if err := tt.RightClick("Graph work part 1"); err != nil {
+			t.Fatal(err)
+		}
+		if menu := tt.Menu(); len(menu) == 0 || menu[0] != "2 commits selected" {
+			t.Errorf("menu %q", menu)
+		}
+		if err := tt.ChooseMenuItem("Copy commit SHAs"); err != nil {
+			t.Fatal(err)
+		}
+		if n := strings.Count(tt.Clipboard(), "\n"); n != 1 {
+			t.Errorf("copied %q", tt.Clipboard())
+		}
+		tt.Click("Add value v7")
 		tt.Frame()
 		// The arrows move the selection.
 		tt.KeyPress(0, ui.KeyDown)
@@ -344,8 +367,11 @@ func TestWindow(t *testing.T) {
 			"trusted.json":  `{"version":1,"repos":["` + demo + `"]}`,
 			"settings.json": `{"graphPageSize":5,"openTabs":["` + demo + `"],"activeTab":"` + demo + `"}`,
 		})
-		tt := ui.NewTester(a.view, 1440, 900)
-		for range 10 {
+		// A window showing three rows: the list scrolls, and its end reads the next page.
+		tt := ui.NewTester(a.view, 1440, 260)
+		tt.Frame()
+		for range 20 {
+			tt.Wheel(ui.Point{X: 700, Y: 180}, 0, 400, true, 0)
 			tt.Frame()
 		}
 		// The fixture has 19 commits besides its stash: four pages of five.

@@ -6,6 +6,7 @@ package main
 
 import (
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -23,6 +24,8 @@ type graphView struct {
 	graphW   float64
 	loose    map[string]bool
 	settings shared.AppSettings
+	// wip counts the files of the WIP row, when it shows.
+	wip wipTally
 }
 
 var (
@@ -58,9 +61,15 @@ func (a *app) graphFor(path string) *graphView {
 			stashes = refs.Stashes
 		}
 	}
-	model := buildDisplayRows(displayInput{Commits: commits, Layout: computeGraph(in, loose), HeadSHA: head, Stashes: stashes})
+	var status *shared.WorkingStatus
+	if st, ok := a.status.Get()[path]; ok {
+		status = &st
+	}
+	// The WIP row shows the working tree's changes, and a merge in progress even without any.
+	showWip := hasWorkingChanges(status) || (status != nil && a.repoState(path) == shared.RepoOperationStateMerge)
+	model := buildDisplayRows(displayInput{Commits: commits, Layout: computeGraph(in, loose), HeadSHA: head, ShowWip: showWip, Stashes: stashes})
 	pills := buildPillMap(refs, pillOptions{Hidden: a.hidden.Get()[path], ShowRemotes: st.GraphShowRemotes, ShowTags: st.GraphShowTags})
-	return &graphView{model: model, pills: pills, head: head, graphW: autoGraphWidth(model.MaxLanes, autoWidth{Available: math.Inf(1)}), loose: loose, settings: st}
+	return &graphView{model: model, wip: wipCounts(status), pills: pills, head: head, graphW: autoGraphWidth(model.MaxLanes, autoWidth{Available: math.Inf(1)}), loose: loose, settings: st}
 }
 
 // graph shows the active repository's commit graph.
@@ -128,21 +137,24 @@ func (a *app) graph() {
 					a.selectRow(t.Path, rowSelection(v.model.Rows[i]))
 				}
 			})
-			c := ui.Current()
-			ui.List(rows, func(r *displayRow) string { return r.Key }, func(r *displayRow, row ui.ListRow) {
-				a.graphRow(r, view)
-				// Rows near the end of what is loaded bring the next page.
-				if v := ui.Untrack(view.Get); v != nil && row.Index() >= len(v.model.Rows)-100 {
-					t := ui.Untrack(func() openTab { t, _ := a.activeTab(); return t })
-					c.Post(func() { a.loadMore(t.Path) })
-				}
-			}).Select(chosen).SelectionColor(tk.AccentSoft).SelectionTextColor(tk.Text0).RowHeight(graphRowH).Label("Commits").Style(s.Grow(1), s.Width(s.Fill))
+			// Cmd-click and Shift-click pick several commits, for the menu acting on them all.
+			picked := ui.NewSet[string]()
+			ui.Watch(func() string { return a.active.Get() }, func(_, _ string) { picked.Clear() })
+			ui.List(rows, func(r *displayRow) string { return r.Key }, func(r *displayRow, _ ui.ListRow) {
+				a.graphRow(r, view, picked)
+			}).SelectMany(picked).Select(chosen).SelectionColor(tk.AccentSoft).SelectionTextColor(tk.Text0).RowHeight(graphRowH).
+				// Scrolling near the end of what is loaded reads the next page.
+				NearEnd(100).EndReached(func(int) {
+				t, _ := a.activeTab()
+				a.loadMore(t.Path)
+			}).
+				Label("Commits").Style(s.Grow(1), s.Width(s.Fill))
 		})
 	})
 }
 
 // graphRow is a row of the graph.
-func (a *app) graphRow(r *displayRow, view ui.Reader[*graphView]) {
+func (a *app) graphRow(r *displayRow, view ui.Reader[*graphView], picked *ui.Set[string]) {
 	v := ui.Untrack(view.Get)
 	if v == nil {
 		return
@@ -163,7 +175,7 @@ func (a *app) graphRow(r *displayRow, view ui.Reader[*graphView]) {
 			return s.Of(grRow, s.Background(laneColor(r.Color).Alpha(0.07)))
 		}
 		return grRow
-	})).ContextMenu(func(m *ui.Menu) { fillMenu(m, a.rowMenu(t.Path, r, pills)) }).Children(func() {
+	})).ContextMenu(func(m *ui.Menu) { fillMenu(m, a.rowMenu(t.Path, r, pills, pickedCommits(v.model, picked.PeekKeys()))) }).Children(func() {
 		// Branches and tags.
 		ui.Row().Style(grCell, s.Width(float64(cols.Refs)), s.NoShrink(true), s.PaddingLeft(6), s.Gap(4)).Children(func() {
 			if len(pills) > 0 {
@@ -181,7 +193,8 @@ func (a *app) graphRow(r *displayRow, view ui.Reader[*graphView]) {
 		ui.Row().Style(grCell, s.Grow(1), s.MinWidth(120), s.Gap(8), s.Padding(0, 10, 0, 4)).Children(func() {
 			switch r.Kind {
 			case rowWip:
-				ui.Text("// WIP").Style(s.Font(fontMono), s.FontSize(fsSM), s.FontWeight(s.Medium), s.TextColor(laneInk(r.Color)))
+				ui.Text("// WIP").Style(s.Font(fontMono), s.FontSize(fsSM), s.FontWeight(s.Medium), s.TextColor(laneInk(r.Color)), s.MaxLines(1))
+				wipCounters(v.wip)
 			case rowStash:
 				ui.Text(r.Stash.Ref).Style(s.Font(fontMono), s.FontSize(11), s.TextColor(tk.Text3), s.NoShrink(true))
 				ui.Text(r.Stash.Message).Style(s.Italic(true), s.TextColor(tk.Text2), s.MaxLines(1))
@@ -403,9 +416,12 @@ func graphRevisions(refs *shared.RefsResult, hidden map[string]bool, solo string
 	return revs
 }
 
-// rowMenu is the context menu of a row of the graph.
-func (a *app) rowMenu(repo string, r *displayRow, pills []pill) []menuItem {
+// rowMenu is the context menu of a row of the graph; picked are the commits chosen, for the menu of several.
+func (a *app) rowMenu(repo string, r *displayRow, pills []pill, picked []string) []menuItem {
 	menus := a.graphMenus()
+	if r.Kind == rowCommit && len(picked) > 1 && slices.Contains(picked, r.Commit.SHA) {
+		return menus.multiCommitMenu(repo, picked)
+	}
 	switch r.Kind {
 	case rowStash:
 		return menus.stashMenu(repo, *r.Stash)
@@ -413,4 +429,44 @@ func (a *app) rowMenu(repo string, r *displayRow, pills []pill) []menuItem {
 		return menus.wipMenu(repo)
 	}
 	return menus.commitMenu(repo, *r.Commit, pills)
+}
+
+// wipCounters are the WIP row's files by kind.
+func wipCounters(w wipTally) {
+	ui.Row().Style(s.Gap(8), s.NoShrink(true), s.Align(s.Center)).Children(func() {
+		count := func(n int, name string, color s.Color) {
+			if n == 0 {
+				return
+			}
+			ui.Row().Style(s.Gap(2), s.Align(s.Center), s.TextColor(color), s.FontSize(fsXS), s.FontWeight(s.Semibold)).Children(func() {
+				ui.Icon(icon(name)).Style(s.Width(11), s.Height(11))
+				ui.Text(strconv.Itoa(n))
+			})
+		}
+		count(w.Conflicts, "triangle-alert", tk.FileConflict)
+		count(w.Modified, "pencil", tk.FileModified)
+		count(w.Added, "plus", tk.FileAdded)
+		count(w.Deleted, "minus", tk.FileDeleted)
+	})
+}
+
+// repoState is the operation an open repository is in the middle of.
+func (a *app) repoState(path string) shared.RepoOperationState {
+	for _, t := range a.tabs.Get() {
+		if t.Path == path {
+			return t.Info.State
+		}
+	}
+	return shared.RepoOperationStateNone
+}
+
+// pickedCommits are the hashes of the commits among the rows chosen.
+func pickedCommits(m displayModel, keys []string) []string {
+	var shas []string
+	for _, k := range keys {
+		if i, ok := m.Index[k]; ok && m.Rows[i].Kind == rowCommit {
+			shas = append(shas, m.Rows[i].Commit.SHA)
+		}
+	}
+	return shas
 }
