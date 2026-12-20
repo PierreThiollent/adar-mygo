@@ -304,6 +304,12 @@ func TestWindow(t *testing.T) {
 		tt.Frame()
 		tt.Frame()
 		shot(t, tt, "graph")
+		if err := tt.Click("Add value v7"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		tt.Frame()
+		shot(t, tt, "commit")
 		if !tt.HasText("Initial commit") {
 			t.Errorf("texts %q", tt.Texts())
 		}

@@ -36,6 +36,8 @@ type app struct {
 	// refs and logs are each open repository's refs and first page of commits, once read.
 	refs *ui.Signal[map[string]shared.RefsResult]
 	logs *ui.Signal[map[string][]shared.Commit]
+	// details are the commits' details read, by detailsKey.
+	details *ui.Signal[map[string]shared.CommitDetails]
 	// selected is each open repository's selection in the graph.
 	selected *ui.Signal[map[string]selection]
 	// initOpen and cloneOpen show the dialogs that start and clone a repository; lastParent is the folder they
@@ -83,6 +85,7 @@ func newApp(b *backend.Backend) *app {
 		refs:         ui.NewSignalFunc(map[string]shared.RefsResult{}, deepEqual[map[string]shared.RefsResult]),
 		logs:         ui.NewSignalFunc(map[string][]shared.Commit{}, deepEqual[map[string][]shared.Commit]),
 		selected:     ui.NewSignalFunc(map[string]selection{}, deepEqual[map[string]selection]),
+		details:      ui.NewSignalFunc(map[string]shared.CommitDetails{}, deepEqual[map[string]shared.CommitDetails]),
 		untrusted:    ui.NewSignal[*untrustedRepo](nil),
 		run:          func(work func(), done func()) { work(); done() },
 	}
