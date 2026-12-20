@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/PierreThiollent/adar-mygo/native/internal/backend"
 	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
@@ -343,6 +344,28 @@ func TestWindow(t *testing.T) {
 		}
 		if n := strings.Count(tt.Clipboard(), "\n"); n != 1 {
 			t.Errorf("copied %q", tt.Clipboard())
+		}
+		tt.Click("Add value v7")
+		tt.Frame()
+		// Cmd+F searches the messages: the commits found are stepped through.
+		tt.Key(ui.Cmd, ui.KeyF)
+		tt.Frame()
+		tt.Type("graph work")
+		tt.Advance(time.Second)
+		tt.Frame()
+		if !tt.HasText("1 of 3") {
+			t.Errorf("search count: %q", tt.Texts())
+		}
+		tt.Key(0, ui.KeyEnter)
+		tt.Frame()
+		if sel := a.selected.Peek()[tab0.Path]; !strings.HasPrefix(sel.SHA, "0d83458") {
+			t.Errorf("second result %+v", sel)
+		}
+		shot(t, tt, "search")
+		tt.Key(0, ui.KeyEscape)
+		tt.Frame()
+		if a.searchOpen.Peek() || tt.HasText("1 of 3") {
+			t.Error("Esc leaves the search open")
 		}
 		tt.Click("Add value v7")
 		tt.Frame()

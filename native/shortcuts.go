@@ -22,6 +22,11 @@ func (a *app) shortcuts() {
 	ui.Shortcut(ui.Cmd, ui.KeyComma, func() { a.settingsOpen.Set(true) })
 	ui.Shortcut(ui.Cmd, ui.KeyT, func() { a.active.Set("") })
 	ui.Shortcut(ui.Cmd, ui.KeyO, a.openRepoDialog)
+	ui.Shortcut(ui.Cmd, ui.KeyF, func() {
+		if a.active.Peek() != "" {
+			a.searchOpen.Set(true)
+		}
+	})
 	ui.Shortcut(ui.Cmd, ui.KeyW, func() {
 		if p := a.active.Peek(); p != "" {
 			a.closeTab(p)

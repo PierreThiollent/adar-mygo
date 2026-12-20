@@ -49,12 +49,10 @@ func (a *app) workspace() {
 	left := ui.NewSignal(float32(max(180, st.LeftPanelWidth)))
 	right := ui.NewSignal(float32(max(280, st.RightPanelWidth)))
 	c := ui.Current()
-	var save *time.Timer
+	cancel := func() {}
 	saveLater := func(key string, w float32) {
-		if save != nil {
-			save.Stop()
-		}
-		save = time.AfterFunc(400*time.Millisecond, func() { c.Post(func() { a.update(map[string]any{key: math.Round(float64(w))}) }) })
+		cancel()
+		cancel = c.After(400*time.Millisecond, func() { a.update(map[string]any{key: math.Round(float64(w))}) })
 	}
 	ui.Watch(left.Get, func(w, _ float32) { saveLater("leftPanelWidth", w) })
 	ui.Watch(right.Get, func(w, _ float32) { saveLater("rightPanelWidth", w) })

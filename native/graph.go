@@ -78,7 +78,19 @@ func (a *app) graph() {
 		t, _ := a.activeTab()
 		return a.graphFor(t.Path)
 	}, func(x, y *graphView) bool { return x == y })
+	search := newGraphSearch()
+	ui.Watch(func() string { return a.active.Get() }, func(_, _ string) {
+		search.reset()
+		a.searchOpen.Set(false)
+	})
+	found := ui.NewMemoFunc(search.matches, func(x, y map[string]bool) bool { return false })
 	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Background(tk.Bg0)).Children(func() {
+		ui.Show(a.searchOpen.Get, func() {
+			a.searchBar(search, func() {
+				search.reset()
+				a.searchOpen.Set(false)
+			})
+		})
 		ui.Row().Style(grHeader).ContextMenu(func(m *ui.Menu) {
 			t, _ := a.activeTab()
 			// The columns' widths are fixed until they can be dragged.
@@ -141,7 +153,7 @@ func (a *app) graph() {
 			picked := ui.NewSet[string]()
 			ui.Watch(func() string { return a.active.Get() }, func(_, _ string) { picked.Clear() })
 			ui.List(rows, func(r *displayRow) string { return r.Key }, func(r *displayRow, _ ui.ListRow) {
-				a.graphRow(r, view, picked)
+				a.graphRow(r, view, picked, found, search)
 			}).SelectMany(picked).Select(chosen).SelectionColor(tk.AccentSoft).SelectionTextColor(tk.Text0).RowHeight(graphRowH).
 				// Scrolling near the end of what is loaded reads the next page.
 				NearEnd(100).EndReached(func(int) {
@@ -154,7 +166,7 @@ func (a *app) graph() {
 }
 
 // graphRow is a row of the graph.
-func (a *app) graphRow(r *displayRow, view ui.Reader[*graphView], picked *ui.Set[string]) {
+func (a *app) graphRow(r *displayRow, view ui.Reader[*graphView], picked *ui.Set[string], found ui.Reader[map[string]bool], search *graphSearch) {
 	v := ui.Untrack(view.Get)
 	if v == nil {
 		return
@@ -168,6 +180,15 @@ func (a *app) graphRow(r *displayRow, view ui.Reader[*graphView], picked *ui.Set
 	}
 	loose := r.Kind == rowCommit && v.loose[r.Commit.SHA]
 	ui.Row().Style(s.Dynamic(func() s.Attr {
+		// While searching, the commits not found are dimmed and the one stepped to is framed.
+		if m := found.Get(); m != nil {
+			switch {
+			case r.Kind != rowCommit || !m[r.Commit.SHA]:
+				return s.Of(grRow, s.Opacity(0.45))
+			case search.results.Get()[min(search.index.Get(), len(search.results.Get())-1)] == r.Commit.SHA:
+				return s.Of(grRow, s.BorderWidth(1), s.BorderColor(tk.Accent))
+			}
+		}
 		if isSelected() {
 			return s.Of(grRow, s.Background(tk.AccentSoft), s.BorderWidth(1, 0, 1, 0), s.BorderColor(tk.AccentLine), s.Hover(s.Background(tk.Accent.Alpha(0.12))))
 		}

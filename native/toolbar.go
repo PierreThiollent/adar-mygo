@@ -44,7 +44,9 @@ func (a *app) toolbar() {
 			toolAction("archive-restore", "Pop")
 		})
 		ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Align(s.Center), s.Justify(s.End), s.Gap(4)).Children(func() {
-			toolTool("search", "Search commits")
+			ui.ButtonBase().Style(toolIcon).Label("Search commits").Tooltip("Search commits (⌘F)").OnClick(func() { a.searchOpen.Set(!a.searchOpen.Peek()) }).Children(func() {
+				ui.Icon(icon("search")).Style(s.Width(17), s.Height(17))
+			})
 			toolTool("square-terminal", "Terminal")
 			toolTool("terminal", "Git console")
 			ui.ButtonBase().Style(toolIcon).Label("Settings").Tooltip("Settings").OnClick(func() { a.settingsOpen.Set(true) }).Children(func() {
