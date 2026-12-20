@@ -128,6 +128,8 @@ func (a *app) diffView(repo string, target shared.DiffTarget) {
 				ui.Box().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center)).Children(func() { ui.Spinner() })
 			case d.err != nil:
 				diffNote("triangle-alert", "Could not load the diff", shared.DescribeError(d.err))
+			case d.diff.Binary && d.diff.IsImage:
+				a.imageDiff(repo, target, d.diff)
 			case d.diff.Binary:
 				diffNote("file", "Binary file", "Its changes cannot be shown as text.")
 			default:
@@ -253,11 +255,11 @@ func (a *app) diffBar(repo string, target shared.DiffTarget, loaded ui.Reader[*l
 			ui.Text(statusLetters[status]).Style(s.Font(fontMono), s.FontSize(fsXS), s.FontWeight(s.Bold), s.TextColor(statusColor(status)), s.Width(16), s.Height(16), s.Radius(3), s.Background(statusColor(status).Alpha(0.14)), s.TextAlign(s.Center), s.NoShrink(true))
 		})
 		dir, base := path.Split(target.Path)
-		ui.Row().Style(s.Align(s.Center), s.MinWidth(0), s.Shrink(1)).Children(func() {
+		ui.Row().Style(s.Align(s.Center), s.MinWidth(40), s.Shrink(1), s.Overflow(s.Clip)).Tooltip(target.Path).Children(func() {
 			if dir != "" {
 				ui.Text(dir).Style(s.TextColor(tk.Text2), s.MaxLines(1), s.Shrink(1))
 			}
-			ui.Text(base).Style(s.FontWeight(s.Semibold), s.MaxLines(1), s.NoShrink(true))
+			ui.Text(base).Style(s.FontWeight(s.Semibold), s.MaxLines(1), s.Shrink(1), s.MinWidth(24))
 		})
 		if target.OldPath != "" && target.OldPath != target.Path {
 			ui.Text("← "+target.OldPath).Style(s.TextColor(tk.Text3), s.FontSize(fsSM), s.MaxLines(1)).Tooltip("Renamed from " + target.OldPath)
@@ -274,52 +276,58 @@ func (a *app) diffBar(repo string, target shared.DiffTarget, loaded ui.Reader[*l
 			}
 			return ""
 		}).Get).Style(s.Font(fontMono), s.FontSize(fsSM), s.TextColor(tk.FileDeleted))
-		ui.Text(describeTarget(target)).Style(s.FontSize(fsSM), s.TextColor(tk.Text3), s.MaxLines(1), s.NoShrink(true))
+		ui.Text(describeTarget(target)).Style(s.FontSize(fsSM), s.TextColor(tk.Text3), s.MaxLines(1), s.Shrink(2), s.MinWidth(0))
 		ui.Box().Style(s.Width(1), s.Height(18), s.Background(tk.Border), s.MarginX(4))
-		// The changes of the file, stepped through.
-		ui.Row().Style(s.Align(s.Center), s.Gap(2)).Children(func() {
-			step := func(by int) {
-				i, _ := state.CurrentHunk()
-				state.GoToHunk(i + by)
-				state.Focus()
-			}
-			searchButton("chevron-up", "Previous change", func() { step(-1) })
-			ui.Text(func() string {
-				n := len(state.Hunks())
-				if n == 0 {
-					return "–"
-				}
-				if i, inside := state.CurrentHunk(); inside {
-					return strconv.Itoa(i+1) + " / " + strconv.Itoa(n)
-				}
-				return "– / " + strconv.Itoa(n)
-			}).Style(s.Font(fontMono), s.FontSize(fsXS), s.TextColor(tk.Text2), s.MinWidth(36), s.TextAlign(s.Center))
-			searchButton("chevron-down", "Next change", func() { step(1) })
+		// The text's options: its changes, its layout, the whole file and the rest.
+		textual := func() bool { d := loaded.Get(); return d != nil && d.err == nil && !d.diff.Binary }
+		ui.Show(textual, func() {
+			ui.Row().Style(s.Align(s.Center), s.Gap(8)).Children(func() {
+				// The changes of the file, stepped through.
+				ui.Row().Style(s.Align(s.Center), s.Gap(2)).Children(func() {
+					step := func(by int) {
+						i, _ := state.CurrentHunk()
+						state.GoToHunk(i + by)
+						state.Focus()
+					}
+					searchButton("chevron-up", "Previous change", func() { step(-1) })
+					ui.Text(func() string {
+						n := len(state.Hunks())
+						if n == 0 {
+							return "–"
+						}
+						if i, inside := state.CurrentHunk(); inside {
+							return strconv.Itoa(i+1) + " / " + strconv.Itoa(n)
+						}
+						return "– / " + strconv.Itoa(n)
+					}).Style(s.Font(fontMono), s.FontSize(fsXS), s.TextColor(tk.Text2), s.MinWidth(36), s.TextAlign(s.Center))
+					searchButton("chevron-down", "Next change", func() { step(1) })
+				})
+				modes := []shared.DiffViewMode{shared.DiffViewUnified, shared.DiffViewSplit}
+				layout := ui.NewSignal(max(0, slices.Index(modes, mode.Peek())))
+				ui.Segmented(layout, "Unified", "Split").OnChange(func() {
+					a.update(map[string]any{"diffViewMode": string(modes[layout.Peek()])})
+				})
+				ui.ButtonBase().Style(diffTool, s.Dynamic(func() s.Attr {
+					if a.settings.Get().DiffFullFile {
+						return s.Of(s.Background(tk.AccentSoft), s.TextColor(tk.Text0))
+					}
+					return s.Of()
+				})).Label("Full file").Tooltip("Show the whole file").OnClick(func() {
+					a.update(map[string]any{"diffFullFile": !a.settings.Peek().DiffFullFile})
+				}).Children(func() {
+					ui.Icon(func() *ui.SVG {
+						if a.settings.Get().DiffFullFile {
+							return icon("fold-vertical")
+						}
+						return icon("unfold-vertical")
+					}).Style(s.Width(13), s.Height(13))
+					ui.Text("Full file")
+				})
+				ui.ButtonBase().Style(searchIcon).Label("More options").Tooltip("More options").Menu(func(m *ui.Menu) {
+					fillMenu(m, a.diffMoreItems(repo, target))
+				}).Children(func() { ui.Icon(icon("ellipsis")).Style(s.Width(16), s.Height(16)) })
+			})
 		})
-		modes := []shared.DiffViewMode{shared.DiffViewUnified, shared.DiffViewSplit}
-		layout := ui.NewSignal(max(0, slices.Index(modes, mode.Peek())))
-		ui.Segmented(layout, "Unified", "Split").OnChange(func() {
-			a.update(map[string]any{"diffViewMode": string(modes[layout.Peek()])})
-		})
-		ui.ButtonBase().Style(diffTool, s.Dynamic(func() s.Attr {
-			if a.settings.Get().DiffFullFile {
-				return s.Of(s.Background(tk.AccentSoft), s.TextColor(tk.Text0))
-			}
-			return s.Of()
-		})).Label("Full file").Tooltip("Show the whole file").OnClick(func() {
-			a.update(map[string]any{"diffFullFile": !a.settings.Peek().DiffFullFile})
-		}).Children(func() {
-			ui.Icon(func() *ui.SVG {
-				if a.settings.Get().DiffFullFile {
-					return icon("fold-vertical")
-				}
-				return icon("unfold-vertical")
-			}).Style(s.Width(13), s.Height(13))
-			ui.Text("Full file")
-		})
-		ui.ButtonBase().Style(searchIcon).Label("More options").Tooltip("More options").Menu(func(m *ui.Menu) {
-			fillMenu(m, a.diffMoreItems(repo, target))
-		}).Children(func() { ui.Icon(icon("ellipsis")).Style(s.Width(16), s.Height(16)) })
 		ui.Box().Style(s.Grow(1))
 		switch target.Kind {
 		case shared.DiffUnstaged:
