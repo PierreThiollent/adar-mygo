@@ -81,9 +81,15 @@ func (a *app) rightPanel() {
 			case selectWip:
 				ui.Untrack(func() struct{} { a.wipPanel(t.Path); return struct{}{} })
 			default:
-				ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(8), s.TextColor(tk.Text3), s.FontSize(fsSM)).Children(func() {
-					ui.Icon(icon("git-commit-horizontal")).Style(s.Width(20), s.Height(20))
-					ui.Text("Select a commit to see its changes")
+				// With nothing chosen, the staging area shows while there is something to commit.
+				if a.wantsWip(t.Path) {
+					ui.Untrack(func() struct{} { a.wipPanel(t.Path); return struct{}{} })
+					return
+				}
+				ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(8), s.Padding(24), s.TextColor(tk.Text3), s.FontSize(fsSM)).Children(func() {
+					ui.Icon(icon("mouse-pointer-click")).Style(s.Width(28), s.Height(28))
+					ui.Text("Select a commit to see its details").Style(s.FontSize(fsMD), s.FontWeight(s.Semibold), s.TextColor(tk.Text1))
+					ui.Text("Click a commit in the graph, or the WIP row to stage and commit your changes.").Style(s.TextAlign(s.Center))
 				})
 			}
 		})
@@ -241,4 +247,11 @@ func (a *app) fileList(repo string, scope changeScope, files []shared.FileChange
 	ui.List(files, func(f shared.FileChange) string { return f.Path }, func(f shared.FileChange, _ ui.ListRow) {
 		fileRow(f)
 	}).Select(chosen).SelectionColor(tk.AccentSoft).SelectionTextColor(tk.Text0).RowHeight(28).Label(label).Style(s.Grow(1), s.Width(s.Fill))
+}
+
+// wantsWip says whether a repository's staging area shows by default: it has changes, or a merge waits for
+// its commit.
+func (a *app) wantsWip(repo string) bool {
+	st, ok := a.status.Get()[repo]
+	return ok && (hasWorkingChanges(&st) || a.repoState(repo) == shared.RepoOperationStateMerge)
 }
