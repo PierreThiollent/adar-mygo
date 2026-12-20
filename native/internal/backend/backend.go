@@ -206,11 +206,6 @@ func (b *Backend) PrepareWorkReview(repo string, opts shared.WorkReviewOptions) 
 	return r0, errNotPorted
 }
 
-func (b *Backend) CommitDetails(repo, sha string) (shared.CommitDetails, error) {
-	var r0 shared.CommitDetails
-	return r0, errNotPorted
-}
-
 func (b *Backend) CompareFiles(repo, from, to string) ([]shared.FileChange, error) {
 	var r0 []shared.FileChange
 	return r0, errNotPorted

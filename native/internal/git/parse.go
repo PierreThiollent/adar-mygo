@@ -176,8 +176,26 @@ func ParseNumstatZ(out string) []NumstatEntry {
 
 // StatusFromLetter maps a name-status letter to a file status.
 func StatusFromLetter(letter string) shared.FileStatusCode {
-	// not ported
-	return ""
+	if letter == "" {
+		return shared.FileStatusModified
+	}
+	switch letter[0] {
+	case 'A':
+		return shared.FileStatusAdded
+	case 'D':
+		return shared.FileStatusDeleted
+	case 'R':
+		return shared.FileStatusRenamed
+	case 'C':
+		return shared.FileStatusCopied
+	case 'T':
+		return shared.FileStatusTypechange
+	case 'U':
+		return shared.FileStatusConflicted
+	case '?':
+		return shared.FileStatusUntracked
+	}
+	return shared.FileStatusModified
 }
 
 // ParseNameStatusZ reads git diff --name-status -z.
@@ -188,20 +206,112 @@ func ParseNameStatusZ(out string) []NameStatusEntry {
 
 // ParseRawNumstatZ reads git diff --raw --numstat -z: statuses with their counts.
 func ParseRawNumstatZ(out string) []shared.FileChange {
-	// not ported
-	return nil
+	tokens := strings.Split(out, "\x00")
+	var nameStatus []NameStatusEntry
+	var numstat []NumstatEntry
+	at := func(i int) string {
+		if i < len(tokens) {
+			return tokens[i]
+		}
+		return ""
+	}
+	for i := 0; i < len(tokens); i++ {
+		t := strings.TrimLeft(tokens[i], "\n")
+		if t == "" {
+			continue
+		}
+		if strings.HasPrefix(t, ":") {
+			code := t[strings.LastIndex(t, " ")+1:]
+			if !rawCodeRe.MatchString(code) {
+				continue
+			}
+			status := StatusFromLetter(code)
+			if code[0] == 'R' || code[0] == 'C' {
+				oldPath, p := at(i+1), at(i+2)
+				i += 2
+				if p != "" {
+					nameStatus = append(nameStatus, NameStatusEntry{Path: p, OldPath: oldPath, Status: status})
+				}
+			} else {
+				p := at(i + 1)
+				i++
+				if p != "" {
+					nameStatus = append(nameStatus, NameStatusEntry{Path: p, Status: status})
+				}
+			}
+			continue
+		}
+		m := numstatRe.FindStringSubmatch(t)
+		if m == nil {
+			continue
+		}
+		binary := m[1] == "-" && m[2] == "-"
+		var adds, dels int
+		if !binary {
+			adds, _ = strconv.Atoi(m[1])
+			dels, _ = strconv.Atoi(m[2])
+		}
+		if m[3] != "" {
+			numstat = append(numstat, NumstatEntry{Path: m[3], Additions: adds, Deletions: dels, Binary: binary})
+			continue
+		}
+		oldPath, p := at(i+1), at(i+2)
+		i += 2
+		if p != "" {
+			numstat = append(numstat, NumstatEntry{Path: p, OldPath: oldPath, Additions: adds, Deletions: dels, Binary: binary})
+		}
+	}
+	return MergeFileChanges(nameStatus, numstat)
 }
+
+var (
+	rawCodeRe = regexp.MustCompile(`^[ACDMRTUXB]\d*$`)
+	numstatRe = regexp.MustCompile(`(?s)^(-|\d+)\t(-|\d+)\t(.*)$`)
+)
 
 // MergeFileChanges joins name-status entries with their numstat counts.
 func MergeFileChanges(nameStatus []NameStatusEntry, numstat []NumstatEntry) []shared.FileChange {
-	// not ported
-	return nil
+	stats := map[string]NumstatEntry{}
+	for _, n := range numstat {
+		stats[n.Path] = n
+	}
+	files := []shared.FileChange{}
+	seen := map[string]bool{}
+	for _, e := range nameStatus {
+		seen[e.Path] = true
+		fc := shared.FileChange{Path: e.Path, OldPath: e.OldPath, Status: e.Status}
+		if st, ok := stats[e.Path]; ok {
+			a, d := st.Additions, st.Deletions
+			fc.Additions, fc.Deletions, fc.Binary = &a, &d, st.Binary
+		}
+		files = append(files, fc)
+	}
+	// Entries numstat alone lists (should not happen): never drop a file.
+	for _, n := range numstat {
+		if seen[n.Path] {
+			continue
+		}
+		status := shared.FileStatusModified
+		if n.OldPath != "" {
+			status = shared.FileStatusRenamed
+		}
+		a, d := n.Additions, n.Deletions
+		files = append(files, shared.FileChange{Path: n.Path, OldPath: n.OldPath, Status: status, Additions: &a, Deletions: &d, Binary: n.Binary})
+	}
+	return files
 }
 
 // Totals adds up the lines files add and delete.
 func Totals(files []shared.FileChange) (additions, deletions int) {
-	// not ported
-	return 0, 0
+	for _, f := range files {
+		if f.Additions != nil {
+			additions += *f.Additions
+		}
+		if f.Deletions != nil {
+			deletions += *f.Deletions
+		}
+	}
+	return additions, deletions
 }
 
 // ConflictKindFromXY maps the XY of an unmerged path to its kind of conflict.

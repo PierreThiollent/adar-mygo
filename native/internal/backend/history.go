@@ -190,3 +190,29 @@ func (b *Backend) showCommit(repo, rev string) (shared.Commit, bool) {
 	}
 	return commits[0], true
 }
+
+// CommitDetails reads a commit and the files it changed (a merge's against its first parent), with their counts.
+func (b *Backend) CommitDetails(repo, sha string) (shared.CommitDetails, error) {
+	if _, err := b.assertRepo(repo); err != nil {
+		return shared.CommitDetails{}, err
+	}
+	rev, err := validateRev(sha, "commit")
+	if err != nil {
+		return shared.CommitDetails{}, err
+	}
+	r, err := b.git(repo, []string{"show", "--no-show-signature", "--no-color", "--no-ext-diff", "--no-textconv", "--format=" + gitrun.LogFormat, "-M", "--raw", "--numstat", "-z", "--diff-merges=first-parent", rev + "^{commit}", "--"}, gitrun.RunOptions{AllowFailure: true})
+	if err != nil {
+		return shared.CommitDetails{}, err
+	}
+	sep := strings.Index(r.Stdout, "\x1e")
+	var commits []shared.Commit
+	if r.Code == 0 && sep >= 0 {
+		commits = gitrun.ParseLog(r.Stdout[:sep+1])
+	}
+	if len(commits) == 0 {
+		return shared.CommitDetails{}, notFound("Commit "+rev+" was not found in this repository", "")
+	}
+	files := gitrun.ParseRawNumstatZ(r.Stdout[sep+1:])
+	adds, dels := gitrun.Totals(files)
+	return shared.CommitDetails{Commit: commits[0], Files: files, Additions: adds, Deletions: dels}, nil
+}
