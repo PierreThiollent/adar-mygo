@@ -579,6 +579,100 @@ func TestWindow(t *testing.T) {
 		}
 	})
 
+	t.Run("makes, renames and deletes branches and tags", func(t *testing.T) {
+		demo := os.Getenv("ADAR_DEMO_REPO")
+		if demo == "" {
+			t.Skip("set ADAR_DEMO_REPO to a repository made by scripts/make-fixture-repo.sh")
+		}
+		repo := filepath.Join(t.TempDir(), "refs")
+		if err := os.CopyFS(repo, os.DirFS(demo)); err != nil {
+			t.Fatal(err)
+		}
+		// A clean working tree, for checking out other commits.
+		for _, args := range [][]string{{"reset", "-q", "--hard"}, {"clean", "-qfd"}} {
+			if out, err := runTestGit(repo, args...); err != nil {
+				t.Fatalf("git %v: %v %s", args, err, out)
+			}
+		}
+		a, _ := newTestApp(t, map[string]string{
+			"trusted.json":  `{"version":1,"repos":["` + repo + `"]}`,
+			"settings.json": `{"openTabs":["` + repo + `"],"activeTab":"` + repo + `"}`,
+		})
+		tt := ui.NewTester(a.view, 1440, 900)
+		for range 5 {
+			tt.Frame()
+		}
+		branches := func() []string {
+			out, _ := runTestGit(repo, "branch", "--format=%(refname:short)")
+			return strings.Fields(out)
+		}
+		answer := func(field, value, button string) {
+			t.Helper()
+			tt.Frame()
+			if err := tt.Click(field); err != nil {
+				t.Fatalf("%v in %q", err, tt.Texts())
+			}
+			tt.KeyPress(ui.Cmd, ui.KeyA)
+			tt.Type(value)
+			if err := tt.Click(button); err != nil {
+				t.Fatal(err)
+			}
+			for range 3 {
+				tt.Frame()
+			}
+		}
+		// A commit's menu makes a branch there and checks it out.
+		if err := tt.RightClick("Add value v6"); err != nil {
+			t.Fatal(err)
+		}
+		if err := tt.ChooseMenuItem("Create branch here…"); err != nil {
+			t.Fatal(err)
+		}
+		answer("Branch name", "topic", "Create and checkout")
+		if head, _ := runTestGit(repo, "branch", "--show-current"); strings.TrimSpace(head) != "topic" {
+			t.Fatalf("HEAD on %q, branches %q", head, branches())
+		}
+		// The left panel's menu renames it (the toolbar shows "topic" too, without a menu).
+		branchMenu := func(name string) []menuItem {
+			t.Helper()
+			c := a.menuContext(repo)
+			i := slices.IndexFunc(c.refs.Branches, func(b shared.Ref) bool { return b.Name == name })
+			if i < 0 {
+				t.Fatalf("no branch %s", name)
+			}
+			return a.sidebarMenus().localBranchMenu(c, c.refs.Branches[i])
+		}
+		click(t, branchMenu("topic"), "Rename…")
+		answer("New name", "topic-2", "Rename")
+		if !slices.Contains(branches(), "topic-2") {
+			t.Errorf("branches %q", branches())
+		}
+		// A tag at a commit.
+		if err := tt.RightClick("Add value v5"); err != nil {
+			t.Fatal(err)
+		}
+		if err := tt.ChooseMenuItem("Create tag here…"); err != nil {
+			t.Fatal(err)
+		}
+		answer("Tag name", "v2.0", "Create tag")
+		if out, _ := runTestGit(repo, "tag"); !strings.Contains(out, "v2.0") {
+			t.Errorf("tags %q", out)
+		}
+		// Deleting the checked-out branch checks out another one first.
+		click(t, branchMenu("topic-2"), "Delete…")
+		tt.Frame()
+		shot(t, tt, "delete-branch")
+		if err := tt.Click("Check out and delete"); err != nil {
+			t.Fatalf("%v in %q", err, tt.Texts())
+		}
+		for range 3 {
+			tt.Frame()
+		}
+		if slices.Contains(branches(), "topic-2") {
+			t.Errorf("not deleted: %q", branches())
+		}
+	})
+
 	t.Run("reads the next pages of the log as they come into view", func(t *testing.T) {
 		demo := os.Getenv("ADAR_DEMO_REPO")
 		if demo == "" {

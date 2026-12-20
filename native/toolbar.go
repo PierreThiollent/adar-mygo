@@ -33,15 +33,15 @@ func (a *app) toolbar() {
 			a.branchPicker()
 		})
 		ui.Row().Style(s.NoShrink(true), s.Align(s.Center), s.Gap(2)).Children(func() {
-			toolAction("undo-2", "Undo")
-			toolAction("redo-2", "Redo")
+			toolAction("undo-2", "Undo", nil)
+			toolAction("redo-2", "Redo", nil)
 			ui.Box().Style(toolDivider)
-			toolAction("arrow-down-to-line", "Pull")
-			toolAction("arrow-up-from-line", "Push")
+			toolAction("arrow-down-to-line", "Pull", nil)
+			toolAction("arrow-up-from-line", "Push", nil)
 			ui.Box().Style(toolDivider)
-			toolAction("git-branch-plus", "Branch")
-			toolAction("archive", "Stash")
-			toolAction("archive-restore", "Pop")
+			toolAction("git-branch-plus", "Branch", func() { t, _ := a.activeTab(); a.CreateBranch(t.Path, "") })
+			toolAction("archive", "Stash", nil)
+			toolAction("archive-restore", "Pop", nil)
 		})
 		ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Align(s.Center), s.Justify(s.End), s.Gap(4)).Children(func() {
 			ui.ButtonBase().Style(toolIcon).Label("Search commits").Tooltip("Search commits (⌘F)").OnClick(func() { a.searchOpen.Set(!a.searchOpen.Peek()) }).Children(func() {
@@ -71,8 +71,15 @@ func (a *app) picker(label string, name func() string, dot bool) {
 }
 
 // toolAction is a toolbar button: its icon over its label.
-func toolAction(iconName, label string) {
-	ui.ButtonBase().Style(toolButton).Label(label).Disabled(true).Children(func() {
+// A nil onClick disables it, until its feature is ported.
+func toolAction(iconName, label string, onClick func()) {
+	b := ui.ButtonBase().Style(toolButton).Label(label)
+	if onClick == nil {
+		b.Disabled(true)
+	} else {
+		b.OnClick(onClick)
+	}
+	b.Children(func() {
 		ui.Icon(icon(iconName)).Style(s.Width(18), s.Height(18))
 		ui.Text(label)
 	})
