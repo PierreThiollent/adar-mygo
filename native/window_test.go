@@ -67,7 +67,7 @@ func TestWindow(t *testing.T) {
 
 	t.Run("shows the welcome screen with the recent repositories", func(t *testing.T) {
 		a, _ := newTestApp(t, map[string]string{
-			"recents.json": `[{"path":"/Users/me/Projects/demo","name":"demo","lastOpened":1700000000000},{"path":"/Users/me/work/api","name":"api","lastOpened":1690000000000}]`,
+			"recents.json": `[{"path":"/Users/me/Projects/demo","name":"demo","lastOpened":1700000000000},{"path":"/Users/me/work/api","name":"api","lastOpened":1690000000000},{"path":"/Users/me/a/very/long/path/that/goes/on/and/on/and/does/not/fit/in/the/card/at/all/demo","name":"demo","lastOpened":1680000000000}]`,
 		})
 		tt := ui.NewTester(a.view, 1440, 900)
 		shot(t, tt, "welcome")
@@ -221,6 +221,62 @@ func TestWindow(t *testing.T) {
 		}
 		tt.Frame()
 		shot(t, tt, "welcome-light")
+	})
+
+	t.Run("starts and clones repositories from the welcome screen", func(t *testing.T) {
+		parent := t.TempDir()
+		a, _ := newTestApp(t, nil)
+		tt := ui.NewTester(a.view, 1440, 900)
+		if err := tt.Click("Start a local repository"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if err := tt.Click("Name"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Type("fresh")
+		if err := tt.Click("Initialize in"); err != nil {
+			t.Fatal(err)
+		}
+		tt.KeyPress(ui.Cmd, ui.KeyA)
+		tt.Type(parent)
+		tt.Frame()
+		shot(t, tt, "init")
+		if err := tt.Click("Create repository"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		fresh := filepath.Join(parent, "fresh")
+		if tab, ok := a.activeTab(); !ok || tab.Path != fresh || tab.Info.Head.Branch == nil || *tab.Info.Head.Branch != "main" {
+			t.Fatalf("tab %+v, %v; texts %q", tab, ok, tt.Texts())
+		}
+		if _, err := runTestGit(fresh, "-c", "user.name=A", "-c", "user.email=a@x", "commit", "-q", "--allow-empty", "-m", "first"); err != nil {
+			t.Fatal(err)
+		}
+		a.active.Set("")
+		tt.Frame()
+		if err := tt.Click("Clone a repository"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if err := tt.Click("Repository URL"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Type("file://" + fresh)
+		if err := tt.Click("Clone into"); err != nil {
+			t.Fatal(err)
+		}
+		tt.KeyPress(ui.Cmd, ui.KeyA)
+		tt.Type(filepath.Join(parent, "clones"))
+		tt.Frame()
+		shot(t, tt, "clone")
+		if err := tt.Click("Clone"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if tab, ok := a.activeTab(); !ok || tab.Path != filepath.Join(parent, "clones", "fresh") || len(tab.Info.Remotes) != 1 {
+			t.Fatalf("tab %+v, %v; texts %q", tab, ok, tt.Texts())
+		}
 	})
 
 	t.Run("opens a repository in a tab, with its toolbar and status bar", func(t *testing.T) {

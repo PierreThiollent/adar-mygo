@@ -87,7 +87,7 @@ func (a *app) groupRun(seg tabSegment, hints ui.Reader[map[string]string]) {
 				if name == "" {
 					name = "Unnamed group"
 				}
-				ui.Text(name).Style(s.NoWrap(true), s.Ellipsis("…"))
+				ui.Text(name).Style(s.MaxLines(1))
 				if g.Collapsed {
 					ui.Text(strconv.Itoa(len(seg.tabs))).Style(s.Font(fontMono), s.FontSize(10.5), s.Padding(0, 5), s.MinWidth(18), s.Radius(8), s.Background(line.Alpha(0.2)), s.TextAlign(s.Center))
 				}
@@ -148,8 +148,8 @@ func (a *app) tab(path string, hints ui.Reader[map[string]string], group *shared
 			return s.TextColor(tk.Text3)
 		}))
 		ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Align(s.Baseline)).Children(func() {
-			ui.Text(t.Info.Name).Style(s.FontWeight(s.Medium), s.NoWrap(true), s.Ellipsis("…"))
-			ui.Text(func() string { return hints.Get()[t.Path] }).Style(s.MarginLeft(6), s.TextColor(tk.Text3), s.NoWrap(true), s.Ellipsis("…"))
+			ui.Text(t.Info.Name).Style(s.FontWeight(s.Medium), s.MaxLines(1))
+			ui.Text(func() string { return hints.Get()[t.Path] }).Style(s.MarginLeft(6), s.TextColor(tk.Text3), s.MaxLines(1))
 		})
 		ui.ButtonBase().Style(tabClose).Label("Close " + t.Info.Name).OnClick(func() { a.closeTab(t.Path) }).Children(func() {
 			ui.Icon(icon("x")).Style(s.Width(13), s.Height(13))

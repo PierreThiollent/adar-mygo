@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"sync"
 
 	"github.com/PierreThiollent/adar-mygo/native/internal/backend"
 	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
@@ -25,9 +26,21 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	b := backend.New(backend.Options{UserDataDir: dir, AppVersion: version, Platform: &platform{}, Emit: func(shared.AdarEvent) {}})
+	// The backend reports from its goroutines: events reach the window's thread through its Post.
+	var post func(func())
+	var postMu sync.Mutex
+	var a *app
+	emit := func(ev shared.AdarEvent) {
+		postMu.Lock()
+		p := post
+		postMu.Unlock()
+		if p != nil {
+			p(func() { a.onEvent(ev) })
+		}
+	}
+	b := backend.New(backend.Options{UserDataDir: dir, AppVersion: version, Platform: &platform{}, Emit: emit})
 	defer b.Close()
-	a := newApp(b)
+	a = newApp(b)
 	a.load()
 	mygo.App.WhenReady(func() {
 		mygo.NewWindow(mygo.WindowOptions{
@@ -40,6 +53,9 @@ func main() {
 			TitleBarStyle: mygo.TitleBarHidden,
 			Content: ui.View(func() {
 				c := ui.Current()
+				postMu.Lock()
+				post = c.Post
+				postMu.Unlock()
 				a.run = func(work func(), done func()) {
 					go func() {
 						work()

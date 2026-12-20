@@ -24,7 +24,7 @@ func (a *app) statusBar() {
 					return tildify(t.Path, a.info.Get().HomeDir)
 				}
 				return ""
-			}).Style(s.Font(fontMono), s.FontSize(10.5), s.NoWrap(true), s.Ellipsis("…"))
+			}).Style(s.Font(fontMono), s.FontSize(10.5), s.MaxLines(1))
 		})
 		ui.Row().Style(s.NoShrink(true), s.Align(s.Center), s.Gap(14)).Children(func() {
 			ui.Show(func() bool { _, ok := a.activeTab(); return ok }, func() {
@@ -33,7 +33,7 @@ func (a *app) statusBar() {
 					ui.Text(func() string {
 						t, _ := a.activeTab()
 						return headLabel(headOf(t))
-					}).Style(s.MaxWidth(180), s.NoWrap(true), s.Ellipsis("…"), s.TextColor(tk.Text1), s.Font(fontMono))
+					}).Style(s.MaxWidth(180), s.MaxLines(1), s.TextColor(tk.Text1), s.Font(fontMono))
 				})
 			})
 			ui.Text(func() string {

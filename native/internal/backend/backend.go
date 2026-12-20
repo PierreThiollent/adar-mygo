@@ -171,11 +171,6 @@ func (b *Backend) SetMarkdownDefaultApp() error {
 	return errNotPorted
 }
 
-func (b *Backend) CloneRepo(url, parentDir string, opts shared.CloneOptions) (shared.RepoInfo, error) {
-	var r0 shared.RepoInfo
-	return r0, errNotPorted
-}
-
 func (b *Backend) Log(repo string, opts shared.LogOptions) (shared.CommitPage, error) {
 	var r0 shared.CommitPage
 	return r0, errNotPorted

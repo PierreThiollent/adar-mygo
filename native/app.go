@@ -35,6 +35,12 @@ type app struct {
 	active *ui.Signal[string]
 	// refs are each open repository's refs, once read.
 	refs *ui.Signal[map[string]shared.RefsResult]
+	// initOpen and cloneOpen show the dialogs that start and clone a repository; lastParent is the folder they
+	// last put one in.
+	initOpen, cloneOpen *ui.Signal[bool]
+	lastParent          *ui.Signal[string]
+	// progress is git's latest progress line of the operation shown.
+	progress *ui.Signal[string]
 	// settingsOpen shows the settings.
 	settingsOpen *ui.Signal[bool]
 	// opening is the path being opened, "" when none.
@@ -67,6 +73,10 @@ func newApp(b *backend.Backend) *app {
 		active:       ui.NewSignal(""),
 		opening:      ui.NewSignal(""),
 		settingsOpen: ui.NewSignal(false),
+		initOpen:     ui.NewSignal(false),
+		cloneOpen:    ui.NewSignal(false),
+		lastParent:   ui.NewSignal(""),
+		progress:     ui.NewSignal(""),
 		refs:         ui.NewSignalFunc(map[string]shared.RefsResult{}, deepEqual[map[string]shared.RefsResult]),
 		untrusted:    ui.NewSignal[*untrustedRepo](nil),
 		run:          func(work func(), done func()) { work(); done() },
@@ -275,4 +285,11 @@ func (a *app) checkout(path, ref string) {
 		}
 		a.refresh(path)
 	})
+}
+
+// onEvent hears what the backend reports (on the window's thread).
+func (a *app) onEvent(ev shared.AdarEvent) {
+	if ev.Type == shared.EventProgress && !ev.Done {
+		a.progress.Set(ev.Message)
+	}
 }

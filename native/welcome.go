@@ -29,7 +29,7 @@ var (
 	wlIconTile = s.Of(s.Width(36), s.Height(36), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center), s.Radius(10), s.Background(tk.Bg3), s.TextColor(tk.Text1))
 	wlSection  = s.Of(s.FontSize(fsXS), s.FontWeight(s.Bold), s.LetterSpacing(0.66), s.TextColor(tk.Text2))
 	wlItem     = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10), s.Width(s.Fill), s.Padding(7, 8), s.Radius(radius), s.Cursor(s.CursorPointer), s.Hover(s.Background(tk.Bg3)))
-	wlPath     = s.Of(s.Font(fontMono), s.FontSize(fsXS), s.TextColor(tk.Text2), s.NoWrap(true), s.Ellipsis("…"))
+	wlPath     = s.Of(s.Font(fontMono), s.FontSize(fsXS), s.TextColor(tk.Text2), s.MaxLines(1), s.Width(s.Fill), s.MinWidth(0))
 	wlFooter   = s.Of(s.Direction(s.Horizontal), s.Width(s.Fill), s.Justify(s.Center), s.Align(s.Center), s.Gap(16), s.PaddingTop(4), s.Font(fontMono), s.FontSize(fsXS), s.TextColor(tk.Text3))
 )
 
@@ -75,8 +75,8 @@ func (a *app) welcomeIntro() {
 	})
 	ui.Column().Style(s.Gap(8), s.Width(s.Fill)).Children(func() {
 		a.welcomeAction("folder-open", "Open a repository", "Browse to any local Git repository", true, a.openRepoDialog)
-		a.welcomeAction("download", "Clone a repository", "HTTPS or SSH, public or private", false, func() { a.toast("Cloning comes with feature 4") })
-		a.welcomeAction("folder-plus", "Start a local repository", "Create a new repo with git init", false, func() { a.toast("Starting a repository comes with feature 4") })
+		a.welcomeAction("download", "Clone a repository", "HTTPS or SSH, public or private", false, func() { a.cloneOpen.Set(true) })
+		a.welcomeAction("folder-plus", "Start a local repository", "Create a new repo with git init", false, func() { a.initOpen.Set(true) })
 	})
 	ui.Show(func() bool {
 		id := a.identity.Get()
@@ -159,9 +159,9 @@ func (a *app) recentItem(r shared.RecentRepo) {
 				ui.Icon(icon("folder-git-2")).Style(s.Width(16), s.Height(16))
 			})
 		})
-		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
-			ui.Row().Style(s.Align(s.Baseline), s.MinWidth(0)).Children(func() {
-				ui.Text(r.Name).Style(s.FontWeight(s.Semibold), s.TextColor(tk.Text0), s.NoWrap(true), s.Ellipsis("…"))
+		ui.Column().Style(s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0), s.Gap(1)).Children(func() {
+			ui.Row().Style(s.Align(s.Baseline), s.MinWidth(0), s.Width(s.Fill)).Children(func() {
+				ui.Text(r.Name).Style(s.FontWeight(s.Semibold), s.TextColor(tk.Text0), s.MaxLines(1))
 				ui.Text(func() string { return hints.Get()[r.Path] }).Style(s.MarginLeft(6), s.TextColor(tk.Text3), s.NoWrap(true))
 			})
 			ui.Text(func() string { return tildify(r.Path, a.info.Get().HomeDir) }).Style(wlPath)
@@ -226,7 +226,7 @@ func (a *app) trustDialog() {
 		ui.Text(u.Message).Style(s.TextColor(tk.Text1), s.LineHeight(1.45))
 		ui.Column().Style(s.Gap(2), s.Padding(8, 10), s.Radius(radius), s.Background(tk.Bg0)).Children(func() {
 			for _, d := range u.Details[:min(len(u.Details), 8)] {
-				ui.Text(d).Style(textMono, s.TextColor(tk.Text2), s.NoWrap(true), s.Ellipsis("…"))
+				ui.Text(d).Style(textMono, s.TextColor(tk.Text2), s.MaxLines(1))
 			}
 			if n := len(u.Details) - 8; n > 0 {
 				ui.Text("and "+strconv.Itoa(n)+" more").Style(s.FontSize(fsSM), textFaint)

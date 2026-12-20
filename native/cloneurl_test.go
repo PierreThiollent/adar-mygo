@@ -148,7 +148,7 @@ func TestNormalizePathInput(t *testing.T) {
 	})
 	t.Run("unescapes shell escapes in POSIX paths only", func(t *testing.T) {
 		eq(t, "normalizePathInput", normalizePathInput("/Users/me/My\\ Repo"), "/Users/me/My Repo")
-		eq(t, "normalizePathInput", normalizePathInput("~/a\\(1\\)"), "~/a(")
+		eq(t, "normalizePathInput", normalizePathInput("~/a\\(1\\)"), "~/a(1)")
 		eq(t, "normalizePathInput", normalizePathInput("C:\\code\\repo"), "C:\\code\\repo")
 	})
 	t.Run("converts file:// URLs", func(t *testing.T) {

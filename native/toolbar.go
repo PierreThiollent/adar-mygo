@@ -19,7 +19,7 @@ var (
 	toolIcon     = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(s.Center), s.Width(32), s.Height(32), s.Radius(radius), s.TextColor(tk.Text1), s.Hover(s.Background(tk.Bg3), s.TextColor(tk.Text0)), s.Disabled(s.Opacity(0.4)))
 	toolLabel    = s.Of(s.FontSize(10), s.LetterSpacing(0.8), s.TextColor(tk.Text3))
 	toolDivider  = s.Of(s.Width(1), s.Height(24), s.MarginX(8), s.Background(tk.Border))
-	toolPickName = s.Of(s.FontWeight(s.Semibold), s.FontSize(fsMD), s.TextColor(tk.Text0), s.NoWrap(true), s.Ellipsis("…"), s.MaxWidth(180))
+	toolPickName = s.Of(s.FontWeight(s.Semibold), s.FontSize(fsMD), s.TextColor(tk.Text0), s.MaxLines(1), s.MaxWidth(180))
 )
 
 // toolbar shows the active repository's toolbar.
