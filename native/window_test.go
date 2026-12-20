@@ -141,6 +141,13 @@ func TestWindow(t *testing.T) {
 		if len(s.OpenTabs) != 1 || s.ActiveTab == nil || !strings.HasSuffix(*s.ActiveTab, filepath.Base(repo)) {
 			t.Errorf("tabs kept %+v, active %v", s.OpenTabs, s.ActiveTab)
 		}
+		// The zoom follows the shortcuts and is kept.
+		tt.KeyPress(ui.Cmd, ui.KeyEqual)
+		tt.Frame()
+		if z := a.settings.Peek().Zoom; z != 1.1 {
+			t.Errorf("zoom %v after zooming in", z)
+		}
+		tt.KeyPress(ui.Cmd, ui.Key0)
 		// Closing the tab shows the welcome screen again.
 		if err := tt.Click("Close " + filepath.Base(repo)); err != nil {
 			t.Fatal(err)

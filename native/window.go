@@ -17,6 +17,7 @@ var (
 func (a *app) view() {
 	c := ui.Current()
 	ui.Effect(func() { applyTheme(c, a.settings.Get().Theme) })
+	a.shortcuts()
 	ui.Column().Style(appRoot).Children(func() {
 		a.tabBar()
 		ui.Column().Style(appBody).Children(func() {
