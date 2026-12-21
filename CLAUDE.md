@@ -82,7 +82,13 @@ Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
   fichiers dans la palette et Files (9), les commandes et le menu Terminal (8), « Open group » (groupes d'onglets).
   À vérifier par l'utilisateur sur le Mac : la barre de menus (libellés, raccourcis, ⌘Z de Edit contre l'Undo git)
 - [ ] 8. Terminaux (plugin `terminal`), agents et activité, rappels
-- [ ] 9. Éditeur de fichiers, brouillons, aperçu Markdown
+- [ ] 9. Éditeur de fichiers, brouillons, aperçu Markdown — en cours : vue Files (`filesview.go` : arbre des fichiers
+  trouvés par nom avec leurs changements, éditeur de MyGo, Save ⌘S, fichier suivi sur disque, barre d'état ;
+  bouton Files de la barre d'outils, ⌘⇧E), documents ouverts (`editordocs.go`), lecteur Markdown
+  (`markdownreader.go` : aperçu, plan, source, liens entre documents, images par le backend), fichier hors dépôt
+  dans une feuille, Open File… et Open Markdown File…, ce qu'on donne à Adar (`opendocument.go`) ; reste : les
+  brouillons (Pi, tâche 36), les fichiers dans la palette (Pi, tâche 37), créer un fichier ou un dossier depuis
+  l'arbre, les dossiers ignorés lus à l'ouverture, la barre de recherche de l'éditeur à la façon d'Electron
 - [x] 10. Pull requests (GitHub, GitLab, Bitbucket Cloud/DC, Azure DevOps), revue, inbox :
   `internal/hosting` complet (Pi) et servi par le backend (jetons dans les Secrets de MyGo), état des pull requests
   (`pullstore.go` : connexions, lecture à l'affichage, après un fetch, toutes les 3 minutes), pastille d'une branche
@@ -97,7 +103,11 @@ Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
   envoyés tout de suite, conversation, commits ; panneau de la revue : verdict, résumé, relecteurs, checks) ;
   viennent plus tard : worktree d'une pull request et revue du travail d'un agent (avec les fonctionnalités 6 et 8), portée « ce
   groupe » de l'inbox (avec les groupes d'onglets), raccourcis V/N/P de la revue, suggestions de code
-- [ ] 11. Barre de menus, notifications, commande `adar`, associations de fichiers, mises à jour, WSL
+- [ ] 11. Barre de menus, notifications, commande `adar`, associations de fichiers, mises à jour, WSL — en cours :
+  instance unique et ce qu'on donne à Adar (`openrequests.go`), icône de la barre de menus (`tray.go`). À décider
+  avec l'utilisateur : les mises à jour par le plugin `updater` demandent une clé de signature (`mygo keygen`, la
+  clé publique dans `mygo.json`) et un `name` dans `mygo.json`, qui pourrait changer où MyGo garde l'état et les
+  secrets de l'app (le commit de Pi « Updates through MyGo's updater » est gardé sur pi-worker, pas intégré)
 
 ## Écarts visuels connus (face à Electron)
 À reprendre ; on raye ce qui est fait. Source : comparaisons de l'utilisateur et captures `ui.NewTester`.

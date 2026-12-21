@@ -134,6 +134,28 @@ func (a *app) toolbar() {
 					}
 				})
 			})
+			// The repository's files, to edit one in Adar; a dot while a file has text that was not saved.
+			ui.Box().Style(toolDivider)
+			unsaved := func() bool { a.docsRev.Get(); return len(a.unsavedDocs(active())) > 0 }
+			ui.ButtonBase().Style(toolButton, s.Dynamic(func() s.Attr {
+				if _, on := a.filesOpen.Get()[active()]; on {
+					return s.Of(s.Background(tk.Bg4), s.TextColor(tk.Text0))
+				}
+				return s.Of()
+			})).Label("Files").Tooltip(func() string {
+				if unsaved() {
+					return a.withShortcut("Edit this repository’s files (a file has changes that were not saved)", "show-files")
+				}
+				return a.withShortcut("Edit this repository’s files", "show-files")
+			}).OnClick(func() { a.toggleFiles(active()) }).Children(func() {
+				ui.Row().Style(s.Height(20), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+					ui.Icon(icon("file-code-2")).Style(s.Width(18), s.Height(18))
+					ui.Show(unsaved, func() {
+						ui.Box().Style(s.Position(s.Absolute), s.Top(-2), s.Left(14), s.Width(7), s.Height(7), s.Radius(4), s.Background(tk.Accent))
+					})
+				})
+				ui.Text("Files")
+			})
 		})
 		ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Align(s.Center), s.Justify(s.End), s.Gap(4)).Children(func() {
 			ui.ButtonBase().Style(toolIcon).Label("Search commits").Tooltip(a.withShortcut("Find commit", "search-commits")).OnClick(func() { a.runCommand("search-commits") }).Children(func() {
