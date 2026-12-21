@@ -52,6 +52,7 @@ func main() {
 	a = newApp(b)
 	a.load()
 	mygo.App.WhenReady(func() {
+		dateLocale = userDateLocale()
 		mygo.NewWindow(mygo.WindowOptions{
 			Title:         "Adar",
 			Width:         1440,
@@ -78,6 +79,16 @@ func main() {
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// userDateLocale is the locale Electron's Intl writes dates in: the user's first language, with their regional
+// formats.
+func userDateLocale() string {
+	lang := "en"
+	if langs := mygo.App.PreferredLanguages(); len(langs) > 0 {
+		lang = langs[0]
+	}
+	return mygo.App.Region().FormatLocale(lang)
 }
 
 // userDataDir is where Adar keeps its settings: the Electron version's folder, so both read the same files.

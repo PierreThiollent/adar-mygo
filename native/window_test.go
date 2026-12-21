@@ -377,6 +377,15 @@ func TestWindow(t *testing.T) {
 		tt.Frame()
 		tt.Frame()
 		shot(t, tt, "graph")
+		// A push running turns its button to a spinner and says so in the status bar.
+		a.setBusy("push:"+demo, "Pushing…")
+		tt.Frame()
+		shot(t, tt, "busy")
+		if !slices.Contains(tt.Texts(), "Pushing…") {
+			t.Errorf("no Pushing… among %q", tt.Texts())
+		}
+		a.setBusy("push:"+demo, "")
+		tt.Frame()
 		if err := tt.Click("Add value v7"); err != nil {
 			t.Fatal(err)
 		}

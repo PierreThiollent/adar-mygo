@@ -145,11 +145,20 @@ func codeOfErr(err error) shared.AdarErrorCode {
 // runOperation runs an operation that can stop on conflicts, then says how it ended and reads the repository
 // again; then runs when it went through.
 func (a *app) runOperation(repo, success string, op func() (shared.OperationResult, error), then ...func()) {
+	a.busyOperation(repo, "", "", success, op, then...)
+}
+
+// busyOperation is runOperation marked busy as kind with label while it runs; kind "" marks nothing.
+func (a *app) busyOperation(repo, kind, label, success string, op func() (shared.OperationResult, error), then ...func()) {
 	var (
 		res shared.OperationResult
 		err error
 	)
-	a.run(func() { res, err = op() }, func() {
+	run := a.run
+	if kind != "" {
+		run = func(work, done func()) { a.runBusy(kind, repo, label, work, done) }
+	}
+	run(func() { res, err = op() }, func() {
 		a.refresh(repo)
 		if err != nil {
 			if codeOfErr(err) != shared.CodeCancelled {
@@ -168,7 +177,7 @@ func (a *app) runOperation(repo, success string, op func() (shared.OperationResu
 // Merge merges a branch into the checked-out one.
 func (a *app) Merge(repo, name string) {
 	into := a.headLabel(repo)
-	a.runOperation(repo, "Merged "+name+" into "+into, func() (shared.OperationResult, error) {
+	a.busyOperation(repo, "merge", "Merging "+name+"…", "Merged "+name+" into "+into, func() (shared.OperationResult, error) {
 		return a.b.Merge(repo, name, shared.MergeOptions{})
 	})
 }
@@ -176,7 +185,7 @@ func (a *app) Merge(repo, name string) {
 // Rebase rebases the checked-out branch onto another.
 func (a *app) Rebase(repo, onto string) {
 	name := a.headLabel(repo)
-	a.runOperation(repo, "Rebased "+name+" onto "+onto, func() (shared.OperationResult, error) { return a.b.Rebase(repo, onto) })
+	a.busyOperation(repo, "rebase", "Rebasing onto "+onto+"…", "Rebased "+name+" onto "+onto, func() (shared.OperationResult, error) { return a.b.Rebase(repo, onto) })
 }
 
 // CherryPick applies commits on the checked-out branch, oldest first.
@@ -188,7 +197,7 @@ func (a *app) CherryPick(repo string, shas []string) {
 	if len(shas) == 1 {
 		success = "Cherry-picked " + short(shas[0])
 	}
-	a.runOperation(repo, success, func() (shared.OperationResult, error) {
+	a.busyOperation(repo, "cherry-pick", "Cherry-picking…", success, func() (shared.OperationResult, error) {
 		return a.b.CherryPick(repo, shas, shared.CherryPickOptions{})
 	})
 }
@@ -207,7 +216,7 @@ func (a *app) commitParents(repo, sha string) []string {
 func (a *app) Revert(repo string, shas []string) {
 	for _, sha := range shas {
 		if len(a.commitParents(repo, sha)) < 2 {
-			a.runOperation(repo, "Reverted "+short(sha), func() (shared.OperationResult, error) {
+			a.busyOperation(repo, "revert", "Reverting…", "Reverted "+short(sha), func() (shared.OperationResult, error) {
 				return a.b.Revert(repo, sha, shared.RevertOptions{})
 			})
 			continue
@@ -219,7 +228,7 @@ func (a *app) Revert(repo string, shas []string) {
 			if choice == second {
 				mainline = 2
 			}
-			a.runOperation(repo, "Reverted "+short(sha), func() (shared.OperationResult, error) {
+			a.busyOperation(repo, "revert", "Reverting…", "Reverted "+short(sha), func() (shared.OperationResult, error) {
 				return a.b.Revert(repo, sha, shared.RevertOptions{Mainline: &mainline})
 			})
 		}
@@ -245,7 +254,7 @@ func (a *app) stash(repo, message string) {
 		err      error
 		stashSHA string
 	)
-	a.run(func() {
+	a.runBusy("stash", repo, "Stashing…", func() {
 		if err = a.b.StashSave(repo, opts); err == nil {
 			if refs, rerr := a.b.Refs(repo); rerr == nil && len(refs.Stashes) > 0 {
 				stashSHA = refs.Stashes[0].SHA
@@ -289,14 +298,14 @@ func (a *app) PopStash(repo string, index int) {
 		a.toastWarning("No stashes to pop")
 		return
 	}
-	a.runOperation(repo, fmt.Sprintf("Popped stash@{%d}", index), func() (shared.OperationResult, error) {
+	a.busyOperation(repo, "stash", "Popping stash…", fmt.Sprintf("Popped stash@{%d}", index), func() (shared.OperationResult, error) {
 		return a.b.StashApply(repo, index, shared.StashApplyOptions{Pop: true, RestoreIndex: true})
 	})
 }
 
 // ApplyStash applies a stash and keeps it.
 func (a *app) ApplyStash(repo string, index int) {
-	a.runOperation(repo, fmt.Sprintf("Applied stash@{%d}", index), func() (shared.OperationResult, error) {
+	a.busyOperation(repo, "stash", "Applying stash…", fmt.Sprintf("Applied stash@{%d}", index), func() (shared.OperationResult, error) {
 		return a.b.StashApply(repo, index, shared.StashApplyOptions{RestoreIndex: true})
 	})
 }

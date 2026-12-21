@@ -86,7 +86,7 @@ func (a *app) pull(repo string, mode shared.PullMode) {
 		res shared.OperationResult
 		err error
 	)
-	a.run(func() { res, err = a.b.Pull(repo, shared.PullOptions{Mode: mode, OpID: a.newOpID("pull")}) }, func() {
+	a.runBusy("pull", repo, "Pulling…", func() { res, err = a.b.Pull(repo, shared.PullOptions{Mode: mode, OpID: a.newOpID("pull")}) }, func() {
 		a.markFetched(repo)
 		a.refresh(repo)
 		a.loadRefs(repo)
@@ -180,7 +180,7 @@ var leaseRefusedRe = regexp.MustCompile(`(?i)force push refused|stale info|remot
 func (a *app) push(repo, branch string, opts shared.PushOptions, dest string) {
 	opts.OpID = a.newOpID("push")
 	var err error
-	a.run(func() { err = a.b.Push(repo, opts) }, func() {
+	a.runBusy("push", repo, "Pushing…", func() { err = a.b.Push(repo, opts) }, func() {
 		a.refresh(repo)
 		a.loadRefs(repo)
 		switch {
@@ -214,7 +214,11 @@ func (a *app) fetch(repo string, opts shared.FetchOptions, success string, quiet
 	}
 	a.fetching[repo] = true
 	var err error
-	a.run(func() { err = a.b.Fetch(repo, opts) }, func() {
+	label := "Fetching…"
+	if opts.Remote != "" {
+		label = "Fetching " + opts.Remote + "…"
+	}
+	a.runBusy("fetch", repo, label, func() { err = a.b.Fetch(repo, opts) }, func() {
 		a.fetching[repo] = false
 		if err == nil {
 			a.markFetched(repo)

@@ -71,6 +71,16 @@ Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
 - [ ] 10. Pull requests (GitHub, GitLab, Bitbucket Cloud/DC, Azure DevOps), revue, inbox
 - [ ] 11. Barre de menus, notifications, commande `adar`, associations de fichiers, mises à jour, WSL
 
+## Écarts visuels connus (face à Electron)
+À reprendre ; on raye ce qui est fait. Source : comparaisons de l'utilisateur et captures `ui.NewTester`.
+- ~~Graphe : séparateurs verticaux entre les colonnes de l'en-tête~~ ; ~~trait de l'étiquette d'une branche à son
+  nœud~~ ; ~~dates relatives dans la langue du système (« il y a 4 minutes »), dates absolues à la façon de
+  `toLocaleString`~~ (`dateLocale` : langue préférée + formats régionaux, `i18n` de MyGo).
+- ~~Barre d'outils : pas de chargement sur Pull, Push, Stash pendant l'opération~~ (spinner, libellé dans la barre
+  d'état, état `busy` comme le store d'Electron) ; ~~pas de pastilles (en retard, en avance, nombre de stashes)~~.
+- Barre d'outils : le menu « Pull options » (flèche à droite de Pull) et les infobulles avec raccourcis
+  (`pullTitle`, `pushTitle`) manquent ; le bouton des revues vient avec la fonctionnalité 10.
+
 ## Commandes
 Tout passe par `make` (le `Makefile` de `native/`) :
 ```sh

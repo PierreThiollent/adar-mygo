@@ -29,3 +29,25 @@ func TestSummarizeList(t *testing.T) {
 		}
 	})
 }
+
+func TestRelativeTime(t *testing.T) {
+	now := int64(1_800_000_000)
+	for _, c := range []struct {
+		locale string
+		diff   int64
+		want   string
+	}{
+		{"en", -30, "just now"},
+		{"en", -240, "4 minutes ago"},
+		{"en", -86400, "yesterday"},
+		{"en", 3600, "in 1 hour"},
+		{"fr", -30, "just now"},
+		{"fr", -240, "il y a 4 minutes"},
+		{"fr", -11 * 3600, "il y a 11 heures"},
+		{"fr", -86400, "hier"},
+	} {
+		if got := relativeTimeIn(c.locale, now+c.diff, now); got != c.want {
+			t.Errorf("relativeTimeIn(%q, %d) = %q, want %q", c.locale, c.diff, got, c.want)
+		}
+	}
+}

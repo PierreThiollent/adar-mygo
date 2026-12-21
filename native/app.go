@@ -102,6 +102,8 @@ type app struct {
 	// ops is the progress of the network operations running, as git reports it; opSeq numbers their ids.
 	ops   *ui.Signal[opsProgress]
 	opSeq atomic.Int64
+	// busy are the operations running, by "kind:repo", with what the status bar says of them.
+	busy *ui.Signal[busyOps]
 	// settingsOpen shows the settings.
 	settingsOpen *ui.Signal[bool]
 	// opening is the path being opened, "" when none.
@@ -139,6 +141,7 @@ func newApp(b *backend.Backend) *app {
 		lastParent:        ui.NewSignal(""),
 		progress:          ui.NewSignal(""),
 		ops:               ui.NewSignalFunc(opsProgress{}, deepEqual[opsProgress]),
+		busy:              ui.NewSignalFunc(busyOps{}, deepEqual[busyOps]),
 		refs:              ui.NewSignalFunc(map[string]shared.RefsResult{}, deepEqual[map[string]shared.RefsResult]),
 		logs:              ui.NewSignalFunc(map[string][]shared.Commit{}, deepEqual[map[string][]shared.Commit]),
 		selected:          ui.NewSignalFunc(map[string]selection{}, deepEqual[map[string]selection]),

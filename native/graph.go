@@ -33,6 +33,8 @@ var (
 	grRow    = s.Of(s.Direction(s.Horizontal), s.Height(graphRowH), s.Width(s.Fill), s.Align(s.Stretch), s.TextColor(tk.Text0), s.Hover(s.Background(tk.Text0.Alpha(0.045))))
 	grCell   = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.MinWidth(0), s.Overflow(s.Clip))
 	grMeta   = s.Of(s.FontSize(fsSM), s.TextColor(tk.Text2), s.MaxLines(1), s.Padding(0, 8))
+	// grHeaderRule is the thin line between two columns of the header.
+	grHeaderRule = s.Of(s.BorderWidth(0, 0, 0, 1), s.BorderColor(tk.Border), s.Height(s.Fill), s.Align(s.Center))
 )
 
 // graphFor is the graph view of an open repository, nil until its log is read.
@@ -98,7 +100,9 @@ func (a *app) graph() {
 		}).Children(func() {
 			a.columnHeader("BRANCH / TAG", columnRefs, cols)
 			a.columnHeader("GRAPH", columnGraph, cols)
-			ui.Text("COMMIT MESSAGE").Style(s.Padding(0, 8), s.MaxLines(1), s.Grow(1), s.MinWidth(120))
+			ui.Row().Style(s.Grow(1), s.MinWidth(120), grHeaderRule).Children(func() {
+				ui.Text("COMMIT MESSAGE").Style(s.Padding(0, 8), s.MaxLines(1))
+			})
 			a.columnHeader("AUTHOR", columnAuthor, cols)
 			a.columnHeader("DATE", columnDate, cols)
 			a.columnHeader("SHA", columnSHA, cols)
@@ -194,6 +198,8 @@ func (a *app) graphRow(r *displayRow, view ui.Reader[*graphView], picked *ui.Set
 				if len(pills) > 1 {
 					ui.Text("+"+strconv.Itoa(len(pills)-1)).Style(s.NoShrink(true), s.MinWidth(22), s.Height(18), s.Padding(0, 5), s.Radius(9), s.BorderWidth(1), s.BorderColor(tk.BorderStrong), s.Background(tk.Bg3), s.TextColor(tk.Text1), s.FontSize(10), s.FontWeight(s.Bold), s.TextAlign(s.Center))
 				}
+				// A line from the labels to the commit's node, which the graph's connector carries on.
+				ui.Box().Style(s.Grow(1), s.MinWidth(4), s.Height(1), s.Background(laneColor(r.Color).Alpha(0.8)))
 			}
 		})
 		// The lanes.
@@ -245,7 +251,7 @@ func (a *app) graphRow(r *displayRow, view ui.Reader[*graphView], picked *ui.Set
 // commitDate is a commit's date as the settings ask: "3 hours ago" or "Oct 19, 2026, 11:24".
 func commitDate(ts int64, format shared.DateFormat) string {
 	if format == shared.DateAbsolute {
-		return time.Unix(ts, 0).Format("Jan 2, 2006, 15:04")
+		return absoluteTime(ts)
 	}
 	return relativeTime(ts, time.Now().Unix())
 }

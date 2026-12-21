@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
 	s "github.com/egoist/mygo/style"
@@ -42,6 +43,50 @@ func (p opsProgress) with(ev shared.AdarEvent) opsProgress {
 	return next
 }
 
+// busyOps are the operations running, by "kind:repo" (or "kind:opId"), in the order they started.
+type busyOps struct {
+	keys   []string
+	labels map[string]string
+}
+
+// setBusy marks the operation key running with label, or done with "".
+func (a *app) setBusy(key, label string) {
+	b := a.busy.Peek()
+	next := busyOps{labels: maps.Clone(b.labels)}
+	if next.labels == nil {
+		next.labels = map[string]string{}
+	}
+	next.keys = slices.DeleteFunc(slices.Clone(b.keys), func(k string) bool { return k == key })
+	if label == "" {
+		delete(next.labels, key)
+	} else {
+		next.keys = append(next.keys, key)
+		next.labels[key] = label
+	}
+	a.busy.Set(next)
+}
+
+// busyLabels are what the operations running in the active repository (and clones) say.
+func (a *app) busyLabels() []string {
+	b := a.busy.Get()
+	return busyLabelsFor(b.labels, b.keys, a.active.Get())
+}
+
+// isBusy reports whether an operation of kind runs in repo.
+func (a *app) isBusy(kind, repo string) bool {
+	return isBusyFor(a.busy.Get().labels, kind, repo)
+}
+
+// runBusy runs work as a.run does, marked busy as kind in repo with label while it runs (as Electron's run).
+func (a *app) runBusy(kind, repo, label string, work, done func()) {
+	key := kind + ":" + repo
+	a.setBusy(key, label)
+	a.run(work, func() {
+		a.setBusy(key, "")
+		done()
+	})
+}
+
 // newOpID is a new id for an operation of that kind ("fetch", "pull", "push", "clone"), which its progress
 // events carry. It may be called off the window's thread.
 func (a *app) newOpID(kind string) string {
@@ -61,10 +106,13 @@ func (a *app) statusBar() {
 					ui.Spinner().Style(s.Width(11), s.Height(11), s.NoShrink(true))
 					ui.Text(func() string {
 						p, _ := running()
-						if p.State.Message == "" {
-							return "Working…"
+						if p.State.Message != "" {
+							return p.State.Message
 						}
-						return p.State.Message
+						if labels := a.busyLabels(); len(labels) > 0 {
+							return labels[0]
+						}
+						return "Working…"
 					}).Style(s.MaxLines(1), s.Shrink(1))
 					percent := func() (float64, bool) {
 						p, _ := running()
@@ -81,12 +129,19 @@ func (a *app) statusBar() {
 					})
 				})
 			}, func() {
-				ui.Text(func() string {
-					if t, ok := a.activeTab(); ok {
-						return tildify(t.Path, a.info.Get().HomeDir)
-					}
-					return ""
-				}).Style(s.Font(fontMono), s.FontSize(10.5), s.MaxLines(1))
+				ui.Show(func() bool { return len(a.busyLabels()) > 0 }, func() {
+					ui.Row().Style(s.Gap(7), s.Align(s.Center), s.MinWidth(0), s.TextColor(tk.Text1)).Children(func() {
+						ui.Spinner().Style(s.Width(11), s.Height(11), s.NoShrink(true))
+						ui.Text(func() string { return strings.Join(a.busyLabels(), " · ") }).Style(s.MaxLines(1), s.Shrink(1))
+					})
+				}, func() {
+					ui.Text(func() string {
+						if t, ok := a.activeTab(); ok {
+							return tildify(t.Path, a.info.Get().HomeDir)
+						}
+						return ""
+					}).Style(s.Font(fontMono), s.FontSize(10.5), s.MaxLines(1))
+				})
 			})
 		})
 		ui.Row().Style(s.NoShrink(true), s.Align(s.Center), s.Gap(14)).Children(func() {

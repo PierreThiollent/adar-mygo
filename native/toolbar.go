@@ -14,10 +14,12 @@ import (
 )
 
 var (
-	toolbarLook  = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Height(toolbarH), s.NoShrink(true), s.Width(s.Fill), s.Padding(0, 10, 0, 18), s.Gap(4), s.Background(tk.Bg2), s.BorderWidth(0, 0, 1, 0), s.BorderColor(tk.Border))
-	toolButton   = s.Of(s.Direction(s.Vertical), s.Align(s.Center), s.Justify(s.Center), s.Gap(3), s.MinWidth(48), s.Height(42), s.Padding(0, 6), s.Radius(radius), s.TextColor(tk.Text1), s.FontSize(fsXS), s.Hover(s.Background(tk.Bg3), s.TextColor(tk.Text0)), s.Disabled(s.Opacity(0.4)))
-	toolIcon     = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(s.Center), s.Width(32), s.Height(32), s.Radius(radius), s.TextColor(tk.Text1), s.Hover(s.Background(tk.Bg3), s.TextColor(tk.Text0)), s.Disabled(s.Opacity(0.4)))
-	toolLabel    = s.Of(s.FontSize(10), s.LetterSpacing(0.8), s.TextColor(tk.Text3))
+	toolbarLook = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Height(toolbarH), s.NoShrink(true), s.Width(s.Fill), s.Padding(0, 10, 0, 18), s.Gap(4), s.Background(tk.Bg2), s.BorderWidth(0, 0, 1, 0), s.BorderColor(tk.Border))
+	toolButton  = s.Of(s.Direction(s.Vertical), s.Align(s.Center), s.Justify(s.Center), s.Gap(3), s.MinWidth(48), s.Height(42), s.Padding(0, 6), s.Radius(radius), s.TextColor(tk.Text1), s.FontSize(fsXS), s.Hover(s.Background(tk.Bg3), s.TextColor(tk.Text0)), s.Disabled(s.Opacity(0.4)))
+	toolIcon    = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(s.Center), s.Width(32), s.Height(32), s.Radius(radius), s.TextColor(tk.Text1), s.Hover(s.Background(tk.Bg3), s.TextColor(tk.Text0)), s.Disabled(s.Opacity(0.4)))
+	toolLabel   = s.Of(s.FontSize(10), s.LetterSpacing(0.8), s.TextColor(tk.Text3))
+	// toolBadge is a count over a toolbar icon's top right corner.
+	toolBadge    = s.Of(s.Position(s.Absolute), s.Top(-6), s.Left(14), s.MinWidth(16), s.Height(14), s.Padding(0, 4), s.Radius(7), s.Background(tk.AccentFill), s.TextColor(tk.AccentText), s.Font(fontMono), s.FontSize(9.5), s.FontWeight(s.Bold), s.TextAlign(s.Center))
 	toolDivider  = s.Of(s.Width(1), s.Height(24), s.MarginX(8), s.Background(tk.Border))
 	toolPickName = s.Of(s.FontWeight(s.Semibold), s.FontSize(fsMD), s.TextColor(tk.Text0), s.MaxLines(1), s.MaxWidth(180))
 )
@@ -38,15 +40,36 @@ func (a *app) toolbar() {
 			toolActionIf("undo-2", "Undo", func() bool { return a.lastLabel(active(), false) != "" }, func() { a.Undo(active()) })
 			toolActionIf("redo-2", "Redo", func() bool { return a.lastLabel(active(), true) != "" }, func() { a.Redo(active()) })
 			ui.Box().Style(toolDivider)
-			toolAction("arrow-down-to-line", "Pull", func() { t, _ := a.activeTab(); a.Pull(t.Path) })
-			toolAction("arrow-up-from-line", "Push", func() { t, _ := a.activeTab(); a.Push(t.Path, "") })
+			pulling := func() bool { return a.isBusy("pull", active()) || a.isBusy("fetch", active()) }
+			pushing := func() bool { return a.isBusy("push", active()) }
+			stashing := func() bool { return a.isBusy("stash", active()) }
+			toolBusy("arrow-down-to-line", "Pull", pulling, func() string { _, behind := a.tracking(); return badgeCount(behind) }, nil, func() {
+				if !pulling() {
+					a.Pull(active())
+				}
+			})
+			toolBusy("arrow-up-from-line", "Push", pushing, func() string { ahead, _ := a.tracking(); return badgeCount(ahead) }, nil, func() {
+				if !pushing() {
+					a.Push(active(), "")
+				}
+			})
 			ui.Box().Style(toolDivider)
 			toolAction("git-branch-plus", "Branch", func() { t, _ := a.activeTab(); a.CreateBranch(t.Path, "") })
-			toolActionIf("archive", "Stash", func() bool {
+			toolBusy("archive", "Stash", stashing, nil, func() bool {
 				st := a.status.Get()[active()]
-				return len(st.Staged)+len(st.Unstaged) > 0
-			}, func() { a.Stash(active(), false) })
-			toolActionIf("archive-restore", "Pop", func() bool { return len(a.refs.Get()[active()].Stashes) > 0 }, func() { a.PopStash(active(), 0) })
+				return len(st.Staged)+len(st.Unstaged)+len(st.Conflicted) > 0
+			}, func() {
+				if !stashing() {
+					a.Stash(active(), false)
+				}
+			})
+			stashes := func() int { return len(a.refs.Get()[active()].Stashes) }
+			toolBusy("archive-restore", "Pop", nil, func() string {
+				if n := stashes(); n > 1 {
+					return badgeCount(n)
+				}
+				return ""
+			}, func() bool { return stashes() > 0 && !stashing() }, func() { a.PopStash(active(), 0) })
 		})
 		ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Align(s.Center), s.Justify(s.End), s.Gap(4)).Children(func() {
 			ui.ButtonBase().Style(toolIcon).Label("Search commits").Tooltip("Search commits (⌘F)").OnClick(func() { a.searchOpen.Set(!a.searchOpen.Peek()) }).Children(func() {
@@ -86,6 +109,31 @@ func toolAction(iconName, label string, onClick func()) {
 	}
 	b.Children(func() {
 		ui.Icon(icon(iconName)).Style(s.Width(18), s.Height(18))
+		ui.Text(label)
+	})
+}
+
+// toolBusy is a toolbar action whose icon turns to a spinner while busy says so, with a count in a badge (""
+// for none) and enabled while enabled says so; nil funcs are never busy, without badge, always enabled.
+func toolBusy(iconName, label string, busy func() bool, badge func() string, enabled func() bool, onClick func()) {
+	is := func(f func() bool) bool { return f != nil && f() }
+	b := ui.ButtonBase().Style(toolButton).Label(label).OnClick(onClick)
+	if enabled != nil {
+		b.Disabled(func() bool { return !enabled() })
+	}
+	b.Children(func() {
+		ui.Row().Style(s.Height(20), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+			ui.Show(func() bool { return is(busy) }, func() {
+				ui.Spinner().Style(s.Width(18), s.Height(18)).Label(label + "…")
+			}, func() {
+				ui.Icon(icon(iconName)).Style(s.Width(18), s.Height(18))
+			})
+			if badge != nil {
+				ui.Show(func() bool { return !is(busy) && badge() != "" }, func() {
+					ui.Text(badge).Style(toolBadge)
+				})
+			}
+		})
 		ui.Text(label)
 	})
 }

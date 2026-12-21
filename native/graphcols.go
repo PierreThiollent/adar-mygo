@@ -85,7 +85,11 @@ func (g *graphCols) cell(id columnID, look s.Attr, children func()) {
 func (a *app) columnHeader(label string, id columnID, g *graphCols) {
 	ui.Show(func() bool { return g.showing(id) }, func() {
 		atStart := id == columnAuthor || id == columnDate || id == columnSHA
-		ui.Row().Style(g.width(id), s.NoShrink(true), s.Height(s.Fill), s.Align(s.Center)).Children(func() {
+		look := s.Of(g.width(id), s.NoShrink(true), s.Height(s.Fill), s.Align(s.Center))
+		if id != columnRefs {
+			look = s.Of(look, grHeaderRule)
+		}
+		ui.Row().Style(look).Children(func() {
 			if atStart {
 				a.columnHandle(id, g, true)
 			}
