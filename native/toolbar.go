@@ -19,7 +19,9 @@ var (
 	toolIcon    = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(s.Center), s.Width(32), s.Height(32), s.Radius(radius), s.TextColor(tk.Text1), s.Hover(s.Background(tk.Bg3), s.TextColor(tk.Text0)), s.Disabled(s.Opacity(0.4)))
 	toolLabel   = s.Of(s.FontSize(10), s.LetterSpacing(0.8), s.TextColor(tk.Text3))
 	// toolBadge is a count over a toolbar icon's top right corner.
-	toolBadge    = s.Of(s.Position(s.Absolute), s.Top(-6), s.Left(14), s.MinWidth(16), s.Height(14), s.Padding(0, 4), s.Radius(7), s.Background(tk.AccentFill), s.TextColor(tk.AccentText), s.Font(fontMono), s.FontSize(9.5), s.FontWeight(s.Bold), s.TextAlign(s.Center))
+	toolBadge = s.Of(s.Position(s.Absolute), s.Top(-6), s.Left(14), s.MinWidth(16), s.Height(14), s.Padding(0, 4), s.Radius(7), s.Background(tk.AccentFill), s.TextColor(tk.AccentText), s.Font(fontMono), s.FontSize(9.5), s.FontWeight(s.Bold), s.TextAlign(s.Center))
+	// toolCaret is the arrow beside a toolbar button that opens its options.
+	toolCaret    = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(s.Center), s.Width(16), s.Height(42), s.Radius(radius), s.TextColor(tk.Text2), s.Hover(s.Background(tk.Bg4), s.TextColor(tk.Text0)))
 	toolDivider  = s.Of(s.Width(1), s.Height(24), s.MarginX(8), s.Background(tk.Border))
 	toolPickName = s.Of(s.FontWeight(s.Semibold), s.FontSize(fsMD), s.TextColor(tk.Text0), s.MaxLines(1), s.MaxWidth(180))
 )
@@ -43,16 +45,21 @@ func (a *app) toolbar() {
 			pulling := func() bool { return a.isBusy("pull", active()) || a.isBusy("fetch", active()) }
 			pushing := func() bool { return a.isBusy("push", active()) }
 			stashing := func() bool { return a.isBusy("stash", active()) }
-			toolBusy("arrow-down-to-line", "Pull", pulling, func() string { _, behind := a.tracking(); return badgeCount(behind) }, nil, func() {
-				if !pulling() {
-					a.Pull(active())
-				}
+			ui.Row().Style(s.Align(s.Center)).Children(func() {
+				toolBusy("arrow-down-to-line", "Pull", pulling, func() string { _, behind := a.tracking(); return badgeCount(behind) }, nil, func() {
+					if !pulling() {
+						a.Pull(active())
+					}
+				}).Tooltip(a.pullTitle)
+				ui.ButtonBase().Style(toolCaret).Label("Pull options").Tooltip("Pull options").
+					Menu(func(m *ui.Menu) { fillMenu(m, a.pullMenu(active())) }).
+					Children(func() { ui.Icon(icon("chevron-down")).Style(s.Width(12), s.Height(12)) })
 			})
 			toolBusy("arrow-up-from-line", "Push", pushing, func() string { ahead, _ := a.tracking(); return badgeCount(ahead) }, nil, func() {
 				if !pushing() {
 					a.Push(active(), "")
 				}
-			})
+			}).Tooltip(a.pushTitle)
 			ui.Box().Style(toolDivider)
 			toolAction("git-branch-plus", "Branch", func() { t, _ := a.activeTab(); a.CreateBranch(t.Path, "") })
 			toolBusy("archive", "Stash", stashing, nil, func() bool {
@@ -115,7 +122,7 @@ func toolAction(iconName, label string, onClick func()) {
 
 // toolBusy is a toolbar action whose icon turns to a spinner while busy says so, with a count in a badge (""
 // for none) and enabled while enabled says so; nil funcs are never busy, without badge, always enabled.
-func toolBusy(iconName, label string, busy func() bool, badge func() string, enabled func() bool, onClick func()) {
+func toolBusy(iconName, label string, busy func() bool, badge func() string, enabled func() bool, onClick func()) ui.Element {
 	is := func(f func() bool) bool { return f != nil && f() }
 	b := ui.ButtonBase().Style(toolButton).Label(label).OnClick(onClick)
 	if enabled != nil {
@@ -136,6 +143,70 @@ func toolBusy(iconName, label string, busy func() bool, badge func() string, ena
 		})
 		ui.Text(label)
 	})
+	return b
+}
+
+// pullModeTitles are the pull modes as the toolbar's menu says them.
+var pullModeTitles = map[shared.PullMode]string{
+	shared.PullMerge:  "Pull (fast-forward if possible)",
+	shared.PullFFOnly: "Pull (fast-forward only)",
+	shared.PullRebase: "Pull (rebase)",
+}
+
+// pullMenu is the menu of Pull's arrow: fetch, pull in a mode, or set the mode Pull uses.
+func (a *app) pullMenu(repo string) []menuItem {
+	pulling := a.isBusy("pull", repo) || a.isBusy("fetch", repo)
+	def := a.settings.Peek().DefaultPullMode
+	items := []menuItem{
+		{Label: "Fetch All", Icon: "refresh-cw", Shortcut: "⇧⌘F", Disabled: a.isBusy("fetch", repo), OnClick: func() { a.FetchAll(repo) }},
+		{Kind: menuSeparator},
+	}
+	var defaults []menuItem
+	for _, m := range pullModes {
+		it := menuItem{Label: pullModeTitles[m], Disabled: pulling, OnClick: func() { a.pull(repo, m) }}
+		if m == def {
+			it.Shortcut = "⇧⌘↓"
+		}
+		items = append(items, it)
+		defaults = append(defaults, menuItem{Label: pullModeTitles[m], Checked: m == def, OnClick: func() { a.update(map[string]any{"defaultPullMode": m}) }})
+	}
+	return append(items, menuItem{Kind: menuSeparator}, menuItem{Label: "Set Default", Submenu: defaults})
+}
+
+// pullTitle is Pull's tooltip: its mode, and how far behind its upstream the branch is.
+func (a *app) pullTitle() string {
+	title := pullModeTitles[a.settings.Get().DefaultPullMode]
+	if _, behind := a.tracking(); behind > 0 {
+		if up := a.upstream(); up != "" {
+			title += " — " + pluralize(behind, "commit", "commits") + " behind " + up
+		}
+	}
+	return title
+}
+
+// pushTitle is Push's tooltip: how far ahead of its upstream the branch is, or that it has none.
+func (a *app) pushTitle() string {
+	t, _ := a.activeTab()
+	refs := a.refs.Get()[t.Path]
+	cur := currentBranch(&refs)
+	ahead, _ := a.tracking()
+	switch {
+	case cur != nil && cur.Upstream != "" && ahead > 0:
+		return "Push — " + pluralize(ahead, "commit", "commits") + " ahead of " + cur.Upstream
+	case cur != nil && cur.Upstream == "":
+		return "Push — " + cur.Name + " has no upstream yet"
+	}
+	return "Push"
+}
+
+// upstream is the upstream of the active repository's checked-out branch, "" for none.
+func (a *app) upstream() string {
+	t, _ := a.activeTab()
+	refs := a.refs.Get()[t.Path]
+	if cur := currentBranch(&refs); cur != nil {
+		return cur.Upstream
+	}
+	return ""
 }
 
 // toolActionIf is a toolbar action enabled while enabled says so.

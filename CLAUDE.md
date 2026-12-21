@@ -78,8 +78,9 @@ Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
   `toLocaleString`~~ (`dateLocale` : langue préférée + formats régionaux, `i18n` de MyGo).
 - ~~Barre d'outils : pas de chargement sur Pull, Push, Stash pendant l'opération~~ (spinner, libellé dans la barre
   d'état, état `busy` comme le store d'Electron) ; ~~pas de pastilles (en retard, en avance, nombre de stashes)~~.
-- Barre d'outils : le menu « Pull options » (flèche à droite de Pull) et les infobulles avec raccourcis
-  (`pullTitle`, `pushTitle`) manquent ; le bouton des revues vient avec la fonctionnalité 10.
+- Barre d'outils : ~~le menu « Pull options »~~, ~~les infobulles de Pull et Push~~ ; les raccourcis dans les
+  infobulles (`withShortcut`) viennent avec le registre des commandes (fonctionnalité 7), le bouton des revues avec
+  la fonctionnalité 10.
 
 ## Commandes
 Tout passe par `make` (le `Makefile` de `native/`) :
