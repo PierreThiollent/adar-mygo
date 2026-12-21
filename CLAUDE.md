@@ -64,7 +64,15 @@ Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
 - [x] 3. Diff (texte, mots, images), staging partiel, composer un commit : diff au centre (`editor.DiffView` : unifié ou côte à côte, mots changés, fichier entier, espaces, contexte), diffs d'images (côte à côte, swipe, onion skin, différence), zone de staging (liste ou arbre ; un fichier, une sélection, un dossier ou tout ; le diff suit le fichier), staging par lignes (`shared.BuildPartialPatch`), composer (amend, Stage all & commit, Cmd+Entrée), menus des fichiers (Ignore…), identité (dialogue), WIP par défaut quand il y a des changements. Les actions des fonctionnalités suivantes (historique, blame, édition, stash) le disent par un toast ; le choix liste/arbre n'est pas encore gardé d'une session à l'autre
 - [x] 4. Branches, tags, remotes, fetch/pull/push, askpass, nettoyage des branches : backend (branches, tags, remotes, reset, fetch/pull/push avec lease protégé, identité, keepBranch), dialogue générique (`dialogs.go`), actions des menus, Pull/Push/fetch, auto-fetch, « fetched … ago » ; askpass (le binaire d'Adar lui-même avec `ADAR_ASKPASS=1`, serveur local à jeton, `gitNetwork` passe CANCELLED quand l'invite est refusée) et dialogue des identifiants (`credentials.go`) ; nettoyage des branches (`BranchCleanup`, `cleanupPlan`, dialogues « Clean up branches » et « Branches never cleaned up ») ; dialogue des remotes (`remotes.go`) ; progression des opérations réseau dans la barre d'état. Viennent plus tard : l'annulation du nettoyage (Undo, fonctionnalité 5), les fusions par squash vues par les pull requests et les branches protégées par le service (fonctionnalité 10)
 - [x] 5. Merge, rebase (interactif), conflits, stash, undo/redo : backend (merge, rebase, cherry-pick, revert, continue/abort/skip, rebase interactif avec son todo écrit pour git, versions et résolution des conflits, stash, édition du message d'un commit en place) ; bandeau de l'opération en cours (`operations.go`), outil de conflits A/B/sortie ou choix d'un côté entier (`conflictview.go`), éditeur de rebase interactif (`rebaseview.go` : actions par menu, déplacer par ↑/↓ ou Alt+↑/↓ au lieu du glisser-déposer), dialogue du message d'un commit, message de merge prérempli, Undo/Redo (commits, stash, message, rebase, branches). Pas encore : le glisser-déposer des lignes du rebase et le menu d'Undo vers le reflog (fonctionnalité 6)
-- [ ] 6. Historique, blame, reflog, worktrees
+- [x] 6. Historique, blame, reflog, worktrees : historique d'un fichier (`historyview.go` : commits en suivant les
+  renommages, diff du commit choisi), blame (`blameview.go` : groupes par commit, bande d'âge, code coloré par
+  `ui/syntax`, largeur des commits au glissé), reflog (`reflogview.go` : commits perdus groupés avec leur chemin
+  de retour et Undo, « Look deeper », chaque mouvement de HEAD ou d'une branche, note du panneau de droite),
+  worktrees (`worktreeactions.go` : section du panneau gauche, dialogue « New worktree », ouvrir dans un onglet du
+  même groupe, retirer avec Undo, verrouiller, oublier les disparus, finir après le merge). Pas encore : le menu
+  d'Undo vers le reflog, le worktree d'une pull request et « Review its work » (fonctionnalités 8 et 10), les
+  largeurs (liste de l'historique, commits du blame) gardées d'une session à l'autre, le défilement horizontal du
+  blame (les lignes longues sont coupées)
 - [ ] 7. Palette, console git, commandes, menus natifs, raccourcis
 - [ ] 8. Terminaux (plugin `terminal`), agents et activité, rappels
 - [ ] 9. Éditeur de fichiers, brouillons, aperçu Markdown
@@ -91,6 +99,8 @@ Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
   `toLocaleString`~~ (`dateLocale` : langue préférée + formats régionaux, `i18n` de MyGo).
 - ~~Barre d'outils : pas de chargement sur Pull, Push, Stash pendant l'opération~~ (spinner, libellé dans la barre
   d'état, état `busy` comme le store d'Electron) ; ~~pas de pastilles (en retard, en avance, nombre de stashes)~~.
+- ~~Graphe : avec plus de voies que la colonne n'en tient, les voies débordaient sur les messages~~ (coupées, nœud
+  choisi épinglé au bord, « +N » dans l'en-tête).
 - Barre d'outils : ~~le menu « Pull options »~~, ~~les infobulles de Pull et Push~~ ; les raccourcis dans les
   infobulles (`withShortcut`) viennent avec le registre des commandes (fonctionnalité 7), le bouton des revues avec
   la fonctionnalité 10.

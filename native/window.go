@@ -52,6 +52,7 @@ func (a *app) view() {
 	a.keptDialog()
 	a.remotesDialog()
 	a.addRemoteDialog()
+	a.newWorktreeDialog()
 	a.rewordDialog()
 	a.credentialDialog()
 }

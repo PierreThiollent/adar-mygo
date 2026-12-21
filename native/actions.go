@@ -122,14 +122,10 @@ func (a *app) SetSoloRef(repo, ref string) {
 
 // The actions of later features.
 
-func (a *app) StageAll(repo string)               { a.later("Staging") }
-func (a *app) UnstageAll(repo string)             { a.later("Unstaging") }
-func (a *app) DiscardAll(repo string)             { a.later("Discarding changes") }
-func (a *app) OpenWorktree(repo, path string)     { a.later("Worktrees") }
-func (a *app) RemoveWorktreeAt(repo, path string) { a.later("Worktrees") }
-func (a *app) ForgetMissingWorktrees(repo string) { a.later("Worktrees") }
-func (a *app) NewWorktree(repo, branch string)    { a.later("Worktrees") }
-func (a *app) RecoverLostCommits(repo string)     { a.openReflog(repo, reflogLost) }
+func (a *app) StageAll(repo string)           { a.later("Staging") }
+func (a *app) UnstageAll(repo string)         { a.later("Unstaging") }
+func (a *app) DiscardAll(repo string)         { a.later("Discarding changes") }
+func (a *app) RecoverLostCommits(repo string) { a.openReflog(repo, reflogLost) }
 func (a *app) OpenURL(url string) {
 	if err := a.b.OpenExternal(url); err != nil {
 		a.toastError(err)

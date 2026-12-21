@@ -345,7 +345,7 @@ func (g sidebarMenus) sectionMenu(c sidebarMenuContext, id sectionID, state side
 	}
 	switch id {
 	case sectionWorktrees:
-		// Forgetting missing worktrees comes with feature 6.
+		// The left panel adds "Forget missing worktrees" when one is missing.
 		return []menuItem{{Label: "New worktree…", Icon: "folder-git-2", Disabled: noHead, OnClick: func() { act.NewWorktree(repo, "") }}}
 	case sectionLocal:
 		items := []menuItem{

@@ -4,7 +4,9 @@ package main
 // branches, remotes, tags and stashes as a tree; a click selects the commit a ref points at.
 
 import (
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
 	s "github.com/egoist/mygo/style"
@@ -37,15 +39,24 @@ func (a *app) leftPanel() {
 			if !ok {
 				return nil
 			}
-			tree := buildTree(refs, t.Info.Remotes, a.sidebarPullsFor(t), nil)
+			tree := buildTree(refs, t.Info.Remotes, a.sidebarPullsFor(t), a.sidebarWorktreesFor(t.Path, &refs))
 			return flattenTree(tree, flattenOptions{filter: filter.Get(), collapsedSections: a.collapsedSections.Get(), folders: a.folders.Get(), filterCollapsed: map[string]bool{}})
 		}, func(x, y []sidebarRow) bool { return false })
+		// The worktrees are read again whenever a branch moves: a commit or a checkout in any of them.
+		ui.Watch(func() string {
+			t, _ := a.activeTab()
+			return t.Path + "\n" + refsKey(a.refs.Get()[t.Path])
+		}, func(key, _ string) {
+			if repo, _, _ := strings.Cut(key, "\n"); repo != "" {
+				a.loadWorktrees(repo)
+			}
+		})
 		ui.List(rows, func(r sidebarRow) string { return r.key }, func(r sidebarRow, _ ui.ListRow) {
 			ui.Box().Style(s.Width(s.Fill)).ContextMenu(func(m *ui.Menu) {
 				t, _ := a.activeTab()
 				fillMenu(m, a.sidebarRowMenu(t, r))
 			}).Children(func() { a.sidebarRow(r, filter) })
-		}).RowHeight(24).Label("Branches").Style(s.Grow(1), s.Width(s.Fill), s.PaddingTop(4))
+		}).Label("Branches").Style(s.Grow(1), s.Width(s.Fill), s.PaddingTop(4))
 	})
 }
 
@@ -152,6 +163,9 @@ func (a *app) sidebarRow(r sidebarRow, filter *ui.Signal[string]) {
 			ui.Icon(icon("git-pull-request")).Style(s.Width(13), s.Height(13), s.NoShrink(true))
 			ui.Text(r.node.label).Style(s.MaxLines(1))
 		})
+	case sidebarKindWorktree:
+		t, _ := ui.Untrack(func() openTab { t, _ := a.activeTab(); return t }), false
+		a.worktreeRow(t.Path, r, indent, label)
 	case sidebarKindHint:
 		ui.Text(r.text).Style(s.Height(24), s.PaddingLeft(indent+6), s.FontSize(fsSM), s.TextColor(tk.Text3))
 	default:
@@ -207,7 +221,11 @@ func (a *app) sidebarRowMenu(t openTab, r sidebarRow) []menuItem {
 				{Label: "Refresh", Icon: "refresh-cw", OnClick: func() { a.loadPulls(t.Path, true) }},
 			}
 		}
-		return menus.sectionMenu(c, r.id, a.containerMenu(t.Path, n))
+		items := menus.sectionMenu(c, r.id, a.containerMenu(t.Path, n))
+		if r.id == sectionWorktrees && slices.ContainsFunc(a.worktreeLists.Peek()[t.Path], func(w shared.Worktree) bool { return w.Missing }) {
+			items = append(items, menuItem{Label: "Forget missing worktrees", Icon: "trash-2", OnClick: func() { a.ForgetMissingWorktrees(t.Path) }})
+		}
+		return items
 	case sidebarKindPull:
 		pr := *n.pull
 		return []menuItem{
@@ -218,6 +236,8 @@ func (a *app) sidebarRowMenu(t openTab, r sidebarRow) []menuItem {
 			{Label: "Copy link", Icon: "copy", OnClick: func() { a.CopyText(pr.URL, "Copied the link to "+pullRef(pr)) }},
 			{Label: "Copy branch name", Icon: "copy", OnClick: func() { a.CopyText(pr.HeadRef, "Copied branch name") }},
 		}
+	case sidebarKindWorktree:
+		return a.worktreeMenu(t.Path, *n.worktree, n.merged)
 	case sidebarKindRemote:
 		return menus.remoteMenu(c, sidebarRemote{name: n.name, url: n.url, refs: collectRefs(n)}, false)
 	case sidebarKindFolder:

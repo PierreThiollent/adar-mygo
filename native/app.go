@@ -57,6 +57,9 @@ type app struct {
 	// lostCommits are the commits no branch reaches any more, and dangling those no reflog remembers either.
 	lostCommits *ui.Signal[map[string]loadable[shared.LostCommits]]
 	dangling    *ui.Signal[map[string]loadable[[]shared.DanglingCommit]]
+	// worktreeLists are each repository tab's worktrees, the main one first; newWorktreeFor asks for a new one.
+	worktreeLists  *ui.Signal[map[string][]shared.Worktree]
+	newWorktreeFor *ui.Signal[*newWorktreeRequest]
 	// fileViews are the file histories and blames shown in place of the graph, by repository.
 	fileViews *ui.Signal[map[string]*fileView]
 	// historyWidth is the width of a file history's list of commits, blameWidth that of a blame's gutter.
@@ -211,6 +214,8 @@ func newApp(b *backend.Backend) *app {
 		columns:           ui.NewSignalFunc(defaultWidths, deepEqual[columnWidths]),
 		center:            ui.NewSignalFunc(map[string]*shared.DiffTarget{}, deepEqual[map[string]*shared.DiffTarget]),
 		fileViews:         ui.NewSignalFunc(map[string]*fileView{}, deepEqual[map[string]*fileView]),
+		worktreeLists:     ui.NewSignalFunc(map[string][]shared.Worktree{}, deepEqual[map[string][]shared.Worktree]),
+		newWorktreeFor:    ui.NewSignal[*newWorktreeRequest](nil),
 		reflogOpen:        ui.NewSignalFunc(map[string]reflogMode{}, maps.Equal[map[string]reflogMode]),
 		lostCommits:       ui.NewSignalFunc(map[string]loadable[shared.LostCommits]{}, func(x, y map[string]loadable[shared.LostCommits]) bool { return false }),
 		dangling:          ui.NewSignalFunc(map[string]loadable[[]shared.DanglingCommit]{}, func(x, y map[string]loadable[[]shared.DanglingCommit]) bool { return false }),
@@ -282,7 +287,10 @@ func (a *app) saveTabs() {
 
 // openRepo opens the repository at path in a tab, or shows its tab when it is open; an untrusted one asks the
 // user first.
-func (a *app) openRepo(path string) {
+func (a *app) openRepo(path string) { a.openRepoThen(path, nil) }
+
+// openRepoThen opens the repository at path, then calls then with what it read once its tab shows.
+func (a *app) openRepoThen(path string, then func(shared.RepoInfo)) {
 	if a.opening.Peek() != "" {
 		return
 	}
@@ -304,6 +312,9 @@ func (a *app) openRepo(path string) {
 		}
 		a.showTab(info)
 		a.refreshRecent()
+		if then != nil {
+			then(info)
+		}
 	})
 }
 
