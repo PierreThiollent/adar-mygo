@@ -1,6 +1,11 @@
 package main
 
-import "github.com/PierreThiollent/adar-mygo/native/internal/shared"
+import (
+	"fmt"
+	"time"
+
+	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
+)
 
 // projectEntry identifies a repository in the menu bar switcher.
 type projectEntry struct{ path, name string }
@@ -47,18 +52,48 @@ func incomingSHAs(commits []shared.Commit, head, upstream string) map[string]str
 
 // badgesOf summarises the working tree for the project row.
 func badgesOf(status shared.WorkingStatus) projectBadges {
-	// not ported
-	return projectBadges{}
+	return projectBadges{
+		behind:    status.Behind,
+		ahead:     status.Ahead,
+		changes:   len(status.Staged) + len(status.Unstaged),
+		conflicts: len(status.Conflicted),
+	}
 }
 
 // shortAge formats a commit timestamp relative to now in milliseconds.
 func shortAge(ts shared.UnixSeconds, now int64) string {
-	// not ported
-	return ""
+	seconds := now/1000 - ts
+	days := seconds / 86400
+	switch {
+	case seconds < 60:
+		return "now"
+	case seconds < 3600:
+		return fmt.Sprintf("%d min", seconds/60)
+	case days == 0:
+		return fmt.Sprintf("%d h", seconds/3600)
+	case days == 1:
+		return "yesterday"
+	case days < 14:
+		return fmt.Sprintf("%d d", days)
+	case days < 60:
+		return fmt.Sprintf("%d w", days/7)
+	default:
+		return time.Unix(ts, 0).Format("Jan 2006")
+	}
 }
 
 // fetchedLabel describes the optional last fetch time, both times in milliseconds.
 func fetchedLabel(at *int64, now int64) string {
-	// not ported
-	return ""
+	if at == nil || *at == 0 {
+		return "not fetched yet"
+	}
+	age := shortAge(*at/1000, now)
+	switch age {
+	case "now":
+		return "fetched just now"
+	case "yesterday":
+		return "fetched yesterday"
+	default:
+		return "fetched " + age + " ago"
+	}
 }
