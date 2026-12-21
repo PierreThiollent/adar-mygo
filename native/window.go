@@ -98,6 +98,10 @@ func (a *app) centre() {
 		}
 		return base
 	})
+	view := ui.NewMemoFunc(func() *fileView {
+		t, _ := a.activeTab()
+		return a.fileViews.Get()[t.Path]
+	}, func(x, y *fileView) bool { return x == y || x != nil && y != nil && *x == *y })
 	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill)).Children(func() {
 		ui.Dynamic(func() { a.operationBanner(a.active.Get()) })
 		inbox := ui.NewMemo(func() bool { return a.inboxFor.Get()[a.active.Get()] })
@@ -108,7 +112,7 @@ func (a *app) centre() {
 			return 0
 		})
 		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Hidden(func() bool {
-			return diff.Get() != nil || conflict.Get() != "" || rebase.Get() != "" || inbox.Get() || review.Get() != 0
+			return diff.Get() != nil || view.Get() != nil || conflict.Get() != "" || rebase.Get() != "" || inbox.Get() || review.Get() != 0
 		}).Children(a.graph)
 		ui.Dynamic(func() {
 			if n := review.Get(); n != 0 {
@@ -125,6 +129,14 @@ func (a *app) centre() {
 			}
 			if file := conflict.Get(); file != "" {
 				a.conflictView(a.active.Peek(), file)
+				return
+			}
+			if v := view.Get(); v != nil {
+				if v.Blame {
+					a.blameView(a.active.Peek(), v.Path, v.Rev)
+				} else {
+					a.fileHistoryView(a.active.Peek(), v.Path)
+				}
 				return
 			}
 			if target := diff.Get(); target != nil {

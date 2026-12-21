@@ -52,6 +52,11 @@ type app struct {
 	drafts *ui.Signal[map[string]commitDraft]
 	// center is the diff shown in each repository's tab in place of the graph, nil for the graph.
 	center *ui.Signal[map[string]*shared.DiffTarget]
+	// fileViews are the file histories and blames shown in place of the graph, by repository.
+	fileViews *ui.Signal[map[string]*fileView]
+	// historyWidth is the width of a file history's list of commits, blameWidth that of a blame's gutter.
+	historyWidth *ui.Signal[float32]
+	blameWidth   *ui.Signal[float64]
 	// columns are the widths of the graph's columns.
 	columns *ui.Signal[columnWidths]
 	// fetchedAt is when each repository was fetched last, and fetching whether a fetch runs.
@@ -200,6 +205,9 @@ func newApp(b *backend.Backend) *app {
 		now:               ui.NewSignal(time.Now()),
 		columns:           ui.NewSignalFunc(defaultWidths, deepEqual[columnWidths]),
 		center:            ui.NewSignalFunc(map[string]*shared.DiffTarget{}, deepEqual[map[string]*shared.DiffTarget]),
+		fileViews:         ui.NewSignalFunc(map[string]*fileView{}, deepEqual[map[string]*fileView]),
+		historyWidth:      ui.NewSignal[float32](340),
+		blameWidth:        ui.NewSignal(340.0),
 		drafts:            ui.NewSignalFunc(map[string]commitDraft{}, deepEqual[map[string]commitDraft]),
 		hidden:            ui.NewSignalFunc(map[string]map[string]bool{}, deepEqual[map[string]map[string]bool]),
 		solo:              ui.NewSignalFunc(map[string]string{}, deepEqual[map[string]string]),

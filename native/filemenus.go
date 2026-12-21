@@ -43,8 +43,8 @@ func (a *app) readOnlyFileMenu(repo string, f shared.FileChange, target shared.D
 	items := []menuItem{
 		{Label: "Open diff", Icon: "file-diff", OnClick: func() { a.openDiff(repo, target) }},
 		sep,
-		{Label: "File history", Icon: "rotate-ccw-clock", OnClick: func() { a.later("File history") }},
-		{Label: "Blame", Icon: "scan-text", OnClick: func() { a.later("Blame") }},
+		{Label: "File history", Icon: "rotate-ccw-clock", OnClick: func() { a.openFileHistory(repo, f.Path) }},
+		{Label: "Blame", Icon: "scan-text", OnClick: func() { a.openBlame(repo, f.Path, blameRevOf(target, f.Status)) }},
 		sep,
 		{Label: "Edit", Icon: "square-pen", OnClick: func() { a.later("Editing files") }},
 		{Label: "Open in your editor", Icon: "external-link", OnClick: func() { a.later("Opening files in your editor") }},
@@ -83,8 +83,8 @@ func (a *app) wipFileMenu(repo string, kind shared.DiffTargetKind, f shared.File
 		menuItem{Label: "Open in your editor", Icon: "external-link", Disabled: deleted, OnClick: func() { a.later("Opening files in your editor") }},
 		menuItem{Label: "Show in folder", Icon: "folder-open", OnClick: func() { a.showInFolder(absPath(repo, f.Path)) }},
 		sep,
-		menuItem{Label: "File history", Icon: "rotate-ccw-clock", Disabled: !tracked, OnClick: func() { a.later("File history") }},
-		menuItem{Label: "Blame", Icon: "scan-text", Disabled: !tracked || deleted, OnClick: func() { a.later("Blame") }},
+		menuItem{Label: "File history", Icon: "rotate-ccw-clock", Disabled: !tracked, OnClick: func() { a.openFileHistory(repo, f.Path) }},
+		menuItem{Label: "Blame", Icon: "scan-text", Disabled: !tracked || deleted, OnClick: func() { a.openBlame(repo, f.Path, "") }},
 		sep)
 	return append(items, a.pathItems(repo, paths)...)
 }
@@ -97,7 +97,7 @@ func (a *app) conflictMenu(repo, path string) []menuItem {
 		sep,
 		{Label: "Open in your editor", Icon: "external-link", OnClick: func() { a.later("Opening files in your editor") }},
 		{Label: "Show in folder", Icon: "folder-open", OnClick: func() { a.showInFolder(absPath(repo, path)) }},
-		{Label: "File history", Icon: "rotate-ccw-clock", OnClick: func() { a.later("File history") }},
+		{Label: "File history", Icon: "rotate-ccw-clock", OnClick: func() { a.openFileHistory(repo, path) }},
 		sep,
 	}
 	return append(items, a.pathItems(repo, []string{path})[:1]...)

@@ -26,6 +26,7 @@ type loadedDiff struct {
 
 // openDiff shows a file's diff in the centre of a repository's tab.
 func (a *app) openDiff(repo string, target shared.DiffTarget) {
+	a.closeFileView(repo)
 	m := maps.Clone(a.center.Peek())
 	m[repo] = &target
 	a.center.Set(m)
@@ -71,8 +72,20 @@ var (
 	diffAct  = s.Of(diffTool, s.Background(tk.AccentFill), s.TextColor(tk.AccentText), s.FontWeight(s.Medium), s.Hover(s.Background(tk.AccentHover), s.TextColor(tk.AccentText)))
 )
 
+// diffParts are what a diff's bars work with: the diff read, the editor's state and the layout chosen.
+type diffParts struct {
+	loaded ui.Reader[*loadedDiff]
+	state  *editor.DiffState
+	mode   ui.Reader[shared.DiffViewMode]
+}
+
 // diffView is the diff of target in repo's tab.
 func (a *app) diffView(repo string, target shared.DiffTarget) {
+	a.diffPane(repo, target, func(p diffParts) { a.diffBar(repo, target, p) })
+}
+
+// diffPane reads target's diff and shows it under header.
+func (a *app) diffPane(repo string, target shared.DiffTarget, header func(diffParts)) {
 	loaded := ui.NewSignalFunc[*loadedDiff](nil, func(x, y *loadedDiff) bool { return x == y })
 	read := func() {
 		var d loadedDiff
@@ -120,7 +133,7 @@ func (a *app) diffView(repo string, target shared.DiffTarget) {
 		})
 	})
 	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Background(tk.Bg0)).Children(func() {
-		a.diffBar(repo, target, loaded, state, mode)
+		header(diffParts{loaded: loaded, state: state, mode: mode})
 		ui.Dynamic(func() {
 			d := loaded.Get()
 			switch {
@@ -245,14 +258,15 @@ func hunkSelection(diff shared.FileDiff, r editor.DiffLineRange) []shared.HunkSe
 }
 
 // diffBar is the line above a diff: the file, its counts, its changes, the layout, its actions and Close.
-func (a *app) diffBar(repo string, target shared.DiffTarget, loaded ui.Reader[*loadedDiff], state *editor.DiffState, mode ui.Reader[shared.DiffViewMode]) {
+func (a *app) diffBar(repo string, target shared.DiffTarget, p diffParts) {
+	loaded := p.loaded
 	ui.Row().Style(diffBar).Children(func() {
 		ui.Dynamic(func() {
 			status := shared.FileStatusModified
 			if d := loaded.Get(); d != nil {
 				status = d.diff.Status
 			}
-			ui.Text(statusLetters[status]).Style(s.Font(fontMono), s.FontSize(fsXS), s.FontWeight(s.Bold), s.TextColor(statusColor(status)), s.Width(16), s.Height(16), s.Radius(3), s.Background(statusColor(status).Alpha(0.14)), s.TextAlign(s.Center), s.NoShrink(true))
+			statusBadge(status)
 		})
 		dir, base := path.Split(target.Path)
 		ui.Row().Style(s.Align(s.Center), s.MinWidth(40), s.Shrink(1), s.Overflow(s.Clip)).Tooltip(target.Path).Children(func() {
@@ -278,56 +292,7 @@ func (a *app) diffBar(repo string, target shared.DiffTarget, loaded ui.Reader[*l
 		}).Get).Style(s.Font(fontMono), s.FontSize(fsSM), s.TextColor(tk.FileDeleted))
 		ui.Text(describeTarget(target)).Style(s.FontSize(fsSM), s.TextColor(tk.Text3), s.MaxLines(1), s.Shrink(2), s.MinWidth(0))
 		ui.Box().Style(s.Width(1), s.Height(18), s.Background(tk.Border), s.MarginX(4))
-		// The text's options: its changes, its layout, the whole file and the rest.
-		textual := func() bool { d := loaded.Get(); return d != nil && d.err == nil && !d.diff.Binary }
-		ui.Show(textual, func() {
-			ui.Row().Style(s.Align(s.Center), s.Gap(8)).Children(func() {
-				// The changes of the file, stepped through.
-				ui.Row().Style(s.Align(s.Center), s.Gap(2)).Children(func() {
-					step := func(by int) {
-						i, _ := state.CurrentHunk()
-						state.GoToHunk(i + by)
-						state.Focus()
-					}
-					searchButton("chevron-up", "Previous change", func() { step(-1) })
-					ui.Text(func() string {
-						n := len(state.Hunks())
-						if n == 0 {
-							return "–"
-						}
-						if i, inside := state.CurrentHunk(); inside {
-							return strconv.Itoa(i+1) + " / " + strconv.Itoa(n)
-						}
-						return "– / " + strconv.Itoa(n)
-					}).Style(s.Font(fontMono), s.FontSize(fsXS), s.TextColor(tk.Text2), s.MinWidth(36), s.TextAlign(s.Center))
-					searchButton("chevron-down", "Next change", func() { step(1) })
-				})
-				modes := []shared.DiffViewMode{shared.DiffViewUnified, shared.DiffViewSplit}
-				layout := ui.NewSignal(max(0, slices.Index(modes, mode.Peek())))
-				ui.Segmented(layout, "Unified", "Split").OnChange(func() {
-					a.update(map[string]any{"diffViewMode": string(modes[layout.Peek()])})
-				})
-				ui.ButtonBase().Style(diffTool, s.Dynamic(func() s.Attr {
-					if a.settings.Get().DiffFullFile {
-						return s.Of(s.Background(tk.AccentSoft), s.TextColor(tk.Text0))
-					}
-					return s.Of()
-				})).Label("Full file").Tooltip("Show the whole file").OnClick(func() {
-					a.update(map[string]any{"diffFullFile": !a.settings.Peek().DiffFullFile})
-				}).Children(func() {
-					ui.Icon(func() *ui.SVG {
-						if a.settings.Get().DiffFullFile {
-							return icon("fold-vertical")
-						}
-						return icon("unfold-vertical")
-					}).Style(s.Width(13), s.Height(13))
-					ui.Text("Full file")
-				})
-				ui.ButtonBase().Style(searchIcon).Label("More options").Tooltip("More options").Menu(func(m *ui.Menu) {
-					fillMenu(m, a.diffMoreItems(repo, target))
-				}).Children(func() { ui.Icon(icon("ellipsis")).Style(s.Width(16), s.Height(16)) })
-			})
-		})
+		a.diffOptions(repo, target, p)
 		ui.Box().Style(s.Grow(1))
 		switch target.Kind {
 		case shared.DiffUnstaged:
@@ -378,4 +343,58 @@ func (a *app) diffMoreItems(repo string, target shared.DiffTarget) []menuItem {
 		sep,
 	}
 	return append(items, a.pathItems(repo, []string{target.Path})...)
+}
+
+// diffOptions are the options of a diff's text: its changes stepped through, its layout, the whole file and the rest.
+func (a *app) diffOptions(repo string, target shared.DiffTarget, p diffParts) {
+	loaded, state, mode := p.loaded, p.state, p.mode
+	textual := func() bool { d := loaded.Get(); return d != nil && d.err == nil && !d.diff.Binary }
+	ui.Show(textual, func() {
+		ui.Row().Style(s.Align(s.Center), s.Gap(8)).Children(func() {
+			// The changes of the file, stepped through.
+			ui.Row().Style(s.Align(s.Center), s.Gap(2)).Children(func() {
+				step := func(by int) {
+					i, _ := state.CurrentHunk()
+					state.GoToHunk(i + by)
+					state.Focus()
+				}
+				searchButton("chevron-up", "Previous change", func() { step(-1) })
+				ui.Text(func() string {
+					n := len(state.Hunks())
+					if n == 0 {
+						return "–"
+					}
+					if i, inside := state.CurrentHunk(); inside {
+						return strconv.Itoa(i+1) + " / " + strconv.Itoa(n)
+					}
+					return "– / " + strconv.Itoa(n)
+				}).Style(s.Font(fontMono), s.FontSize(fsXS), s.TextColor(tk.Text2), s.MinWidth(36), s.TextAlign(s.Center))
+				searchButton("chevron-down", "Next change", func() { step(1) })
+			})
+			modes := []shared.DiffViewMode{shared.DiffViewUnified, shared.DiffViewSplit}
+			layout := ui.NewSignal(max(0, slices.Index(modes, mode.Peek())))
+			ui.Segmented(layout, "Unified", "Split").OnChange(func() {
+				a.update(map[string]any{"diffViewMode": string(modes[layout.Peek()])})
+			})
+			ui.ButtonBase().Style(diffTool, s.Dynamic(func() s.Attr {
+				if a.settings.Get().DiffFullFile {
+					return s.Of(s.Background(tk.AccentSoft), s.TextColor(tk.Text0))
+				}
+				return s.Of()
+			})).Label("Full file").Tooltip("Show the whole file").OnClick(func() {
+				a.update(map[string]any{"diffFullFile": !a.settings.Peek().DiffFullFile})
+			}).Children(func() {
+				ui.Icon(func() *ui.SVG {
+					if a.settings.Get().DiffFullFile {
+						return icon("fold-vertical")
+					}
+					return icon("unfold-vertical")
+				}).Style(s.Width(13), s.Height(13))
+				ui.Text("Full file")
+			})
+			ui.ButtonBase().Style(searchIcon).Label("More options").Tooltip("More options").Menu(func(m *ui.Menu) {
+				fillMenu(m, a.diffMoreItems(repo, target))
+			}).Children(func() { ui.Icon(icon("ellipsis")).Style(s.Width(16), s.Height(16)) })
+		})
+	})
 }
