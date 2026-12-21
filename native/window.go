@@ -100,8 +100,13 @@ func (a *app) centre() {
 	})
 	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill)).Children(func() {
 		ui.Dynamic(func() { a.operationBanner(a.active.Get()) })
-		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Hidden(func() bool { return diff.Get() != nil || conflict.Get() != "" || rebase.Get() != "" }).Children(a.graph)
+		inbox := ui.NewMemo(func() bool { return a.inboxFor.Get()[a.active.Get()] })
+		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Hidden(func() bool { return diff.Get() != nil || conflict.Get() != "" || rebase.Get() != "" || inbox.Get() }).Children(a.graph)
 		ui.Dynamic(func() {
+			if inbox.Get() {
+				a.inboxView(a.active.Peek())
+				return
+			}
 			if base := rebase.Get(); base != "" {
 				a.rebaseView(a.active.Peek(), base)
 				return

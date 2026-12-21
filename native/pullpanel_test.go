@@ -61,6 +61,17 @@ func TestPullRequestsInTheWindow(t *testing.T) {
 		if sel := a.selected.Peek()[repo]; sel.Kind != selectPull || a.createPullFor.Peek() != nil {
 			t.Errorf("started a second pull request for feat/x")
 		}
+		// The inbox lists it under Yours... it is ane's: none of the sections waits for the viewer, so it is among the others.
+		if err := tt.Click("Reviews"); err != nil {
+			t.Fatal(err)
+		}
+		frames(tt, 3)
+		shot(t, tt, "inbox")
+		if !tt.HasExactText("Pull requests") || !a.inboxFor.Peek()[repo] {
+			t.Errorf("no inbox in %q", tt.Texts())
+		}
+		a.closeInbox(repo)
+		frames(tt, 2)
 		a.StartPullRequest(repo, "main", "")
 		frames(tt, 4)
 		shot(t, tt, "create-pull")

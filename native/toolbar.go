@@ -78,6 +78,25 @@ func (a *app) toolbar() {
 				}
 				return ""
 			}, func() bool { return stashes() > 0 && !stashing() }, func() { a.PopStash(active(), 0) })
+			ui.Show(func() bool { return anyPullsOn(a.conns.Get()) }, func() {
+				ui.Box().Style(toolDivider)
+				toolBusy("inbox", "Reviews", nil, func() string { return badgeCount(needsYou(a.inbox())) }, nil, func() {
+					if a.inboxFor.Peek()[active()] {
+						a.closeInbox(active())
+					} else {
+						a.openInbox(active())
+					}
+				}).Tooltip(func() string {
+					switch n := needsYou(a.inbox()); n {
+					case 0:
+						return "Pull requests of every open repository"
+					case 1:
+						return "One pull request needs you: waiting for your review or changed since you looked"
+					default:
+						return strconv.Itoa(n) + " pull requests need you: waiting for your review or changed since you looked"
+					}
+				})
+			})
 		})
 		ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Align(s.Center), s.Justify(s.End), s.Gap(4)).Children(func() {
 			ui.ButtonBase().Style(toolIcon).Label("Search commits").Tooltip("Search commits (⌘F)").OnClick(func() { a.searchOpen.Set(!a.searchOpen.Peek()) }).Children(func() {

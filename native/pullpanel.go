@@ -164,7 +164,7 @@ func (a *app) pullDetails(repo string, pr shared.PullRequest, data shared.RepoPu
 	open := pr.State == shared.PullStateOpen || pr.State == shared.PullStateDraft
 	ui.Row().Style(detHeader).Children(func() {
 		pullStateIcon(pr.State, 14)
-		ui.Text(capitalPullNoun(pr.Provider, false)).Style(detLabel)
+		ui.Text(capitalPullNoun(pr.Provider, false)).Style(detLabel, s.NoShrink(true), s.MaxLines(1))
 		ui.Text(pullRef(pr)).Style(s.Font(fontMono), s.FontSize(fsSM), s.TextColor(tk.Text1))
 		ui.ButtonBase().Label("Copy link to the "+pullNoun(pr.Provider, false)).Tooltip("Copy link to the "+pullNoun(pr.Provider, false)).
 			Style(s.Width(22), s.Height(22), s.Align(s.Center), s.Justify(s.Center), s.Radius(radiusSM), s.TextColor(tk.Text2), s.Hover(s.Background(tk.Bg3))).

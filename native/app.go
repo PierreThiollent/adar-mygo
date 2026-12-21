@@ -109,6 +109,8 @@ type app struct {
 	pullsLoading map[string]bool
 	// createPullFor is what the create dialog starts from, nil when it is closed.
 	createPullFor *ui.Signal[*createPullTarget]
+	// inboxFor are the repository tabs showing the inbox in place of the graph.
+	inboxFor *ui.Signal[map[string]bool]
 	// notices are the pull requests as the last reading of this run saw them, for notifications.
 	notices pullNoticeTracker
 	// connectFor is the service the dialog turning pull requests on is open for, nil when it is closed.
@@ -160,6 +162,7 @@ func newApp(b *backend.Backend) *app {
 		pullsLoading:      map[string]bool{},
 		connectFor:        ui.NewSignal[*connectTarget](nil),
 		createPullFor:     ui.NewSignal[*createPullTarget](nil),
+		inboxFor:          ui.NewSignalFunc(map[string]bool{}, deepEqual[map[string]bool]),
 		pullCommitCache:   ui.NewSignalFunc(map[string]pullCommitList{}, func(x, y map[string]pullCommitList) bool { return false }),
 		refs:              ui.NewSignalFunc(map[string]shared.RefsResult{}, deepEqual[map[string]shared.RefsResult]),
 		logs:              ui.NewSignalFunc(map[string][]shared.Commit{}, deepEqual[map[string][]shared.Commit]),
