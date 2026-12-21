@@ -92,7 +92,8 @@ type app struct {
 	// rewordFor is the commit whose message the message dialog edits.
 	rewordFor *ui.Signal[*rewordTarget]
 	// conflictOpen is the conflicted file the conflict tool shows, by repository.
-	conflictOpen *ui.Signal[map[string]string]
+	continueOffers map[string]*continueOffer
+	conflictOpen   *ui.Signal[map[string]string]
 	// rebaseOpen is the base of the interactive rebase the editor shows, by repository.
 	rebaseOpen *ui.Signal[map[string]string]
 	// histories are the repositories' undo histories; historyRev changes with each of them.
@@ -365,6 +366,7 @@ func (a *app) showTab(info shared.RepoInfo) {
 
 // closeTab closes the tab of path; the one beside it shows when it was active.
 func (a *app) closeTab(path string) {
+	a.dismissContinue(path)
 	tabs := slices.Clone(a.tabs.Peek())
 	i := slices.IndexFunc(tabs, func(t openTab) bool { return t.Path == path })
 	if i < 0 {
@@ -426,6 +428,7 @@ func (a *app) loadRefs(path string) {
 			m := maps.Clone(a.status.Peek())
 			m[path] = status
 			a.status.Set(m)
+			a.checkContinue(path)
 		}
 		if refsErr == nil {
 			m := maps.Clone(a.refs.Peek())
@@ -462,6 +465,7 @@ func (a *app) refresh(path string) {
 		if i := slices.IndexFunc(tabs, func(t openTab) bool { return t.Path == path }); i >= 0 {
 			tabs[i].Info = info
 			a.tabs.Set(tabs)
+			a.checkContinue(path)
 		}
 		a.loadRefs(path)
 	})
@@ -534,6 +538,7 @@ func (a *app) loadStatus(path string, then ...func()) {
 		m := maps.Clone(a.status.Peek())
 		m[path] = status
 		a.status.Set(m)
+		a.checkContinue(path)
 		for _, f := range then {
 			f()
 		}

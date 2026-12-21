@@ -330,6 +330,7 @@ func (a *app) repoStateOf(repo string) shared.RepoOperationState {
 
 // ContinueOperation goes on with the operation in progress; a merge commits with the composer's message.
 func (a *app) ContinueOperation(repo string) {
+	a.dismissContinue(repo)
 	state := a.repoStateOf(repo)
 	if state == shared.RepoOperationStateNone {
 		a.toast("There is no merge, rebase or cherry-pick in progress")

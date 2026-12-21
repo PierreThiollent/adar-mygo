@@ -52,35 +52,6 @@ func (a *app) conflictedPaths(repo string) []string {
 	return out
 }
 
-// afterResolve opens the next conflicted file once file is resolved, or the graph when none is left.
-func (a *app) afterResolve(repo, file string, order []string) {
-	a.loadStatus(repo, func() {
-		remaining := a.conflictedPaths(repo)
-		if next := nextConflictPath(order, file, remaining); next != "" {
-			a.OpenConflict(repo, next)
-			return
-		}
-		a.closeConflict(repo)
-		a.selectRow(repo, selection{Kind: selectWip})
-		a.toast("All conflicts resolved: Continue when you are ready")
-	})
-	a.refresh(repo)
-}
-
-// resolveConflict resolves a file with res, then moves on to the next one.
-func (a *app) resolveConflict(repo, file string, res shared.ConflictResolution, done string) {
-	order := ui.Untrack(func() []string { return a.conflictedPaths(repo) })
-	var err error
-	a.run(func() { err = a.b.ResolveConflict(repo, file, res) }, func() {
-		if err != nil {
-			a.toastError(err)
-			return
-		}
-		a.toastSuccess(done)
-		a.afterResolve(repo, file, order)
-	})
-}
-
 // conflictView is the conflict tool on the file conflictOpen names for repo.
 func (a *app) conflictView(repo, file string) {
 	versions := ui.NewSignal[*shared.ConflictVersions](nil)
@@ -144,6 +115,7 @@ func (a *app) conflictView(repo, file string) {
 			}
 			iconButton("Previous conflicted file", "chevron-left", func() { goFile(-1) })
 			iconButton("Next conflicted file", "chevron-right", func() { goFile(1) })
+			iconButton("Mark as resolved", "circle-check", func() { a.markResolvedAndAdvance(repo, file) })
 			iconButton("Reload from disk", "refresh-cw", func() { reload.Set(reload.Peek() + 1) })
 			iconButton("Close", "x", func() { a.closeConflict(repo) })
 		})
@@ -169,7 +141,7 @@ func (a *app) conflictView(repo, file string) {
 				a.conflictChooser(repo, file, *v)
 				return
 			}
-			a.mergeEditor(repo, file, *v)
+			a.mergeEditor(repo, file, *v, func() { reload.Set(reload.Peek() + 1) })
 		})
 	})
 }
@@ -215,7 +187,7 @@ func (a *app) conflictChooser(repo, file string, v shared.ConflictVersions) {
 					look = s.Of(look, s.Opacity(0.5), s.Cursor(s.CursorDefault))
 				}
 				ui.ButtonBase().Label(title).Style(look).Disabled(!enabled).OnClick(func() {
-					a.resolveConflict(repo, file, res, "Resolved "+path.Base(file))
+					a.resolveConflict(repo, file, res, nil)
 				}).Children(func() {
 					color := tk.Text1
 					if danger {
@@ -246,7 +218,7 @@ func (a *app) conflictChooser(repo, file string, v shared.ConflictVersions) {
 }
 
 // mergeEditor is the line-by-line merge: the conflicts of the working copy, A and B side by side, and the output.
-func (a *app) mergeEditor(repo, file string, v shared.ConflictVersions) {
+func (a *app) mergeEditor(repo, file string, v shared.ConflictVersions, reload func()) {
 	merged := ""
 	switch {
 	case v.Merged != nil:
@@ -285,16 +257,16 @@ func (a *app) mergeEditor(repo, file string, v shared.ConflictVersions) {
 		output.Set(buildOutput(segments, next, eol))
 		choices.Set(next)
 	}
-	saving := ui.NewSignal(false)
+	saving := func() bool { return a.busy.Get().labels["resolve:"+repo] != "" }
 	save := func() {
-		if saving.Peek() {
+		if saving() {
 			return
 		}
 		text := restoreLineEndings(output.Peek(), merged, eol)
 		res := shared.ConflictResolution{Kind: shared.ResolveContent, Content: text, Expected: v.Merged, ExpectedAbsent: v.Merged == nil}
 		run := func() {
-			saving.Set(true)
-			a.resolveConflict(repo, file, res, "Resolved "+path.Base(file))
+
+			a.resolveConflict(repo, file, res, reload)
 		}
 		if hasConflictMarkers(text) {
 			a.confirmAction("Conflicts remain", "The output still contains conflict markers. Save it as it is and mark the file resolved?", "Save anyway", true, run)
@@ -350,11 +322,11 @@ func (a *app) mergeEditor(repo, file string, v shared.ConflictVersions) {
 		})
 		ui.Row().Style(s.Grow(1), s.Basis(0), s.MinHeight(120), s.Width(s.Fill)).Children(func() {
 			a.mergePane(segments, sideOurs, "A", v.OursLabel, choices, current, setChoice, func() {
-				a.resolveConflict(repo, file, shared.ConflictResolution{Kind: shared.ResolveOurs}, "Resolved "+path.Base(file)+" with A")
+				a.resolveConflict(repo, file, shared.ConflictResolution{Kind: shared.ResolveOurs}, nil)
 			})
 			ui.Box().Style(s.Width(1), s.Height(s.Fill), s.Background(tk.Border))
 			a.mergePane(segments, sideTheirs, "B", v.TheirsLabel, choices, current, setChoice, func() {
-				a.resolveConflict(repo, file, shared.ConflictResolution{Kind: shared.ResolveTheirs}, "Resolved "+path.Base(file)+" with B")
+				a.resolveConflict(repo, file, shared.ConflictResolution{Kind: shared.ResolveTheirs}, nil)
 			})
 		})
 		ui.Column().Style(s.Grow(1), s.Basis(0), s.MinHeight(120), s.Width(s.Fill), s.BorderWidth(1, 0, 0, 0), s.BorderColor(tk.BorderStrong)).Children(func() {
@@ -382,7 +354,7 @@ func (a *app) mergeEditor(repo, file string, v shared.ConflictVersions) {
 					}
 					return "LF"
 				}).Style(s.Font(fontMono), s.FontSize(fsXS), s.TextColor(tk.Text3))
-				ui.PrimaryButton("Save and mark resolved").Tooltip("Save the output to " + path.Base(file) + " and stage it").Disabled(saving.Get).OnClick(save)
+				ui.PrimaryButton("Save and mark resolved").Tooltip("Save the output to " + path.Base(file) + " and stage it").Disabled(saving).OnClick(save)
 			})
 			ui.TextArea(output).Label("Merged output").Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0), s.Font(fontMono), s.FontSize(fsSM), s.Padding(8, 12), s.Background(tk.BgInput))
 		})
