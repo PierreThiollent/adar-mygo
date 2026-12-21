@@ -81,7 +81,11 @@ Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
   zoom par paliers, raccourcis dans les infobulles de la barre d'outils. Viennent avec leur fonctionnalité : les
   fichiers dans la palette et Files (9), les commandes et le menu Terminal (8), « Open group » (groupes d'onglets).
   À vérifier par l'utilisateur sur le Mac : la barre de menus (libellés, raccourcis, ⌘Z de Edit contre l'Undo git)
-- [ ] 8. Terminaux (plugin `terminal`), agents et activité, rappels
+- [ ] 8. Terminaux (plugin `terminal`), agents et activité, rappels — en cours : vues Graph / Both / Terminal
+  (`terminalview.go`, `terminals.go` : vue du plugin reliée au PTY du backend par `termConn`, onglets, panneaux
+  divisés, zoom, choix du shell ou d'un lanceur, ⌘E, ⌘T, ⌘D) ; reste : renommer et déplacer les onglets, glisser
+  les panneaux, chercher dans un terminal, liens de fichiers, accents, notifications et activité des agents,
+  rappels, page Terminal des réglages, vue de groupe ; à vérifier sur le Mac : la police du terminal
 - [ ] 9. Éditeur de fichiers, brouillons, aperçu Markdown — en cours : vue Files (`filesview.go` : arbre des fichiers
   trouvés par nom avec leurs changements, éditeur de MyGo, Save ⌘S, fichier suivi sur disque, barre d'état ;
   bouton Files de la barre d'outils, ⌘⇧E), documents ouverts (`editordocs.go`), lecteur Markdown
