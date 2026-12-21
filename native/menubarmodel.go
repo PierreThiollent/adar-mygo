@@ -46,8 +46,35 @@ func menuGroupOf(settings shared.AppSettings, repo string) *menuGroup {
 
 // incomingSHAs finds loaded commits reachable only from upstream.
 func incomingSHAs(commits []shared.Commit, head, upstream string) map[string]struct{} {
-	// not ported
-	return nil
+	if upstream == "" || upstream == head {
+		return map[string]struct{}{}
+	}
+	parents := make(map[string][]string, len(commits))
+	for _, c := range commits {
+		parents[c.SHA] = c.Parents
+	}
+	reachable := func(start string) map[string]struct{} {
+		seen := make(map[string]struct{})
+		stack := []string{start}
+		for len(stack) > 0 {
+			last := len(stack) - 1
+			sha := stack[last]
+			stack = stack[:last]
+			if _, visited := seen[sha]; visited {
+				continue
+			}
+			if previous, loaded := parents[sha]; loaded {
+				seen[sha] = struct{}{}
+				stack = append(stack, previous...)
+			}
+		}
+		return seen
+	}
+	incoming := reachable(upstream)
+	for sha := range reachable(head) {
+		delete(incoming, sha)
+	}
+	return incoming
 }
 
 // badgesOf summarises the working tree for the project row.
