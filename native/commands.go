@@ -70,7 +70,7 @@ func (a *app) commands() []command {
 		{id: "clone-repo", label: "Clone Repository…", group: groupApp, shortcut: "Mod+Shift+N", run: func() { a.cloneOpen.Set(true) }},
 		{id: "init-repo", label: "Init Repository…", group: groupApp, shortcut: "Mod+Alt+N", run: func() { a.initOpen.Set(true) }},
 		{id: "close-tab", label: "Close Tab", group: groupApp, shortcut: "Mod+W", when: hasRepo, run: withRepo(a.closeTab)},
-		{id: "new-draft", label: "New Draft", group: groupApp, shortcut: "Mod+N", when: never, run: func() {}},
+		{id: "new-draft", label: "New Draft", group: groupApp, shortcut: "Mod+N", when: hasRepo, run: withRepo(a.newDraft)},
 		{id: "open-file", label: "Open File…", group: groupApp, run: a.openFileDialog},
 		{id: "open-markdown", label: "Open Markdown File…", group: groupApp, run: a.openMarkdownDialog},
 		{id: "next-tab", label: "Next Tab", group: groupApp, shortcut: "Ctrl+Tab", run: func() { a.stepTab(1) }},

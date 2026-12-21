@@ -71,8 +71,10 @@ type app struct {
 	// nativeMenu says the app's menu bar holds the commands, and takes their shortcuts.
 	nativeMenu bool
 	// docs are the files open to edit, by full path; docsRev changes with them.
-	docs    map[string]*editorDoc
-	docsRev *ui.Signal[int]
+	fileDrafts editorDrafts
+	draftAfter func(time.Duration, func()) func()
+	docs       map[string]*editorDoc
+	docsRev    *ui.Signal[int]
 	// filesOpen is the file each repository's Files view shows ("" for none yet), while it shows; lastFile the one
 	// it was on when it closed.
 	filesOpen *ui.Signal[map[string]string]
@@ -240,6 +242,7 @@ func newApp(b *backend.Backend) *app {
 		fileViews:         ui.NewSignalFunc(map[string]*fileView{}, deepEqual[map[string]*fileView]),
 		store:             &fileStorage{},
 		paletteOpen:       ui.NewSignal(false),
+		fileDrafts:        editorDrafts{backend: b, repos: map[string][]shared.DraftInfo{}, pending: map[string]*draftLoad{}, tidied: map[string]bool{}},
 		docs:              map[string]*editorDoc{},
 		docsRev:           ui.NewSignal(0),
 		filesOpen:         ui.NewSignalFunc(map[string]string{}, maps.Equal[map[string]string]),

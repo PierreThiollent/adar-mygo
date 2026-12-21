@@ -37,6 +37,10 @@ func (a *app) toggleFiles(repo string) {
 		a.closeFiles(repo)
 		return
 	}
+	if path, ok := strings.CutPrefix(a.lastFile[repo], "draft:"); ok && a.fileDrafts.isDraft(repo, path) {
+		a.editDraft(repo, path)
+		return
+	}
 	a.editFile(repo, a.lastFile[repo])
 }
 
@@ -61,7 +65,11 @@ func (a *app) filesView(repo, file string) {
 				a.noFileChosen(repo)
 				return
 			}
-			a.editorPane(absPath(repo, file), func() { a.closeFiles(repo) })
+			key := absPath(repo, file)
+			if p, ok := strings.CutPrefix(file, "draft:"); ok && a.fileDrafts.isDraft(repo, p) {
+				key = p
+			}
+			a.editorPane(key, func() { a.closeFiles(repo) })
 		}).Collapsed(a.treeHidden.Get).Reset(250).Limits(ui.SplitLimits{FirstMin: 160, FirstMax: 520, SecondMin: 320}).
 			Style(s.Grow(1), s.Height(s.Fill), s.Width(s.Fill))
 		ui.Shortcut(0, ui.KeyEscape, func() { a.closeFiles(repo) })
@@ -328,6 +336,9 @@ func (a *app) editorPane(key string, onClose func()) {
 		if stopped {
 			return
 		}
+		if d.draft {
+			a.keepSoon(d)
+		}
 		if m := d.state.Buffer.Modified(); m != d.dirty {
 			d.dirty = m
 			a.docsChanged()
@@ -344,7 +355,19 @@ func (a *app) editorPane(key string, onClose func()) {
 		c.After(1500*time.Millisecond, look)
 	}
 	c.After(1500*time.Millisecond, look)
-	ui.OnCleanup(func() { stopped = true })
+	ui.OnCleanup(func() {
+		stopped = true
+		if d.draft && a.docs[key] == d && d.phase == docReady && !d.state.ReadOnly {
+			a.keepDraft(key, nil)
+		}
+	})
+	save := func() {
+		if d.draft {
+			a.saveDraftAs(d.draftRepo, key)
+		} else {
+			a.saveDoc(key)
+		}
+	}
 	rev := a.docsRev.Get
 	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Background(tk.Bg0)).Children(func() {
 		ui.Row().Style(edBar).Children(func() {
@@ -393,7 +416,7 @@ func (a *app) editorPane(key string, onClose func()) {
 					return
 				}
 				putBack := d.version == "" && d.disk == diskSame
-				canSave := d.disk == diskSame && (d.dirty || putBack) && !d.saving
+				canSave := d.disk == diskSame && (d.draft || d.dirty || putBack) && !d.saving
 				label := "Save"
 				if putBack {
 					label = "Save again"
@@ -402,7 +425,7 @@ func (a *app) editorPane(key string, onClose func()) {
 				if canSave {
 					look = s.Of(diffAct)
 				}
-				ui.ButtonBase().Style(look, s.Disabled(s.Opacity(0.45), s.Cursor(s.CursorDefault))).Label(label).Tooltip("Save (" + shortcutLabel("Mod+S") + ")").Disabled(!canSave).OnClick(func() { a.saveDoc(key) }).Children(func() {
+				ui.ButtonBase().Style(look, s.Disabled(s.Opacity(0.45), s.Cursor(s.CursorDefault))).Label(label).Tooltip("Save (" + shortcutLabel("Mod+S") + ")").Disabled(!canSave).OnClick(save).Children(func() {
 					if d.saving {
 						ui.Spinner().Style(s.Width(13), s.Height(13))
 					} else {
@@ -454,7 +477,7 @@ func (a *app) editorPane(key string, onClose func()) {
 			default:
 				ui.Untrack(func() struct{} {
 					editor.View(d.state).Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0))
-					ui.Shortcut(ui.Cmd, ui.KeyS, func() { a.saveDoc(key) })
+					ui.Shortcut(ui.Cmd, ui.KeyS, save)
 					return struct{}{}
 				})
 				a.editorStatus(d)

@@ -42,7 +42,13 @@ const utf8BOM = "\xef\xbb\xbf"
 // editorDoc is a file open to edit.
 type editorDoc struct {
 	// key is its full path, as it was asked for: what names it.
-	key string
+	key          string
+	draft        bool
+	draftRepo    string
+	title        string
+	draftVersion uint64
+	cancelKeep   func()
+	afterKeep    []func(bool)
 	// repo is the repository whose Files view edits it, "" for a file on its own (the sheet).
 	repo  string
 	name  string
@@ -105,6 +111,9 @@ func (a *app) takeDisk(d *editorDoc, file *shared.TextFile) {
 	d.state.Buffer.Reset(file.Text)
 	d.state.ReadOnly = d.readOnly != ""
 	d.disk, d.dirty = diskSame, false
+	if d.draft {
+		a.nameDraft(d)
+	}
 }
 
 // textOf is a file's text as it is written: its own line endings and byte order mark.
@@ -150,18 +159,21 @@ func (a *app) saveDoc(key string) {
 				d.state.Buffer.MarkSaved()
 			}
 			d.dirty = d.state.Buffer.Modified()
-			if d.repo != "" {
+			if d.repo != "" && !d.draft {
 				a.loadStatus(d.repo)
 			}
 		}
 		a.docsChanged()
+		if d.draft {
+			a.finishKeep(d, err == nil)
+		}
 	})
 }
 
 // checkDisk looks at a file on disk: unchanged text follows what something else wrote; changed text is warned of.
 func (a *app) checkDisk(key string) {
 	d := a.docs[key]
-	if d == nil || d.phase != docReady || d.saving || d.disk != diskSame {
+	if d == nil || d.draft || d.phase != docReady || d.saving || d.disk != diskSame {
 		return
 	}
 	var file *shared.TextFile
@@ -238,7 +250,7 @@ func (a *app) unsavedDocs(repo string) []*editorDoc {
 	keys := slices.Sorted(maps.Keys(a.docs))
 	var out []*editorDoc
 	for _, k := range keys {
-		if d := a.docs[k]; d.state.Buffer.Modified() && (repo == "" || d.repo == repo) {
+		if d := a.docs[k]; !d.draft && d.state.Buffer.Modified() && (repo == "" || d.repo == repo) {
 			out = append(out, d)
 		}
 	}
