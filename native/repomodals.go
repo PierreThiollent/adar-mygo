@@ -117,7 +117,7 @@ func (a *app) initDialog() {
 			}, func() {
 				busy.Set(false)
 				if err != nil {
-					a.toast(shared.DescribeError(err))
+					a.toastError(err)
 					return
 				}
 				a.initOpen.Set(false)
@@ -182,7 +182,7 @@ func (a *app) cloneDialog() {
 			}, func() {
 				cloning.Set(false)
 				if err != nil {
-					a.toast(shared.DescribeError(err))
+					a.toastError(err)
 					return
 				}
 				a.cloneOpen.Set(false)

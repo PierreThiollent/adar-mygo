@@ -38,6 +38,7 @@ func (a *app) view() {
 		})
 		a.statusBar()
 	})
+	a.toastViewport()
 	a.trustDialog()
 	a.settingsDialog(a.settingsOpen)
 	a.initDialog()

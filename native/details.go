@@ -52,7 +52,7 @@ func (a *app) loadDetails(repo, sha string) {
 	)
 	a.run(func() { d, err = a.b.CommitDetails(repo, sha) }, func() {
 		if err != nil {
-			a.toast(shared.DescribeError(err))
+			a.toastError(err)
 			return
 		}
 		m := maps.Clone(a.details.Peek())
@@ -131,7 +131,7 @@ func (a *app) commitPanel(repo, sha string) {
 		ui.ButtonBase().Label("Copy full commit SHA").Tooltip("Copy full commit SHA").Style(s.Width(22), s.Height(22), s.Align(s.Center), s.Justify(s.Center), s.Radius(radiusSM), s.TextColor(tk.Text2), s.Hover(s.Background(tk.Bg3))).
 			OnClick(func() {
 				a.CopyText(c.SHA, "Copied commit SHA")
-				a.toast("Commit SHA copied")
+				a.toastSuccess("Commit SHA copied")
 			}).Children(func() { ui.Icon(icon("copy")).Style(s.Width(13), s.Height(13)) })
 		ui.Box().Style(s.Grow(1))
 		switch len(c.Parents) {

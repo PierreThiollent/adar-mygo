@@ -223,7 +223,7 @@ func (a *app) onCredentialRequest(ev shared.AdarEvent) {
 func (a *app) answerCredential(id string, value *string) {
 	if err := a.b.AnswerCredentialRequest(id, value); err != nil {
 		// The request may have timed out: say so, without the value.
-		a.toast(shared.DescribeError(err))
+		a.toastError(err)
 	}
 	queue := slices.DeleteFunc(slices.Clone(a.credentials.Peek()), func(e shared.AdarEvent) bool { return e.ID == id })
 	a.credentials.Set(queue)

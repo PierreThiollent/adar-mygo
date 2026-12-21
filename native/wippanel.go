@@ -300,13 +300,13 @@ func (a *app) composer(repo string, lists ui.Reader[[3][]shared.FileChange]) {
 			case busy.Peek():
 				return
 			case conflicted > 0:
-				a.toast(fmt.Sprintf("Resolve %d conflicted file%s before committing", conflicted, plural(conflicted)))
+				a.toastWarning(fmt.Sprintf("Resolve %d conflicted file%s before committing", conflicted, plural(conflicted)))
 				return
 			case summary.Peek() == "":
-				a.toast("Enter a commit summary first")
+				a.toastWarning("Enter a commit summary first")
 				return
 			case !stageAll && staged == 0 && !amend.Peek():
-				a.toast("Stage files to commit them")
+				a.toastWarning("Stage files to commit them")
 				return
 			case stageAll && unstaged == 0 && staged == 0 && !amend.Peek():
 				return
@@ -328,7 +328,7 @@ func (a *app) composer(repo string, lists ui.Reader[[3][]shared.FileChange]) {
 			}, func() {
 				busy.Set(false)
 				if err != nil {
-					a.toast(shared.DescribeError(err))
+					a.toastError(err)
 					return
 				}
 				a.recordCommit(repo, sha, opts, before)

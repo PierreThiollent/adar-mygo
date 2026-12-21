@@ -73,10 +73,10 @@ func (a *app) resolveConflict(repo, file string, res shared.ConflictResolution, 
 	var err error
 	a.run(func() { err = a.b.ResolveConflict(repo, file, res) }, func() {
 		if err != nil {
-			a.toast(shared.DescribeError(err))
+			a.toastError(err)
 			return
 		}
-		a.toast(done)
+		a.toastSuccess(done)
 		a.afterResolve(repo, file, order)
 	})
 }

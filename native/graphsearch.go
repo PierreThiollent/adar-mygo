@@ -133,7 +133,7 @@ func (a *app) runSearch(g *graphSearch) {
 		g.loading.Set(false)
 		if err != nil {
 			g.results.Set(nil)
-			a.toast(shared.DescribeError(err))
+			a.toastError(err)
 			return
 		}
 		shas := make([]string, len(page.Commits))

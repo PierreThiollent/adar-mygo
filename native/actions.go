@@ -85,7 +85,7 @@ func (a *app) CopyText(text, message string) {
 	if a.window != nil {
 		a.window.Clipboard().SetText(text)
 	}
-	a.toast(message)
+	a.toastSuccess(message)
 }
 
 // SetRefsHidden hides refs from the graph, or shows them again.
@@ -171,7 +171,7 @@ func (a *app) changeIndex(repo string, change func() error) {
 	var err error
 	a.run(func() { err = change() }, func() {
 		if err != nil {
-			a.toast(shared.DescribeError(err))
+			a.toastError(err)
 		}
 		a.loadStatus(repo, func() { a.followDiff(repo) })
 	})
@@ -182,7 +182,7 @@ func (a *app) SetKept(repo, name string, kept bool) {
 	var err error
 	a.run(func() { err = a.b.KeepBranch(repo, name, kept) }, func() {
 		if err != nil {
-			a.toast(shared.DescribeError(err))
+			a.toastError(err)
 			return
 		}
 		a.refresh(repo)
@@ -195,9 +195,9 @@ func (a *app) act(repo, success string, change func() error) {
 	var err error
 	a.run(func() { err = change() }, func() {
 		if err != nil {
-			a.toast(shared.DescribeError(err))
+			a.toastError(err)
 		} else if success != "" {
-			a.toast(success)
+			a.toastSuccess(success)
 		}
 		a.refresh(repo)
 		a.loadRefs(repo)
@@ -288,13 +288,13 @@ func (a *app) DeleteBranch(repo string, ref shared.Ref) {
 		var err error
 		a.run(func() { err = a.b.DeleteBranch(repo, ref.Name, shared.ForceOptions{}) }, func() {
 			if err == nil {
-				a.toast("Deleted branch " + ref.Name)
+				a.toastSuccess("Deleted branch " + ref.Name)
 				a.loadRefs(repo)
 				a.recordDelete(repo, ref)
 				return
 			}
 			if !strings.Contains(strings.ToLower(shared.DescribeError(err)+errorDetail(err)), "not fully merged") {
-				a.toast(shared.DescribeError(err))
+				a.toastError(err)
 				return
 			}
 			a.confirmAction(ref.Name+" is not fully merged", "Deleting it may lose commits that are not on any other branch. Delete anyway?", "Force delete", true, func() {
@@ -315,7 +315,7 @@ func (a *app) DeleteBranch(repo string, ref shared.Ref) {
 		}
 	}
 	if len(others) == 0 {
-		a.toast(ref.Name + " is the only local branch. Create another branch to delete it.")
+		a.toastWarning(ref.Name + " is the only local branch. Create another branch to delete it.")
 		return
 	}
 	q := &question{title: "Delete branch " + ref.Name + "?", message: strings.TrimSpace(ref.Name + " is checked out, so Adar checks out another branch before deleting it. " + note), choices: others, choiceLabel: "Check out", confirm: "Check out and delete", danger: true}
@@ -326,7 +326,7 @@ func (a *app) DeleteBranch(repo string, ref shared.Ref) {
 		var err error
 		a.run(func() { err = a.b.Checkout(repo, target, shared.ForceOptions{}) }, func() {
 			if err != nil {
-				a.toast(shared.DescribeError(err))
+				a.toastError(err)
 				return
 			}
 			remove()
@@ -341,10 +341,10 @@ func (a *app) actRecorded(repo, success string, change func() error, label strin
 	a.run(func() { err = change() }, func() {
 		a.refresh(repo)
 		if err != nil {
-			a.toast(shared.DescribeError(err))
+			a.toastError(err)
 			return
 		}
-		a.toast(success)
+		a.toastSuccess(success)
 		a.pushHistory(repo, label, undo, redo)
 	})
 }
@@ -472,7 +472,7 @@ func (a *app) DeleteTag(repo string, ref shared.Ref) {
 func (a *app) PushTag(repo, name string) {
 	remote := a.defaultRemote(repo)
 	if remote == "" {
-		a.toast("This repository has no remote")
+		a.toastWarning("This repository has no remote")
 		return
 	}
 	a.act(repo, "Pushed tag "+name+" to "+remote, func() error { return a.b.PushTag(repo, remote, name) })

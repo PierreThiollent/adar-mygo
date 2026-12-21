@@ -28,7 +28,7 @@ func (a *app) operationDone(repo string, res shared.OperationResult, success str
 	switch {
 	case res.OK:
 		if success != "" {
-			a.toast(success)
+			a.toastSuccess(success)
 		}
 		return true
 	case len(res.Conflicts) > 0:
@@ -36,13 +36,14 @@ func (a *app) operationDone(repo string, res shared.OperationResult, success str
 		if label == "" {
 			label = "Operation"
 		}
-		a.toast(fmt.Sprintf("%s stopped with %d conflicted file%s", label, len(res.Conflicts), plural(len(res.Conflicts))))
+		first := res.Conflicts[0]
+		a.notify(toastWarning, fmt.Sprintf("%s stopped with %d conflicted file%s", label, len(res.Conflicts), plural(len(res.Conflicts))), toastOpts{action: "Resolve conflicts", onAction: func() { a.OpenConflict(repo, first) }})
 		a.selectRow(repo, selection{Kind: selectWip})
 	case res.State == shared.RepoOperationStateRebase || res.State == shared.RepoOperationStateRebaseInteractive:
 		a.toast(cmpOr(res.Message, "Rebase paused. Make your changes, then Continue."))
 		a.selectRow(repo, selection{Kind: selectWip})
 	default:
-		a.toast(cmpOr(summarizeOutput(res.Message), "Operation failed"))
+		a.notify(toastError, cmpOr(summarizeOutput(res.Message), "Operation failed"), toastOpts{detail: strings.TrimSpace(res.Message)})
 	}
 	return false
 }
@@ -74,10 +75,10 @@ func (a *app) pull(repo string, mode shared.PullMode) {
 	cur := currentBranch(&refs)
 	switch {
 	case cur == nil:
-		a.toast("Cannot pull: HEAD is detached")
+		a.toastWarning("Cannot pull: HEAD is detached")
 		return
 	case cur.Upstream == "":
-		a.toast(cur.Name + " has no upstream branch: set one from its menu")
+		a.toastWarning(cur.Name + " has no upstream branch: set one from its menu")
 		return
 	}
 	name, upstream := cur.Name, cur.Upstream
@@ -90,7 +91,7 @@ func (a *app) pull(repo string, mode shared.PullMode) {
 		a.refresh(repo)
 		a.loadRefs(repo)
 		if err != nil {
-			a.toast(shared.DescribeError(err))
+			a.toastError(err)
 			return
 		}
 		if mode == shared.PullFFOnly && !res.OK && len(res.Conflicts) == 0 && divergedMessage.MatchString(res.Message) {
@@ -127,7 +128,7 @@ func (a *app) Push(repo, branch string) {
 		}
 	}
 	if len(remotes) == 0 {
-		a.toast("This repository has no remotes")
+		a.toastWarning("This repository has no remotes")
 		return
 	}
 	refs := a.refs.Peek()[repo]
@@ -137,7 +138,7 @@ func (a *app) Push(repo, branch string) {
 		}
 	}
 	if branch == "" {
-		a.toast("Cannot push: HEAD is detached")
+		a.toastWarning("Cannot push: HEAD is detached")
 		return
 	}
 	var ref shared.Ref
@@ -184,14 +185,14 @@ func (a *app) push(repo, branch string, opts shared.PushOptions, dest string) {
 		a.loadRefs(repo)
 		switch {
 		case err == nil:
-			a.toast("Pushed " + branch + " to " + dest)
+			a.toastSuccess("Pushed " + branch + " to " + dest)
 		case opts.Force == shared.ForcePushWithLease && leaseRefusedRe.MatchString(shared.DescribeError(err)+errorDetail(err)):
 			a.confirmAction("Someone else pushed to this branch", "The remote has commits that your local "+branch+" never contained. Overwriting removes them from the remote for everyone. Pull and review them first unless you are sure.", "Overwrite remote commits", true, func() {
 				opts.Force = shared.ForcePushForce
 				a.push(repo, branch, opts, dest)
 			})
 		default:
-			a.toast(shared.DescribeError(err))
+			a.toastError(err)
 		}
 	})
 }
@@ -221,9 +222,9 @@ func (a *app) fetch(repo string, opts shared.FetchOptions, success string, quiet
 		switch {
 		case quiet:
 		case err != nil:
-			a.toast(shared.DescribeError(err))
+			a.toastError(err)
 		default:
-			a.toast(success)
+			a.toastSuccess(success)
 		}
 		a.loadRefs(repo)
 	})

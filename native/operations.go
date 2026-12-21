@@ -120,15 +120,15 @@ func (a *app) stepHistory(repo string, redo bool) {
 			h.mu.Lock()
 			h.undoStack, h.redoStack = nil, nil
 			h.mu.Unlock()
-			a.toast("The repository changed since " + label + ", so it can no longer be undone safely. Undo history cleared.")
+			a.toastWarning("The repository changed since " + label + ", so it can no longer be undone safely. Undo history cleared.")
 		case err != nil:
 			if codeOfErr(err) != shared.CodeCancelled {
-				a.toast(shared.DescribeError(err))
+				a.toastError(err)
 			}
 		case ok && redo:
-			a.toast("Redid: " + label)
+			a.toastSuccess("Redid: " + label)
 		case ok:
-			a.toast("Undid: " + label)
+			a.toastSuccess("Undid: " + label)
 		}
 	})
 }
@@ -153,7 +153,7 @@ func (a *app) runOperation(repo, success string, op func() (shared.OperationResu
 		a.refresh(repo)
 		if err != nil {
 			if codeOfErr(err) != shared.CodeCancelled {
-				a.toast(shared.DescribeError(err))
+				a.toastError(err)
 			}
 			return
 		}
@@ -254,10 +254,10 @@ func (a *app) stash(repo, message string) {
 	}, func() {
 		a.refresh(repo)
 		if err != nil {
-			a.toast(shared.DescribeError(err))
+			a.toastError(err)
 			return
 		}
-		a.toast("Changes stashed")
+		a.toastSuccess("Changes stashed")
 		// Undo pops the stash this made, even when others were added since.
 		a.pushHistory(repo, "Stash", func() error {
 			refs, err := a.b.Refs(repo)
@@ -286,7 +286,7 @@ func (a *app) stash(repo, message string) {
 // PopStash applies a stash and deletes it, putting back what was staged.
 func (a *app) PopStash(repo string, index int) {
 	if len(a.refs.Peek()[repo].Stashes) == 0 {
-		a.toast("No stashes to pop")
+		a.toastWarning("No stashes to pop")
 		return
 	}
 	a.runOperation(repo, fmt.Sprintf("Popped stash@{%d}", index), func() (shared.OperationResult, error) {
@@ -463,12 +463,12 @@ func (a *app) rewordDialog() {
 		var err error
 		a.run(func() { loaded, err = a.b.RewordInfo(t.repo, t.sha) }, func() {
 			if err != nil {
-				a.toast(shared.DescribeError(err))
+				a.toastError(err)
 				a.rewordFor.Set(nil)
 				return
 			}
 			if !loaded.Editable {
-				a.toast(cmpOr(derefString(loaded.Reason), "This commit cannot be edited"))
+				a.toastWarning(cmpOr(derefString(loaded.Reason), "This commit cannot be edited"))
 				a.rewordFor.Set(nil)
 				return
 			}
@@ -542,7 +542,7 @@ func (a *app) reword(repo, sha, msg string, info shared.RewordInfo) {
 		a.refresh(repo)
 		switch {
 		case err != nil:
-			a.toast(shared.DescribeError(err))
+			a.toastError(err)
 			return
 		case !res.OK || res.NewSHA == nil:
 			a.operationDone(repo, res.OperationResult, "")
@@ -554,9 +554,10 @@ func (a *app) reword(repo, sha, msg string, info shared.RewordInfo) {
 		newSHA := *res.NewSHA
 		a.selectRow(repo, selection{Kind: selectCommit, SHA: newSHA})
 		if info.Upstream != nil && info.Branch != nil {
-			a.toast("Message updated. " + *info.Branch + " now differs from " + *info.Upstream + ": force push it (with lease) from its menu.")
+			branch := *info.Branch
+			a.notify(toastSuccess, "Message updated. "+branch+" now differs from "+*info.Upstream+".", toastOpts{sticky: true, action: "Force push " + branch, onAction: func() { a.forcePush(repo, branch) }})
 		} else {
-			a.toast("Commit message updated")
+			a.toastSuccess("Commit message updated")
 		}
 		if res.PreviousHead == nil {
 			return
@@ -652,4 +653,15 @@ func (a *app) watchMergeMessage(repo string) {
 			a.drafts.Set(m)
 		})
 	})
+}
+
+// forcePush force pushes a branch to its upstream, refused when someone else pushed meanwhile (with lease).
+func (a *app) forcePush(repo, branch string) {
+	upstream := ""
+	for _, b := range a.refs.Peek()[repo].Branches {
+		if b.Name == branch {
+			upstream = b.Upstream
+		}
+	}
+	a.push(repo, branch, shared.PushOptions{Branch: branch, Force: shared.ForcePushWithLease}, cmpOr(upstream, branch))
 }

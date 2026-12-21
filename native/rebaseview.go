@@ -30,7 +30,7 @@ var shaLikeRe = regexp.MustCompile(`^[0-9a-fA-F]{7,40}$`)
 // StartInteractiveRebase opens the interactive rebase editor from base ("ROOT" for every commit).
 func (a *app) StartInteractiveRebase(repo, base string) {
 	if a.isDirty(repo) {
-		a.toast("Commit or stash your changes before an interactive rebase.")
+		a.toastWarning("Commit or stash your changes before an interactive rebase.")
 		return
 	}
 	m := maps.Clone(a.rebaseOpen.Peek())
@@ -177,7 +177,7 @@ func (a *app) rebaseEditor(repo, base string, l rebaseLoad) {
 			return
 		}
 		if why := blocked(); why != "" {
-			a.toast(why)
+			a.toastWarning(why)
 			return
 		}
 		todo := buildTodo(entries.Peek())

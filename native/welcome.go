@@ -82,7 +82,7 @@ func (a *app) welcomeIntro() {
 		id := a.identity.Get()
 		return id != nil && (id.Scope == shared.ScopeNone || strings.TrimSpace(id.Name) == "" || strings.TrimSpace(id.Email) == "")
 	}, func() {
-		a.warningCard("user-round", "Your Git identity is not set", "Commits need a name and email. Set a global identity used by all repositories.", "Set identity…", func() { a.toast("The identity dialog comes with feature 3") })
+		a.warningCard("user-round", "Your Git identity is not set", "Commits need a name and email. Set a global identity used by all repositories.", "Set identity…", func() { global := ""; a.identityOpen.Set(&global) })
 	})
 }
 
@@ -209,7 +209,7 @@ func (a *app) openRepoDialog() {
 	var err error
 	a.run(func() { path, err = a.b.PickDirectory(shared.PickDirectoryOptions{Title: "Open a repository"}) }, func() {
 		if err != nil {
-			a.toast(shared.DescribeError(err))
+			a.toastError(err)
 			return
 		}
 		if path != "" {

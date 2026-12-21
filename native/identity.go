@@ -55,7 +55,7 @@ func (a *app) identityDialog(open *ui.Signal[*string]) {
 		var err error
 		a.run(func() { id, err = a.b.Identity(*repo) }, func() {
 			if err != nil {
-				a.toast(shared.DescribeError(err))
+				a.toastError(err)
 				close()
 				return
 			}
@@ -76,13 +76,13 @@ func (a *app) identityDialog(open *ui.Signal[*string]) {
 			var err error
 			a.run(func() { err = a.b.SetIdentity(*repo, n, e, scope) }, func() {
 				if err != nil {
-					a.toast(shared.DescribeError(err))
+					a.toastError(err)
 					return
 				}
 				if scope == shared.ScopeLocal {
-					a.toast("Identity set for " + folderName(*repo))
+					a.toastSuccess("Identity set for " + folderName(*repo))
 				} else {
-					a.toast("Global Git identity saved")
+					a.toastSuccess("Global Git identity saved")
 				}
 				a.identity.Set(&shared.Identity{Name: n, Email: e, Scope: scope})
 				close()

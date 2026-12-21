@@ -181,7 +181,7 @@ func (a *app) showInFolder(path string) {
 	var err error
 	a.run(func() { err = a.b.ShowInFolder(path) }, func() {
 		if err != nil {
-			a.toast(shared.DescribeError(err))
+			a.toastError(err)
 		}
 	})
 }

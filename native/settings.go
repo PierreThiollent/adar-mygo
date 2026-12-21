@@ -51,7 +51,7 @@ func (a *app) update(patch map[string]any) {
 	if st, err := a.b.UpdateSettings(patch); err == nil {
 		a.settings.Set(st)
 	} else {
-		a.toast(shared.DescribeError(err))
+		a.toastError(err)
 	}
 }
 

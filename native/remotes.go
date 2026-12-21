@@ -92,11 +92,11 @@ func (a *app) remotesDialog() {
 				a.fetching[repo] = false
 				working.Set("")
 				if err != nil {
-					a.toast(shared.DescribeError(err))
+					a.toastError(err)
 					return
 				}
 				a.markFetched(repo)
-				a.toast("Fetched " + name)
+				a.toastSuccess("Fetched " + name)
 				a.loadRefs(repo)
 			})
 		}
@@ -217,12 +217,12 @@ func (a *app) addRemoteDialog() {
 				a.refresh(repo)
 				switch {
 				case err != nil:
-					a.toast(shared.DescribeError(err))
+					a.toastError(err)
 				case then:
 					a.markFetched(repo)
-					a.toast("Added and fetched " + n)
+					a.toastSuccess("Added and fetched " + n)
 				default:
-					a.toast("Added remote " + n)
+					a.toastSuccess("Added remote " + n)
 				}
 			})
 		}

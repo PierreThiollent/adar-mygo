@@ -247,7 +247,7 @@ func (a *app) openRepo(path string) {
 			return
 		}
 		if err != nil {
-			a.toast(shared.DescribeError(err))
+			a.toastError(err)
 			return
 		}
 		a.showTab(info)
@@ -265,7 +265,7 @@ func (a *app) trustAndOpen() {
 	var err error
 	a.run(func() { err = a.b.TrustRepo(u.Path) }, func() {
 		if err != nil {
-			a.toast(shared.DescribeError(err))
+			a.toastError(err)
 			return
 		}
 		a.openRepo(u.Path)
@@ -308,7 +308,7 @@ func (a *app) closeTab(path string) {
 // removeRecent forgets a recent repository.
 func (a *app) removeRecent(path string) {
 	if err := a.b.RemoveRecentRepo(path); err != nil {
-		a.toast(shared.DescribeError(err))
+		a.toastError(err)
 	}
 	a.refreshRecent()
 }
@@ -322,13 +322,6 @@ func (a *app) activeTab() (openTab, bool) {
 		}
 	}
 	return openTab{}, false
-}
-
-// toast shows a message at the bottom of the window.
-func (a *app) toast(message string) {
-	if a.window != nil {
-		a.window.Toast(message)
-	}
 }
 
 // repoName is the name a repository shows under.
@@ -401,7 +394,7 @@ func (a *app) checkout(path, ref string) {
 	var err error
 	a.run(func() { err = a.b.Checkout(path, ref, shared.ForceOptions{}) }, func() {
 		if err != nil {
-			a.toast(shared.DescribeError(err))
+			a.toastError(err)
 			return
 		}
 		a.refresh(path)

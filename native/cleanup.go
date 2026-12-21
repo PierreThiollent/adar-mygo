@@ -439,7 +439,7 @@ func (a *app) cleanUp(repo string, plan branchCleanup, chosen []cleanupItem) {
 		case plan.remoteName != "" && slices.ContainsFunc(refs.Remotes, func(r shared.Ref) bool { return r.Name == plan.remoteName+"/"+plan.base }):
 			switchTo = plan.remoteName + "/" + plan.base
 		default:
-			a.toast("Nothing was deleted: Adar could not switch to " + plan.base)
+			a.toastWarning("Nothing was deleted: Adar could not switch to " + plan.base)
 			return
 		}
 	}
@@ -477,7 +477,7 @@ func (a *app) cleanUp(repo string, plan branchCleanup, chosen []cleanupItem) {
 	}, func() {
 		a.refresh(repo)
 		if switchErr != nil {
-			a.toast("Nothing was deleted: Adar could not switch to " + plan.base + ": " + shared.DescribeError(switchErr))
+			a.toastWarning("Nothing was deleted: Adar could not switch to " + plan.base + ": " + shared.DescribeError(switchErr))
 			return
 		}
 		summary := cleanupSummary(deleted, onRemote, plan.remoteName)
@@ -491,7 +491,7 @@ func (a *app) cleanUp(repo string, plan branchCleanup, chosen []cleanupItem) {
 		if pullErr != nil {
 			summary += ". Pulling " + plan.base + " failed: " + shared.DescribeError(pullErr)
 		}
-		a.toast(summary)
+		a.toastSuccess(summary)
 	})
 }
 
