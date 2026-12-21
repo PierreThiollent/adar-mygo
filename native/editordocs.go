@@ -65,6 +65,8 @@ type editorDoc struct {
 	saving   bool
 	// dirty: the text has changes not saved.
 	dirty bool
+	// preview shows a Markdown file as it reads, in place of its text.
+	preview bool
 	// updated is when the text last followed what something else wrote.
 	updated time.Time
 	state   *editor.State

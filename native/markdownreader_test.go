@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -50,6 +51,48 @@ func TestTheMarkdownReader(t *testing.T) {
 		tt.Frame()
 		if a.mdDoc.Peek() != nil {
 			t.Error("the document stays after Escape")
+		}
+	})
+}
+
+func TestTheMarkdownPreviewInFiles(t *testing.T) {
+	t.Run("shows a Markdown file as it reads in place of its text, following what is typed", func(t *testing.T) {
+		repo := realTempDir(t)
+		doc := filepath.Join(repo, "README.md")
+		if err := os.WriteFile(doc, []byte("# Title\n\nSome text.\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"add", "."}, {"-c", "user.name=A", "-c", "user.email=a@x", "commit", "-q", "-m", "first"}} {
+			if _, err := runTestGit(repo, args...); err != nil {
+				t.Fatal(err)
+			}
+		}
+		a, p := newTestApp(t, map[string]string{"trusted.json": `{"version":1,"repos":["` + repo + `"]}`})
+		p.picked = repo
+		tt := ui.NewTester(a.view, 1440, 900)
+		if err := tt.Click("Open a repository"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		a.editFile(repo, "README.md")
+		tt.Frame()
+		if err := tt.Click("Preview"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if a.mdDoc.Peek() != nil {
+			t.Error("the preview opened over the window")
+		}
+		if !tt.HasText("Some text.") || !tt.HasText("Edit") {
+			t.Errorf("no preview in %q", tt.Texts())
+		}
+		d := a.docs[doc]
+		d.state.Buffer.Edit(editorEdit(d.state.Buffer.Len(), "\nTyped later.\n"))
+		tt.Advance(400 * time.Millisecond)
+		tt.Frame()
+		shot(t, tt, "files-preview")
+		if !tt.HasText("Typed later.") {
+			t.Errorf("the preview did not follow the text: %q", tt.Texts())
 		}
 	})
 }

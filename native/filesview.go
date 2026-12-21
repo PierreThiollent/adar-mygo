@@ -407,7 +407,20 @@ func (a *app) editorPane(key string, onClose func()) {
 			ui.Box().Style(s.Grow(1))
 			if shared.IsMarkdownPath(key) {
 				ui.Show(func() bool { rev(); return d.phase == docReady }, func() {
-					ghostAction("eye", "Preview", "Preview: the document as it reads", false, func() { a.openMarkdown(key, "", false) })
+					ui.Dynamic(func() {
+						rev()
+						if d.preview {
+							ghostAction("square-pen", "Edit", "Back to the text", false, func() {
+								d.preview = false
+								a.docsChanged()
+							})
+							return
+						}
+						ghostAction("eye", "Preview", "Preview: the document as it reads, here", false, func() {
+							d.preview = true
+							a.docsChanged()
+						})
+					})
 				})
 			}
 			ui.Dynamic(func() {
@@ -475,6 +488,11 @@ func (a *app) editorPane(key string, onClose func()) {
 					}
 				})
 			default:
+				if d.preview {
+					a.markdownPreview(d)
+					a.editorStatus(d)
+					return
+				}
 				ui.Untrack(func() struct{} {
 					editor.View(d.state).Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0))
 					ui.Shortcut(ui.Cmd, ui.KeyS, save)

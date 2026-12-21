@@ -123,46 +123,7 @@ func (a *app) markdownReader() {
 		c.After(markdownFollowEvery, follow)
 		ui.OnCleanup(func() { stopped = true })
 		var view *markdown.ViewElement
-		opts := &markdown.Options{
-			LoadImage: func(src string) (ui.ImageSource, error) {
-				url, err := a.b.MarkdownImage(path, src)
-				if err != nil || url == "" {
-					return nil, errors.New("no picture to show")
-				}
-				return dataImage(url)
-			},
-			OnLink: func(href string) {
-				if strings.HasPrefix(href, "#") {
-					if view != nil {
-						view.ScrollToAnchor(strings.TrimPrefix(href, "#"))
-					}
-					return
-				}
-				if webLink.MatchString(href) {
-					a.OpenURL(href)
-					return
-				}
-				var link *shared.MarkdownLink
-				var err error
-				a.run(func() { link, err = a.b.MarkdownLink(path, href) }, func() {
-					switch {
-					case err != nil:
-						a.toastError(err)
-					case link == nil:
-						a.toast("Nothing to open at " + href)
-					case !link.Markdown:
-						// Another file is only shown in its folder, never opened.
-						a.showInFolder(link.Path)
-					case link.Path == path:
-						if view != nil {
-							view.ScrollToAnchor(link.Anchor)
-						}
-					default:
-						a.openMarkdown(link.Path, link.Anchor, true)
-					}
-				})
-			},
-		}
+		opts := a.markdownOptions(path, func() *markdown.ViewElement { return view }, func(to, anchor string) { a.openMarkdown(to, anchor, true) })
 		outline := ui.NewSignal(true)
 		name := filepath.Base(path)
 		panel.Label(name).Style(s.Width(1180), s.MaxWidth(s.Fill), s.Height(s.Fill), s.Direction(s.Vertical), s.Padding(0), s.Gap(0), s.Overflow(s.Clip), s.Radius(10), s.BorderWidth(1), s.BorderColor(tk.BorderStrong), s.Background(tk.Bg1))
@@ -290,4 +251,91 @@ func (a *app) editAnyFile(path string) {
 	}
 	a.openDoc(path, "")
 	a.sheet.Set(path)
+}
+
+// markdownOptions are how a document at path shows: its pictures read by the backend, its links followed (a heading
+// of its own, the web, another document through follow, any other file shown in its folder).
+func (a *app) markdownOptions(path string, view func() *markdown.ViewElement, follow func(path, anchor string)) *markdown.Options {
+	return &markdown.Options{
+		LoadImage: func(src string) (ui.ImageSource, error) {
+			url, err := a.b.MarkdownImage(path, src)
+			if err != nil || url == "" {
+				return nil, errors.New("no picture to show")
+			}
+			return dataImage(url)
+		},
+		OnLink: func(href string) {
+			if strings.HasPrefix(href, "#") {
+				if v := view(); v != nil {
+					v.ScrollToAnchor(strings.TrimPrefix(href, "#"))
+				}
+				return
+			}
+			if webLink.MatchString(href) {
+				a.OpenURL(href)
+				return
+			}
+			var link *shared.MarkdownLink
+			var err error
+			a.run(func() { link, err = a.b.MarkdownLink(path, href) }, func() {
+				switch {
+				case err != nil:
+					a.toastError(err)
+				case link == nil:
+					a.toast("Nothing to open at " + href)
+				case !link.Markdown:
+					// Another file is only shown in its folder, never opened.
+					a.showInFolder(link.Path)
+				case link.Path == path:
+					if v := view(); v != nil {
+						v.ScrollToAnchor(link.Anchor)
+					}
+				default:
+					follow(link.Path, link.Anchor)
+				}
+			})
+		},
+	}
+}
+
+// markdownPreview is a Markdown file of the Files view as it reads, following its text as it is typed.
+func (a *app) markdownPreview(d *editorDoc) {
+	text := ui.NewSignal(d.state.Buffer.String())
+	at := d.state.Buffer.Version()
+	c := ui.Current()
+	stopped := false
+	var follow func()
+	follow = func() {
+		if stopped {
+			return
+		}
+		if v := d.state.Buffer.Version(); v != at {
+			at = v
+			text.Set(d.state.Buffer.String())
+		}
+		c.After(300*time.Millisecond, follow)
+	}
+	c.After(300*time.Millisecond, follow)
+	ui.OnCleanup(func() { stopped = true })
+	var view *markdown.ViewElement
+	opts := a.markdownOptions(d.key, func() *markdown.ViewElement { return view }, func(to, anchor string) {
+		// Another document of the repository is previewed in its turn, here.
+		if d.repo != "" && strings.HasPrefix(to, strings.TrimRight(d.repo, "/")+"/") {
+			a.editFile(d.repo, strings.TrimPrefix(to, strings.TrimRight(d.repo, "/")+"/"))
+			if nd := a.docs[to]; nd != nil {
+				nd.preview = true
+				a.docsChanged()
+			}
+			return
+		}
+		a.openMarkdown(to, anchor, false)
+	})
+	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Background(tk.Bg0)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Start)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.MaxWidth(860), s.Padding(28, 40, 48, 40)).Children(func() {
+				view = markdown.View(text.Get, opts)
+				view.Style(s.Width(s.Fill))
+			})
+		})
+	})
 }
