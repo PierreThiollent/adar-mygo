@@ -29,10 +29,9 @@ type reviewProvider interface {
 }
 
 type avatarProvider interface {
+	avatarClient() *apiClient
 	avatars([]shared.AuthorAsk) (map[string]string, error)
 }
-
-type imageProvider interface{ image(string) (string, error) }
 
 type pullSource struct {
 	head      string

@@ -83,6 +83,7 @@ type Service struct {
 	gitlab   gitlabCaches
 	bb       bitbucketCaches
 	azure    azureCaches
+	avatars  cache[avatarEntry]
 }
 
 // NewService returns a service with what it needs.
@@ -151,9 +152,26 @@ func (s *Service) DisconnectGithub(server string) (shared.GithubConnection, erro
 
 // AuthorAvatars returns the authors' pictures (data: URLs by lower-case email) the repository's hosting service keeps, while its pull requests are on.
 func (s *Service) AuthorAvatars(repo string, authors []shared.AuthorAsk) (map[string]string, error) {
-	var r0 map[string]string
-	// not ported
-	return r0, nil
+	if err := assertRepo(repo); err != nil {
+		return nil, err
+	}
+	settings, err := s.deps.Settings.Settings()
+	if err != nil {
+		return nil, err
+	}
+	if !settings.ProviderAvatars {
+		return map[string]string{}, nil
+	}
+	asks := uniqueAuthors(authors)
+	if len(asks) == 0 {
+		return map[string]string{}, nil
+	}
+	r, err := s.providerFor(repo)
+	p, ok := r.provider.(avatarProvider)
+	if err != nil || !ok {
+		return map[string]string{}, nil
+	}
+	return s.pictures(r, p, asks), nil
 }
 
 // StartGithubSignIn starts signing in from the browser (GitHub's device flow): the code to type on GitHub's page.
@@ -409,9 +427,32 @@ func (s *Service) PullReviewAction(repo string, number int, action shared.Review
 
 // PreparePullReview fetches what a review of a pull request compares, and returns the range to show.
 func (s *Service) PreparePullReview(repo string, number int, opts shared.PreparePullReviewOptions) (shared.ReviewRange, error) {
-	var r0 shared.ReviewRange
-	// not ported
-	return r0, nil
+	var empty shared.ReviewRange
+	head := fullSHA(opts.Head)
+	if head == "" {
+		return empty, invalid("Invalid commit")
+	}
+	if !shared.IsSafeBranchName(opts.BaseRef) {
+		return empty, invalid("Invalid branch name")
+	}
+	var since, base string
+	if opts.Since != nil {
+		since = fullSHA(*opts.Since)
+		if since == "" {
+			return empty, invalid("Invalid commit")
+		}
+	}
+	if opts.BaseSHA != nil {
+		base = fullSHA(*opts.BaseSHA)
+		if base == "" {
+			return empty, invalid("Invalid commit")
+		}
+	}
+	r, err := s.forPull(repo, number)
+	if err != nil {
+		return empty, err
+	}
+	return r.prepareReview(number, head, opts.BaseRef, base, since)
 }
 
 // NotifyPullRequest shows a notification about a pull request, cleaned first.
