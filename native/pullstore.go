@@ -178,6 +178,9 @@ func (a *app) loadPulls(repo string, force bool) {
 			}
 			p.Data, p.Error = data, ""
 		})
+		if err == nil && data != nil {
+			a.noticePulls(repo, *data, prev.Data == nil)
+		}
 		if err != nil && codeOfErr(err) == shared.CodeAuthFailed {
 			a.loadConnections()
 		}

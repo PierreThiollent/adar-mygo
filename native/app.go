@@ -109,6 +109,8 @@ type app struct {
 	pullsLoading map[string]bool
 	// createPullFor is what the create dialog starts from, nil when it is closed.
 	createPullFor *ui.Signal[*createPullTarget]
+	// notices are the pull requests as the last reading of this run saw them, for notifications.
+	notices pullNoticeTracker
 	// connectFor is the service the dialog turning pull requests on is open for, nil when it is closed.
 	connectFor *ui.Signal[*connectTarget]
 	// pullCommitCache are pull requests' commits, by repository, number and head.

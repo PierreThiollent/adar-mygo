@@ -138,6 +138,10 @@ func (a *app) sidebarRow(r sidebarRow, filter *ui.Signal[string]) {
 		}).Children(func() {
 			pullStateIcon(pr.State, 13)
 			label(r.node.label, s.Of())
+			t, _ := ui.Untrack(func() openTab { t, _ := a.activeTab(); return t }), false
+			if news, ok := ui.Untrack(func() pullUpdate { n, _ := a.newsOf(t.Path, pr); return n }), true; ok && news.updated {
+				newsDot(news)
+			}
 			ui.Text(pullRef(pr)).Style(sbCount, s.NoShrink(true))
 		})
 	case sidebarKindPullPrompt:

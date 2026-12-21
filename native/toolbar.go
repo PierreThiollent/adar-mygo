@@ -413,12 +413,7 @@ func (a *app) toolbarPullChip() {
 		index, _ := a.pullIndexFor(t.Path)
 		return pullForRef(index, *cur)
 	}
-	ui.DynamicOn(func() pullChipKey {
-		if pr := find(); pr != nil {
-			return pullChipKey{pr.Number, pr.State, pr.Checks, pr.Title}
-		}
-		return pullChipKey{}
-	}, func(k pullChipKey) {
+	ui.DynamicOn(func() pullChipKey { return a.chipKey(a.active.Get(), find()) }, func(k pullChipKey) {
 		if k.Number == 0 {
 			return
 		}
@@ -428,7 +423,8 @@ func (a *app) toolbarPullChip() {
 		}
 		t, _ := ui.Untrack(func() openTab { t, _ := a.activeTab(); return t }), false
 		ui.Row().Style(s.Height(24), s.MarginLeft(2), s.Align(s.Center)).Children(func() {
-			pullChip(*pr, true, func() { a.selectPull(t.Path, pr.Number) })
+			news, _ := ui.Untrack(func() pullUpdate { n, _ := a.newsOf(t.Path, *pr); return n }), false
+			pullChip(*pr, true, news, func() { a.selectPull(t.Path, pr.Number) })
 		})
 	})
 }

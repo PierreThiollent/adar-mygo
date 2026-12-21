@@ -49,10 +49,19 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	b := backend.New(backend.Options{UserDataDir: dir, AppVersion: version, Platform: &platform{}, Emit: emit, AskpassExe: exe, Keychain: keychain{}})
+	b := backend.New(backend.Options{UserDataDir: dir, AppVersion: version, Platform: &platform{}, Emit: emit, AskpassExe: exe, Keychain: keychain{}, NotifyPull: showPullNotice})
 	defer b.Close()
 	a = newApp(b)
 	a.load()
+	// A pull request notification brings its repository up, on the pull request (main thread, so through Post).
+	mygo.App.OnNotificationClick(func(id string) {
+		postMu.Lock()
+		p := post
+		postMu.Unlock()
+		if repo, number, ok := parsePullNoticeID(id); ok && p != nil {
+			p(func() { a.openFromNotice(repo, number) })
+		}
+	})
 	mygo.App.WhenReady(func() {
 		dateLocale = userDateLocale()
 		mygo.NewWindow(mygo.WindowOptions{

@@ -171,6 +171,9 @@ func (a *app) pullDetails(repo string, pr shared.PullRequest, data shared.RepoPu
 			OnClick(func() { a.CopyText(pr.URL, "Copied the link to "+pullRef(pr)) }).
 			Children(func() { ui.Icon(icon("copy")).Style(s.Width(13), s.Height(13)) })
 		ui.Box().Style(s.Grow(1))
+		if open && !pr.ViewerIsAuthor {
+			a.followButton(repo, pr)
+		}
 		ui.ButtonBase().Label("Open on "+providerName(pr)).Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(4), s.FontSize(fsSM), s.TextColor(tk.Text2), s.Hover(s.TextColor(tk.Text0))).
 			OnClick(func() { a.OpenURL(pr.URL) }).Children(func() {
 			ui.Text("Open on " + providerName(pr))
@@ -182,6 +185,12 @@ func (a *app) pullDetails(repo string, pr shared.PullRequest, data shared.RepoPu
 			ui.Text(pr.Title).Style(s.FontSize(fsLG), s.FontWeight(s.Semibold), s.LineHeight(1.35), s.TextColor(tk.Text0))
 			pullBranches(pr)
 			pullAuthor(pr)
+			if news, ok := ui.Untrack(func() pullUpdate { n, _ := a.newsOf(repo, pr); return n }), true; ok && open && news.updated && news.label != "" {
+				ui.Row().Style(s.Align(s.Center), s.Gap(10), s.Padding(8, 12), s.Radius(radius), s.Background(laneColor(2).Alpha(0.12)), s.BorderWidth(1), s.BorderColor(laneColor(2).Alpha(0.35)), s.FontSize(fsSM), s.TextColor(laneInk(2)), s.Width(s.Fill)).Children(func() {
+					ui.Text(news.label).Style(s.Grow(1), s.MinWidth(0))
+					ui.ButtonBase().Label("Mark as seen").Style(s.TextColor(tk.Accent), s.FontSize(fsSM)).OnClick(func() { a.markSeen(repo, pr) }).Children(func() { ui.Text("Mark as seen") })
+				})
+			}
 			if open {
 				pullStatus(pr, data)
 			} else {
@@ -627,5 +636,43 @@ func (a *app) cleanUpAfterMerge(repo string, pr shared.PullRequest, data shared.
 			return
 		}
 		a.toastSuccess("Cleaned up after " + pullRef(pr))
+	})
+}
+
+// followButton is the bell of a pull request someone else opened: follow it, or stop.
+func (a *app) followButton(repo string, pr shared.PullRequest) {
+	following := func() bool {
+		data := a.pulls.Get()[repo].Data
+		return data != nil && isFollowing(pr, marksOf(a.settings.Get(), pullKey(*data, pr.Number)))
+	}
+	ui.ButtonBase().Label(func() string {
+		if following() {
+			return "Following"
+		}
+		return "Follow"
+	}).Tooltip(func() string {
+		if following() {
+			return "Following: a dot and a notification when it changes after your review or comment. Click to stop."
+		}
+		return "Follow it: a dot and a notification when it changes"
+	}).Style(s.Dynamic(func() s.Attr {
+		look := s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(4), s.Height(22), s.Padding(0, 8), s.Radius(999), s.FontSize(fsSM), s.BorderWidth(1), s.BorderColor(tk.BorderStrong), s.TextColor(tk.Text2), s.Hover(s.Background(tk.Bg3)))
+		if following() {
+			look = s.Of(look, s.BorderColor(tk.AccentLine), s.Background(tk.AccentSoft), s.TextColor(tk.Accent))
+		}
+		return look
+	})).OnClick(func() { a.setFollowing(repo, pr, !ui.Untrack(following)) }).Children(func() {
+		ui.Icon(func() *ui.SVG {
+			if following() {
+				return icon("bell")
+			}
+			return icon("bell-off")
+		}).Style(s.Width(12), s.Height(12))
+		ui.Text(func() string {
+			if following() {
+				return "Following"
+			}
+			return "Follow"
+		})
 	})
 }

@@ -66,7 +66,7 @@ func pullChipLook(state shared.PullState) s.Attr {
 }
 
 // pullChip is a pull request's number with its state's icon and its checks; a click selects it.
-func pullChip(pr shared.PullRequest, hash bool, onClick func()) {
+func pullChip(pr shared.PullRequest, hash bool, news pullUpdate, onClick func()) {
 	num := strconv.Itoa(pr.Number)
 	if hash {
 		num = "#" + num
@@ -81,15 +81,30 @@ func pullChip(pr shared.PullRequest, hash bool, onClick func()) {
 		if pr.State == shared.PullStateOpen || pr.State == shared.PullStateDraft {
 			checksGlyph(pr)
 		}
+		if news.updated {
+			newsDot(news)
+		}
 	})
 }
 
 // pullChipKey is what a chip shows of a pull request, to draw it again when that changes.
 type pullChipKey struct {
-	Number int
-	State  shared.PullState
-	Checks shared.ChecksState
-	Title  string
+	Number  int
+	State   shared.PullState
+	Checks  shared.ChecksState
+	Title   string
+	Updated bool
+	News    int
+	Label   string
+}
+
+// chipKey is what a chip shows of pr, a pull request of repo.
+func (a *app) chipKey(repo string, pr *shared.PullRequest) pullChipKey {
+	if pr == nil {
+		return pullChipKey{}
+	}
+	news, _ := a.newsOf(repo, *pr)
+	return pullChipKey{pr.Number, pr.State, pr.Checks, pr.Title, news.updated, newsCount(news), news.label}
 }
 
 // rowPullChip is the chip of the pull request of a graph row's branches, while there is one.
@@ -98,12 +113,7 @@ func (a *app) rowPullChip(repo string, pills []pill) {
 		index, _ := a.pullIndexFor(repo)
 		return pullForPills(index, pills)
 	}
-	ui.DynamicOn(func() pullChipKey {
-		if pr := find(); pr != nil {
-			return pullChipKey{pr.Number, pr.State, pr.Checks, pr.Title}
-		}
-		return pullChipKey{}
-	}, func(k pullChipKey) {
+	ui.DynamicOn(func() pullChipKey { return a.chipKey(repo, find()) }, func(k pullChipKey) {
 		if k.Number == 0 {
 			return
 		}
@@ -111,7 +121,8 @@ func (a *app) rowPullChip(repo string, pills []pill) {
 		if pr == nil {
 			return
 		}
-		pullChip(*pr, false, func() { a.selectPull(repo, pr.Number) })
+		news, _ := ui.Untrack(func() pullUpdate { n, _ := a.newsOf(repo, *pr); return n }), false
+		pullChip(*pr, false, news, func() { a.selectPull(repo, pr.Number) })
 	})
 }
 
