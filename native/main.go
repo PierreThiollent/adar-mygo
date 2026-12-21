@@ -52,7 +52,6 @@ func main() {
 	b := backend.New(backend.Options{UserDataDir: dir, AppVersion: version, Platform: &platform{}, Emit: emit, AskpassExe: exe, Keychain: keychain{}, NotifyPull: showPullNotice})
 	defer b.Close()
 	a = newApp(b)
-	a.load()
 	// A pull request notification brings its repository up, on the pull request (main thread, so through Post).
 	mygo.App.OnNotificationClick(func(id string) {
 		postMu.Lock()
@@ -63,6 +62,8 @@ func main() {
 		}
 	})
 	mygo.App.WhenReady(func() {
+		// Opening the tabs again watches their folders, which MyGo allows once the app runs.
+		a.load()
 		dateLocale = userDateLocale()
 		mygo.NewWindow(mygo.WindowOptions{
 			Title:         "Adar",
