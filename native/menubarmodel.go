@@ -2,6 +2,9 @@ package main
 
 import (
 	"fmt"
+	"path"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
@@ -28,19 +31,79 @@ type projectBadges struct{ behind, ahead, changes, conflicts int }
 
 // pickProject resolves the pinned project or the best available fallback.
 func pickProject(pinned string, settings shared.AppSettings, recent []shared.RecentRepo) string {
-	// not ported
+	switch {
+	case pinned != "":
+		return pinned
+	case settings.ActiveTab != nil && *settings.ActiveTab != "":
+		return *settings.ActiveTab
+	case len(settings.OpenTabs) > 0:
+		return settings.OpenTabs[0]
+	case len(recent) > 0:
+		return recent[0].Path
+	}
 	return ""
 }
 
 // projectSections lists matching repositories without duplicates.
+// One section per tab group with its repositories in tab order, then the other open tabs and the recent
+// repositories; query keeps the projects whose name (or group name) contains it.
 func projectSections(settings shared.AppSettings, recent []shared.RecentRepo, query string) []projectSection {
-	// not ported
-	return nil
+	q := strings.ToLower(strings.TrimSpace(query))
+	seen := map[string]bool{}
+	entry := func(p string) projectEntry {
+		name := path.Base(p)
+		if name == "" || name == "/" || name == "." {
+			name = p
+		}
+		return projectEntry{path: p, name: name}
+	}
+	matches := func(e projectEntry) bool { return strings.Contains(strings.ToLower(e.name), q) }
+	sections := []projectSection{}
+	for _, g := range settings.TabGroups {
+		groupMatches := q != "" && strings.Contains(strings.ToLower(g.Name), q)
+		var shown []projectEntry
+		for _, p := range g.Repos {
+			if seen[p] {
+				continue
+			}
+			seen[p] = true
+			if e := entry(p); groupMatches || matches(e) {
+				shown = append(shown, e)
+			}
+		}
+		if len(shown) > 0 {
+			sections = append(sections, projectSection{id: g.ID, title: g.Name, color: g.Color, projects: shown})
+		}
+	}
+	var others []projectEntry
+	paths := slices.Clone(settings.OpenTabs)
+	for _, r := range recent {
+		paths = append(paths, r.Path)
+	}
+	for _, p := range paths {
+		if seen[p] {
+			continue
+		}
+		seen[p] = true
+		if e := entry(p); matches(e) {
+			others = append(others, e)
+		}
+	}
+	if len(others) > 0 {
+		title := "Repositories"
+		if len(sections) > 0 {
+			title = "Other repositories"
+		}
+		sections = append(sections, projectSection{id: "other", title: title, projects: others})
+	}
+	return sections
 }
 
 // menuGroupOf looks up a saved repository group for the panel.
 func menuGroupOf(settings shared.AppSettings, repo string) *menuGroup {
-	// not ported
+	if g := settingsGroupOf(settings.TabGroups, repo); g != nil {
+		return &menuGroup{name: g.Name, color: g.Color}
+	}
 	return nil
 }
 
