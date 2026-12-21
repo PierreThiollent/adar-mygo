@@ -26,6 +26,10 @@ func main() {
 	if os.Getenv(system.AskpassEnv) == "1" {
 		os.Exit(system.AskpassClientMain(os.Args[1:]))
 	}
+	if !mygo.App.RequestSingleInstanceLock() {
+		return
+	}
+	requests := listenForOpens()
 	if err := registerFonts(); err != nil {
 		log.Fatal(err)
 	}
@@ -94,6 +98,7 @@ func main() {
 					}()
 				}
 				a.view()
+				a.takeOpens(requests, c.Post)
 			}),
 		})
 	})
