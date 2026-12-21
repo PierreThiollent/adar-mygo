@@ -1,11 +1,13 @@
 package main
 
 // Settings (src/renderer/src/components/modals/SettingsModal.tsx): every control applies at once and is kept. The
-// General section is here; the others come with their features.
+// Git author identity lives in global git config, not in AppSettings.
 
 import (
 	"runtime"
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
 	s "github.com/egoist/mygo/style"
@@ -21,11 +23,11 @@ type settingsSection struct {
 
 var settingsSections = []settingsSection{
 	{"general", "General", "sliders-horizontal", 0},
-	{"graph", "Graph", "git-graph", 2},
-	{"diff", "Diff", "file-diff", 3},
+	{"graph", "Graph", "git-graph", 0},
+	{"diff", "Diff", "file-diff", 0},
 	{"terminal", "Terminal", "square-terminal", 8},
 	{"integrations", "Integrations", "plug", 0},
-	{"git", "Git", "git-branch", 4},
+	{"git", "Git", "git-branch", 0},
 }
 
 // themeChoice is a theme card: its Basque name, what it means and a note.
@@ -102,9 +104,16 @@ func (a *app) settingsDialog(open *ui.Signal[bool]) {
 							}
 						}
 						ui.Untrack(func() struct{} {
-							if id == "integrations" {
+							switch id {
+							case "graph":
+								a.graphSettings()
+							case "diff":
+								a.diffSettings()
+							case "git":
+								a.gitSettings()
+							case "integrations":
 								a.integrationSettings(open)
-							} else {
+							default:
 								a.generalSettings()
 							}
 							return struct{}{}
@@ -185,12 +194,7 @@ func (a *app) generalSettings() {
 				a.update(map[string]any{"defaultPullMode": pullModes[max(0, indexOf(pullModeLabels, current.Peek()))]})
 			})
 		})
-		switchRow := func(label, description, key string, value bool) {
-			settingRow(label, description, false, func() {
-				on := ui.NewSignal(value)
-				ui.Switch(on, label).OnChange(func() { a.update(map[string]any{key: on.Peek()}) })
-			})
-		}
+		switchRow := a.switchRow
 		st := a.settings.Peek()
 		if runtime.GOOS == "darwin" {
 			switchRow("Menu bar icon", "Show open repositories and their branches in the menu bar.", "menuBarIcon", st.MenuBarIcon)
@@ -198,6 +202,169 @@ func (a *app) generalSettings() {
 		switchRow("Confirm dangerous actions", "Ask before force push, hard reset and discarding changes.", "confirmDangerous", st.ConfirmDangerous)
 		switchRow("Gravatar avatars", "Load author pictures from gravatar.com (sends a hash of the email). Initials are used otherwise.", "gravatar", st.Gravatar)
 		switchRow("Pictures from GitHub, GitLab and Bitbucket", "For repositories whose pull requests are on: authors' pictures from their accounts there, when Gravatar has none.", "providerAvatars", st.ProviderAvatars)
+	})
+}
+
+func (a *app) switchRow(label, description, key string, value bool) {
+	settingRow(label, description, false, func() {
+		on := ui.NewSignal(value)
+		ui.Switch(on, label).OnChange(func() {
+			a.update(map[string]any{key: on.Peek()})
+			if key == "graphShowRemotes" {
+				a.reloadGraphs()
+			}
+		})
+	})
+}
+
+func (a *app) reloadGraphs() {
+	for _, tab := range a.tabs.Peek() {
+		a.refresh(tab.Path)
+	}
+}
+
+func (a *app) graphSettings() {
+	st := a.settings.Peek()
+	settingGroup("IN THE GRAPH", func() {
+		a.switchRow("Remote branches", "Include remote-tracking branches (origin/…) in the graph.", "graphShowRemotes", st.GraphShowRemotes)
+		a.switchRow("Tags", "Show tag labels on commits.", "graphShowTags", st.GraphShowTags)
+		a.switchRow("Stashes", "Show stashes as nodes in the graph.", "graphShowStashes", st.GraphShowStashes)
+		settingRow("Columns", "Extra columns next to the commit message.", false, func() {
+			for key, label := range []string{"Author", "Date", "SHA"} {
+				ui.ButtonBase().Label(label).Style(s.Dynamic(func() s.Attr {
+					c := a.settings.Get().GraphColumns
+					look := s.Of(s.Padding(5, 10), s.Radius(radius), s.Background(tk.Bg3))
+					if []bool{c.Author, c.Date, c.SHA}[key] {
+						return s.Of(look, s.Background(tk.AccentSoft), s.TextColor(tk.Accent))
+					}
+					return look
+				})).OnClick(func() {
+					c := a.settings.Peek().GraphColumns
+					v := []*bool{&c.Author, &c.Date, &c.SHA}[key]
+					*v = !*v
+					a.update(map[string]any{"graphColumns": c})
+				}).Children(func() { ui.Text(label) })
+			}
+		})
+	})
+	settingGroup("PERFORMANCE", func() {
+		settingRow("Commits per page", "Loaded at once; more load as you scroll. Lower is faster on huge repositories.", false, func() {
+			sizes := []int{500, 1000, 2000, 5000, 10000}
+			if !slices.Contains(sizes, st.GraphPageSize) {
+				sizes = append(sizes, st.GraphPageSize)
+				slices.Sort(sizes)
+			}
+			var labels []string
+			for _, n := range sizes {
+				labels = append(labels, strconv.Itoa(n))
+			}
+			value := ui.NewSignal(strconv.Itoa(st.GraphPageSize))
+			ui.Select(value, labels).OnChange(func() {
+				a.update(map[string]any{"graphPageSize": sizes[indexOf(labels, value.Peek())]})
+				a.reloadGraphs()
+			})
+		})
+	})
+}
+
+func (a *app) diffSettings() {
+	st := a.settings.Peek()
+	settingGroup("LAYOUT", func() {
+		settingRow("Layout", "Unified shows old and new lines in one column; split shows them side by side.", false, func() {
+			modes := []shared.DiffViewMode{shared.DiffViewUnified, shared.DiffViewSplit}
+			mode := ui.NewSignal(max(0, indexOf(modes, st.DiffViewMode)))
+			ui.Segmented(mode, "Unified", "Split").OnChange(func() { a.update(map[string]any{"diffViewMode": modes[mode.Peek()]}) })
+		})
+		a.switchRow("Show full file by default", "Open diffs with the whole file instead of only the changed hunks. You can still switch per diff.", "diffFullFile", st.DiffFullFile)
+	})
+	settingGroup("CHANGES", func() {
+		a.switchRow("Ignore whitespace", "Hide changes that only add or remove whitespace.", "diffIgnoreWhitespace", st.DiffIgnoreWhitespace)
+		settingRow("Context lines", "Unchanged lines shown around each change (0–50).", false, func() {
+			value := ui.NewSignal(strconv.Itoa(st.DiffContextLines))
+			ui.TextInput(value).OnChange(func() {
+				n, err := strconv.Atoi(value.Peek())
+				if err == nil || value.Peek() == "" {
+					n = max(0, min(50, n))
+					a.update(map[string]any{"diffContextLines": n})
+				}
+				if value.Peek() != "" {
+					value.Set(strconv.Itoa(a.settings.Peek().DiffContextLines))
+				}
+			}).Label("Context lines").Style(s.Width(80))
+		})
+	})
+}
+
+func (a *app) gitSettings() {
+	settingGroup("GLOBAL IDENTITY", func() {
+		ui.Text("Used for commits in every repository that does not set its own identity (git config --global).").Style(textMuted)
+		current := ui.NewSignal[*shared.Identity](nil)
+		problem := ui.NewSignal("")
+		var id shared.Identity
+		var err error
+		a.run(func() { id, err = a.b.Identity("") }, func() {
+			if err != nil {
+				problem.Set("Could not read the Git configuration: " + err.Error())
+				return
+			}
+			current.Set(&id)
+		})
+		ui.Dynamic(func() {
+			if msg := problem.Get(); msg != "" {
+				ui.Text(msg).Style(fieldError)
+				return
+			}
+			saved := current.Get()
+			if saved == nil {
+				ui.Text("Loading…")
+				return
+			}
+			name, email := ui.NewSignal(saved.Name), ui.NewSignal(saved.Email)
+			settingRow("Name", "", false, func() { ui.TextInput(name).Placeholder("Jane Doe").Label("Name").Style(s.Width(320)) })
+			settingRow("Email", "", false, func() { ui.TextInput(email).Placeholder("jane@example.com").Label("Email").Style(s.Width(320)) })
+			saving := ui.NewSignal(false)
+			dirty := func() bool {
+				return strings.TrimSpace(name.Get()) != saved.Name || strings.TrimSpace(email.Get()) != saved.Email
+			}
+			ui.Row().Style(s.Align(s.Center), s.Padding(10, 0)).Children(func() {
+				ui.Text(func() string {
+					if dirty() || saved.Name == "" || saved.Email == "" {
+						return validateIdentity(name.Get(), email.Get())
+					}
+					return ""
+				}).Style(fieldError, s.Grow(1))
+				if saved.Scope == shared.ScopeNone {
+					ui.Text("No identity is configured yet.").Style(fieldHint)
+				}
+				ui.PrimaryButton("Save identity").Disabled(func() bool { return saving.Get() || !dirty() || validateIdentity(name.Get(), email.Get()) != "" }).OnClick(func() {
+					next := shared.Identity{Name: strings.TrimSpace(name.Peek()), Email: strings.TrimSpace(email.Peek()), Scope: shared.ScopeGlobal}
+					saving.Set(true)
+					var err error
+					a.run(func() { err = a.b.SetIdentity("", next.Name, next.Email, next.Scope) }, func() {
+						saving.Set(false)
+						if err != nil {
+							a.toastError(err)
+							return
+						}
+						current.Set(&next)
+						if old := a.identity.Peek(); old == nil || old.Scope != shared.ScopeLocal {
+							a.identity.Set(&next)
+						}
+						a.toastSuccess("Global Git identity saved")
+					})
+				})
+			})
+		})
+	})
+	settingGroup("GIT", func() {
+		settingRow("Git executable", "Adar uses the git installed on your system, with your configuration, SSH keys and credential helpers.", false, func() {
+			ui.Text(func() string {
+				if v := formatGitVersion(a.info.Get().GitVersion); v != "" {
+					return "git " + v
+				}
+				return "unknown version"
+			})
+		})
 	})
 }
 
