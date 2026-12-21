@@ -77,6 +77,9 @@ type app struct {
 	// it was on when it closed.
 	filesOpen *ui.Signal[map[string]string]
 	lastFile  map[string]string
+	// mdDoc is the Markdown document read over the window; sheet the file edited over it ("" for none).
+	mdDoc *ui.Signal[*openMarkdownDoc]
+	sheet *ui.Signal[string]
 	// treeWidth is the width of the Files view's tree, treeHidden hides it.
 	treeWidth  *ui.Signal[float32]
 	treeHidden *ui.Signal[bool]
@@ -242,6 +245,8 @@ func newApp(b *backend.Backend) *app {
 		filesOpen:         ui.NewSignalFunc(map[string]string{}, maps.Equal[map[string]string]),
 		lastFile:          map[string]string{},
 		treeWidth:         ui.NewSignal[float32](250),
+		mdDoc:             ui.NewSignal[*openMarkdownDoc](nil),
+		sheet:             ui.NewSignal(""),
 		treeHidden:        ui.NewSignal(false),
 		consoleOpen:       ui.NewSignal(false),
 		leftHidden:        ui.NewSignal(false),

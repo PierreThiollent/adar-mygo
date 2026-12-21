@@ -55,6 +55,8 @@ func (a *app) view() {
 	a.addRemoteDialog()
 	a.newWorktreeDialog()
 	a.palette()
+	a.markdownReader()
+	a.fileSheet()
 	a.rewordDialog()
 	a.credentialDialog()
 }

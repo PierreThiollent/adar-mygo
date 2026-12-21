@@ -8,6 +8,7 @@ package main
 import (
 	"maps"
 	"path"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -381,6 +382,11 @@ func (a *app) editorPane(key string, onClose func()) {
 				}
 			})
 			ui.Box().Style(s.Grow(1))
+			if shared.IsMarkdownPath(key) {
+				ui.Show(func() bool { rev(); return d.phase == docReady }, func() {
+					ghostAction("eye", "Preview", "Preview: the document as it reads", false, func() { a.openMarkdown(key, "", false) })
+				})
+			}
 			ui.Dynamic(func() {
 				rev()
 				if d.phase != docReady || d.readOnly != "" {
@@ -542,4 +548,29 @@ func (a *app) editorMenu(d *editorDoc) []menuItem {
 		items = append(items, menuItem{Label: revealLabel(), Icon: "folder-open", OnClick: func() { a.showInFolder(key) }}, sep)
 	}
 	return append(items, menuItem{Label: "Copy full path", Icon: "clipboard-copy", OnClick: func() { a.CopyText(key, "Full path copied") }})
+}
+
+// fileSheet is a file that is in no open repository, edited over the window.
+func (a *app) fileSheet() {
+	ui.DialogFor(a.sheet, func(key string, panel ui.Element) {
+		if key == "" {
+			return
+		}
+		panel.Label(filepath.Base(key)).Style(s.Width(1100), s.MaxWidth(s.Fill), s.Height(s.Fill), s.Direction(s.Vertical), s.Padding(0), s.Gap(0), s.Overflow(s.Clip), s.Radius(10), s.BorderWidth(1), s.BorderColor(tk.BorderStrong), s.Background(tk.Bg0))
+		a.editorPane(key, func() { a.closeSheet(key) })
+	})
+}
+
+// closeSheet closes the file over the window, asking first when its text was not saved.
+func (a *app) closeSheet(key string) {
+	d := a.docs[key]
+	if d == nil || !d.state.Buffer.Modified() {
+		a.sheet.Set("")
+		a.closeDoc(key)
+		return
+	}
+	a.confirmAction("Close "+d.name+" without saving?", "Its changes are lost.", "Close without saving", true, func() {
+		a.sheet.Set("")
+		a.closeDoc(key)
+	})
 }
