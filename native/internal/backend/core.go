@@ -57,6 +57,13 @@ func (b *Backend) git(dir string, args []string, opts gitrun.RunOptions) (gitrun
 			return r, nil
 		}
 	}
+	if b.activity != nil && len(args) > 0 {
+		switch args[0] {
+		case "commit", "cherry-pick", "merge", "rebase", "revert", "pull", "push", "fetch", "reset", "checkout", "switch", "update-ref", "stash":
+			b.activity.OwnStart(dir)
+			defer b.activity.OwnEnd(dir)
+		}
+	}
 	opts.Dir = dir
 	return gitrun.RunGit(context.Background(), args, opts)
 }

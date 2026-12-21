@@ -4,6 +4,7 @@ package backend
 
 import (
 	"errors"
+	"github.com/PierreThiollent/adar-mygo/native/internal/terminal"
 	"log"
 	"path/filepath"
 	"time"
@@ -57,12 +58,16 @@ type Options struct {
 	// Keychain keeps the hosting services' tokens; nil where the system has none.
 	Keychain hosting.Keychain
 	// NotifyPull shows a notification about a pull request of repo.
-	NotifyPull func(repo string, notice shared.PullNotice)
+	NotifyPull     func(repo string, notice shared.PullNotice)
+	NotifyTerminal func(shared.TerminalNotice)
+	NotifyAgent    func(shared.AgentNotice)
 }
 
 // Backend serves shared.API.
 type Backend struct {
-	watchers *system.WatcherManager
+	watchers  *system.WatcherManager
+	terminals *terminal.Manager
+	activity  *ActivityTracker
 	// Service serves the pull requests and the hosting services' sign-ins.
 	*hosting.Service
 	opts Options
@@ -79,6 +84,15 @@ var _ shared.API = (*Backend)(nil)
 // New makes a backend.
 func New(opts Options) *Backend {
 	b := &Backend{opts: opts}
+	settings := func() shared.AppSettings {
+		s, e := b.Settings()
+		if e != nil {
+			return shared.AppSettings{}
+		}
+		return s
+	}
+	b.terminals = terminal.NewManager(terminal.Deps{UserDataDir: opts.UserDataDir, AppVersion: opts.AppVersion, Emit: b.emit, Settings: settings})
+	b.activity = NewActivityTracker(ActivityOptions{Emit: b.emit, Notify: func() bool { return settings().NotifyAgentCommits }, OwnGrace: 2 * time.Second})
 	b.watchers = system.NewWatcherManager(b.emit, system.WatcherOptions{FSWatch: true, Poll: 2 * time.Second, Grace: time.Second, Debounce: 100 * time.Millisecond, MaxWait: time.Second, SignatureEvery: 4 * time.Second})
 	b.Service = hosting.NewService(hosting.Deps{UserDataDir: opts.UserDataDir, Settings: b.store(), Keychain: opts.Keychain, Notify: opts.NotifyPull, AppVersion: opts.AppVersion})
 	if opts.AskpassExe != "" {
@@ -101,6 +115,9 @@ func (b *Backend) startAskpass() {
 
 // emit sends ev to the window, when there is one.
 func (b *Backend) emit(ev shared.AdarEvent) {
+	if ev.Type == shared.EventRepoChanged {
+		b.activity.RepoChanged(ev)
+	}
 	if b.opts.Emit != nil {
 		b.opts.Emit(ev)
 	}
@@ -109,6 +126,8 @@ func (b *Backend) emit(ev shared.AdarEvent) {
 // Close stops what the backend runs (watchers, terminals) and waits for it.
 func (b *Backend) Close() error {
 	b.watchers.StopAll()
+	b.activity.Close()
+	b.terminals.Shutdown()
 	if b.askpass != nil {
 		return b.askpass.Close()
 	}
@@ -132,63 +151,82 @@ func (b *Backend) OpenInEditor(path string) error {
 	return errNotPorted
 }
 
-func (b *Backend) PrepareWorkReview(repo string, opts shared.WorkReviewOptions) (shared.WorkReviewRange, error) {
-	var r0 shared.WorkReviewRange
-	return r0, errNotPorted
-}
-
 func (b *Backend) WatchAgents(repos []string) error {
-	return errNotPorted
+	if len(repos) > 200 {
+		return invalidArgument("Invalid repository list")
+	}
+	for _, repo := range repos {
+		if !b.watchers.IsWatching(repo) {
+			return invalidArgument("Expected an open repository")
+		}
+	}
+	return b.activity.Watch(repos)
 }
 
 func (b *Backend) NotifyAgent(notice shared.AgentNotice) error {
-	return errNotPorted
+	if b.opts.NotifyAgent != nil {
+		b.opts.NotifyAgent(notice)
+	}
+	return nil
 }
 
 func (b *Backend) TerminalOpen(opts shared.TerminalOpen) (shared.TerminalInfo, error) {
-	var r0 shared.TerminalInfo
-	return r0, errNotPorted
+	return b.terminals.Open(opts)
 }
 
 func (b *Backend) TerminalAttach(id string) (shared.TerminalAttach, error) {
-	var r0 shared.TerminalAttach
-	return r0, errNotPorted
+	return b.terminals.Attach(id)
 }
 
 func (b *Backend) TerminalWrite(id, data string) error {
-	return errNotPorted
+	return b.terminals.Write(id, data)
 }
 
 func (b *Backend) TerminalResize(id string, cols, rows int) error {
-	return errNotPorted
+	return b.terminals.Resize(id, cols, rows)
 }
 
 func (b *Backend) TerminalAck(id string, chars int) error {
-	return errNotPorted
+	b.terminals.Ack(id, chars)
+	return nil
 }
 
 func (b *Backend) TerminalSeen(id string) error {
-	return errNotPorted
+	b.terminals.Seen(id)
+	return nil
 }
 
 func (b *Backend) TerminalClose(id string) error {
-	return errNotPorted
+	b.terminals.Close(id)
+	return nil
 }
 
 func (b *Backend) TerminalList() ([]shared.TerminalInfo, error) {
-	var r0 []shared.TerminalInfo
-	return r0, errNotPorted
+	return b.terminals.List(), nil
 }
 
 func (b *Backend) NotifyTerminal(notice shared.TerminalNotice) error {
-	return errNotPorted
+	if b.opts.NotifyTerminal != nil {
+		b.opts.NotifyTerminal(notice)
+	}
+	return nil
 }
 
 func (b *Backend) TerminalImage(path string) (*shared.TerminalImage, error) {
-	var r0 *shared.TerminalImage
-	return r0, errNotPorted
+	img, ok := terminal.ReadTerminalImage(path)
+	if !ok {
+		return nil, nil
+	}
+	return &img, nil
 }
 
 func (b *Backend) TerminalOpenFile(path string) error {
-	return errNotPorted
+	real, e := terminal.OpenableFile(path)
+	if e != nil {
+		return e
+	}
+	if p, ok := b.opts.Platform.(interface{ OpenPath(string) error }); ok {
+		return p.OpenPath(real)
+	}
+	return b.ShowInFolder(real)
 }
