@@ -71,6 +71,9 @@ type app struct {
 	terms    *terminalSplits
 	termRev  *ui.Signal[int]
 	termObjs map[string]*termEntry
+	// termFind are the owners whose terminal find bar is open; termHasFocus tells whether their terminals hold the keyboard.
+	termFind     *ui.Set[string]
+	termHasFocus map[string]func() bool
 	// console is the Git console's lines, made on first use.
 	console *gitConsole
 	// store keeps the palette's recent commands and the console's history.
@@ -251,6 +254,8 @@ func newApp(b *backend.Backend) *app {
 		paletteOpen:       ui.NewSignal(false),
 		termRev:           ui.NewSignal(0),
 		termObjs:          map[string]*termEntry{},
+		termFind:          ui.NewSet[string](),
+		termHasFocus:      map[string]func() bool{},
 		fileDrafts:        editorDrafts{backend: b, repos: map[string][]shared.DraftInfo{}, pending: map[string]*draftLoad{}, tidied: map[string]bool{}},
 		docs:              map[string]*editorDoc{},
 		docsRev:           ui.NewSignal(0),

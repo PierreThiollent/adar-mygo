@@ -28,7 +28,10 @@ func termShortcut(key string, shift bool) string {
 // terminalWorkspace is owner's terminals, started in cwd.
 func (a *app) terminalWorkspace(owner, cwd string) {
 	ws := func() terminalWorkspace { a.termRev.Get(); return a.terms.workspaces[owner] }
-	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill), s.Background(tk.Bg0)).Children(func() {
+	col := ui.Column().Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill), s.Background(tk.Bg0))
+	a.termHasFocus[owner] = col.FocusWithin
+	ui.OnCleanup(func() { delete(a.termHasFocus, owner) })
+	col.Children(func() {
 		ui.Row().Style(s.Align(s.Stretch), s.Height(34), s.NoShrink(true), s.Width(s.Fill), s.Padding(0, 8, 0, 6), s.Background(tk.Bg1), s.BorderWidth(0, 0, 1, 0), s.BorderColor(tk.Border)).Children(func() {
 			ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Align(s.Stretch), s.Gap(2), s.Overflow(s.Clip)).Children(func() {
 				ui.Dynamic(func() {
@@ -67,20 +70,38 @@ func (a *app) terminalWorkspace(owner, cwd string) {
 					t := activeTermTab(ws())
 					return t != nil && len(panesOf(t.tree)) > 1
 				}, func() { a.toggleTermZoom(owner) })
+				tool("search", "Find ("+termShortcut("F", false)+")", func() bool {
+					t := activeTermTab(ws())
+					return t != nil && !isChoice(t.focused)
+				}, func() {
+					if a.termFind.PeekHas(owner) {
+						a.closeTermFind(owner)
+					} else {
+						a.findInTerminal(owner)
+					}
+				})
 			})
 		})
-		ui.Dynamic(func() {
-			w := ws()
-			tab := activeTermTab(w)
-			switch {
-			case tab == nil:
-				a.startChoice(owner, cwd, "")
-			case tab.zoomed:
-				a.terminalPane(owner, cwd, *tab, tab.focused, true)
-			default:
-				a.paneTreeView(owner, cwd, *tab, tab.tree, nil, len(panesOf(tab.tree)) == 1)
-			}
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
+			a.terminalBody(owner, cwd, ws)
+			a.terminalFind(owner)
 		})
+	})
+}
+
+// terminalBody is the active tab's panes, or what to start.
+func (a *app) terminalBody(owner, cwd string, ws func() terminalWorkspace) {
+	ui.Dynamic(func() {
+		w := ws()
+		tab := activeTermTab(w)
+		switch {
+		case tab == nil:
+			a.startChoice(owner, cwd, "")
+		case tab.zoomed:
+			a.terminalPane(owner, cwd, *tab, tab.focused, true)
+		default:
+			a.paneTreeView(owner, cwd, *tab, tab.tree, nil, len(panesOf(tab.tree)) == 1)
+		}
 	})
 }
 
@@ -331,6 +352,8 @@ func (a *app) paneMenu(owner, cwd string, tab terminalTab, id string, only bool)
 		{Label: "Split Down", OnClick: func() { a.splitTerminal(owner, cwd, paneAxisColumn) }},
 		{Label: zoom, Disabled: only && !tab.zoomed, OnClick: func() { a.toggleTermZoom(owner) }},
 		{Label: "Equalize Splits", Disabled: only, OnClick: func() { a.equalizeTerms(owner) }},
+		sep,
+		{Label: "Find…", OnClick: func() { a.findInTerminal(owner) }},
 		sep,
 		{Label: "Close Pane", Danger: true, OnClick: func() { a.closeTerminal(id) }},
 	}

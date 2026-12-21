@@ -12,6 +12,7 @@ import (
 
 	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
 	"github.com/egoist/mygo/plugins/terminal"
+	"github.com/egoist/mygo/ui"
 )
 
 // termBackend is what a termConn asks of the backend.
@@ -90,6 +91,8 @@ func (c *termConn) Close() error {
 type termEntry struct {
 	term *terminal.Terminal
 	conn *termConn
+	// search is how the find bar's search goes.
+	search *ui.Signal[terminal.SearchStatus]
 }
 
 // termOf is the drawn terminal of a backend terminal, made the first time it shows: what it printed so far comes
@@ -104,11 +107,12 @@ func (a *app) termOf(id string) (*termEntry, error) {
 	}
 	conn := newTermConn(id, a.b)
 	conn.feed(att.Replay)
-	t, err := terminal.New(terminal.Options{Conn: conn, NoExitMessage: true, Font: terminal.Font{Family: fontMono, Size: 13}})
+	search := ui.NewSignal(terminal.SearchStatus{})
+	t, err := terminal.New(terminal.Options{Conn: conn, NoExitMessage: true, Font: terminal.Font{Family: fontMono, Size: 13}, OnSearch: search.Set})
 	if err != nil {
 		return nil, err
 	}
-	e := &termEntry{term: t, conn: conn}
+	e := &termEntry{term: t, conn: conn, search: search}
 	a.termObjs[id] = e
 	return e, nil
 }

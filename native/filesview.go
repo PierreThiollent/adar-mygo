@@ -93,6 +93,9 @@ func (a *app) findInCurrentView() {
 		}
 		return
 	}
+	if repo := a.active.Peek(); repo != "" && a.terminalWantsFind(repo) && a.findInTerminal(repo) {
+		return
+	}
 	a.runCommand("search-commits")
 }
 

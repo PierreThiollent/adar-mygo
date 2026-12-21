@@ -77,6 +77,29 @@ func TestTerminalsInTheWindow(t *testing.T) {
 		if !strings.Contains(e.term.Text(), "adar-42") {
 			t.Fatalf("the shell did not answer: %q", e.term.Text())
 		}
+		// ⌘F with the terminal shown alone finds in it; Esc closes the bar and ends the search.
+		a.findInCurrentView()
+		frame()
+		if !a.termFind.PeekHas(repo) {
+			t.Fatal("Find did not open the terminal's find bar")
+		}
+		if _, ok := tt.Find("Find in the terminal"); !ok {
+			t.Fatalf("no find bar in %q", tt.Texts())
+		}
+		tt.Type("adar-42")
+		for e.search.Peek().Total == 0 && time.Now().Before(deadline.Add(5*time.Second)) {
+			time.Sleep(20 * time.Millisecond)
+			frame()
+		}
+		if st := e.search.Peek(); st.Text != "adar-42" || st.Total == 0 {
+			t.Fatalf("search = %+v", st)
+		}
+		shot(t, tt, "terminal-find")
+		tt.KeyPress(0, ui.KeyEscape)
+		frame()
+		if a.termFind.PeekHas(repo) || e.search.Peek().Text != "" {
+			t.Fatalf("Esc left the find bar open: %v %+v", a.termFind.PeekHas(repo), e.search.Peek())
+		}
 		a.splitTerminal(repo, repo, paneAxisRow)
 		frame()
 		if tab := activeTermTab(a.terms.workspaces[repo]); tab == nil || len(panesOf(tab.tree)) != 2 {

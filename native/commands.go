@@ -128,6 +128,7 @@ func (a *app) commands() []command {
 		{id: "terminal-split-right", label: "Split Terminal Right", group: groupTerminal, shortcut: termSpec("D", false), when: terminalShowing, run: withRepo(func(r string) { a.splitTerminal(r, r, paneAxisRow) })},
 		{id: "terminal-split-down", label: "Split Terminal Down", group: groupTerminal, shortcut: termSplitDown(), when: terminalShowing, run: withRepo(func(r string) { a.splitTerminal(r, r, paneAxisColumn) })},
 		{id: "terminal-zoom", label: "Zoom Terminal Pane", group: groupTerminal, shortcut: termSpec("Enter", true), when: terminalShowing, run: withRepo(a.toggleTermZoom)},
+		{id: "terminal-find", label: "Find in Terminal…", group: groupTerminal, when: terminalShowing, run: withRepo(func(r string) { a.findInTerminal(r) })},
 		{id: "terminal-close", label: "Close Terminal Pane", group: groupTerminal, when: terminalShowing, run: withRepo(func(r string) {
 			if id := a.terms.currentTerminal(r); id != "" {
 				a.closeTerminal(id)
