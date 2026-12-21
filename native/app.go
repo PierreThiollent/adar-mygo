@@ -27,11 +27,12 @@ type openTab struct {
 type app struct {
 	b *backend.Backend
 
-	settings      *ui.Signal[shared.AppSettings]
-	commitAvatars commitAvatarQueue
-	recent        *ui.Signal[[]shared.RecentRepo]
-	info          *ui.Signal[shared.AppInfo]
-	identity      *ui.Signal[*shared.Identity]
+	settings         *ui.Signal[shared.AppSettings]
+	commitAvatars    commitAvatarQueue
+	avatarCandidates *ui.Memo[map[string]string]
+	recent           *ui.Signal[[]shared.RecentRepo]
+	info             *ui.Signal[shared.AppInfo]
+	identity         *ui.Signal[*shared.Identity]
 	// tabs are the open repositories, in the tab bar's order; active is the path of the one shown ("" for the
 	// welcome screen).
 	tabs   *ui.Signal[[]openTab]
@@ -197,7 +198,7 @@ func deepEqual[T any](a, b T) bool { return reflect.DeepEqual(a, b) }
 
 // newApp is the state of a window over b, empty until load.
 func newApp(b *backend.Backend) *app {
-	return &app{
+	a := &app{
 		b:                 b,
 		settings:          ui.NewSignalFunc(shared.DefaultSettings, deepEqual[shared.AppSettings]),
 		recent:            ui.NewSignalFunc([]shared.RecentRepo(nil), deepEqual[[]shared.RecentRepo]),
@@ -287,6 +288,15 @@ func newApp(b *backend.Backend) *app {
 		run:               func(work func(), done func()) { work(); done() },
 		terms:             &terminalSplits{backend: b, infos: map[string]shared.TerminalInfo{}, workspaces: map[string]terminalWorkspace{}, choices: map[string]terminalChoice{}},
 	}
+	a.avatarCandidates = ui.NewMemoFunc(func() map[string]string {
+		repo := a.active.Get()
+		pulls := a.pulls.Get()[repo].Data
+		if pulls == nil || pulls.Provider != shared.HostingProviderGithub || pulls.Remote == "" {
+			return nil
+		}
+		return publishedAvatarCommits(a.logs.Get()[repo], a.refs.Get()[repo].Remotes, pulls.Remote)
+	}, deepEqual[map[string]string])
+	return a
 }
 
 // load reads the settings, the recent repositories, the app's info and the identity, and reopens the tabs

@@ -202,6 +202,9 @@ dans Files).
     en cache mémoire borné (512), images décodées et bornées (≤ 256 Ko, ≤ 1024 px, PNG/JPEG/GIF/WebP), nouvel
     essai après 10 minutes. Fichiers : `commitavatar.go`, `internal/hosting/commitavatars.go`, `avatars.go`
     et leurs tests ; `golang.org/x/image` devient une dépendance directe (WebP).
+    Sur GitHub, le port privilégie un commit déjà accessible depuis une branche suivie du bon remote.
+    Un échec est mémorisé par dépôt, adresse et commit, pas pour toute l'adresse : un commit local
+    inconnu de GitHub ne masque plus la photo d'un commit publié du même auteur (cas Pack).
 
 ### Vérifications et suite
 

@@ -105,13 +105,22 @@ func uniqueAuthors(authors []shared.AuthorAsk) []shared.AuthorAsk {
 
 func (s *Service) pictures(r repository, p avatarProvider, asks []shared.AuthorAsk) map[string]string {
 	prefix := cmp.Or(r.Server, r.Host) + "|"
+	missKey := func(ask shared.AuthorAsk) string {
+		if r.Provider == shared.HostingProviderGithub {
+			// A commit can be missing on GitHub while another from this author
+			// is published. Don't let that miss hide the author's account.
+			return prefix + r.dir + "|" + ask.Email + "|" + ask.SHA
+		}
+		return prefix + ask.Email
+	}
 	out := make(map[string]string)
 	var missing []shared.AuthorAsk
 	for _, ask := range asks {
-		hit, ok := s.avatars.get(prefix + ask.Email)
-		if ok && hit.data != "" {
+		if hit, ok := s.avatars.get(prefix + ask.Email); ok && hit.data != "" {
 			out[ask.Email] = hit.data
-		} else if len(missing) < MaxAvatarAsks && (!ok || time.Since(hit.at) > 30*time.Minute) {
+			continue
+		}
+		if hit, ok := s.avatars.get(missKey(ask)); len(missing) < MaxAvatarAsks && (!ok || time.Since(hit.at) > 30*time.Minute) {
 			missing = append(missing, ask)
 		}
 	}
@@ -128,7 +137,11 @@ func (s *Service) pictures(r repository, p avatarProvider, asks []shared.AuthorA
 		if address := addresses[email]; address != "" {
 			images[i] = p.avatarClient().avatar(address, r.Server)
 		}
-		s.avatars.set(prefix+email, avatarEntry{data: images[i], at: time.Now()})
+		key := prefix + email
+		if images[i] == "" {
+			key = missKey(missing[i])
+		}
+		s.avatars.set(key, avatarEntry{data: images[i], at: time.Now()})
 	})
 	for i, data := range images {
 		if data != "" {

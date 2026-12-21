@@ -97,3 +97,46 @@ func TestCommitAvatarsUsesGitLabPicturesWithoutExternalFallback(t *testing.T) {
 		}
 	}
 }
+
+func TestCommitAvatarGitHubMissDoesNotHidePublishedCommit(t *testing.T) {
+	const email = "ane@example.com"
+	const avatar = "https://avatars.githubusercontent.com/u/1?s=64&v=4"
+	local, published := sha40("a"), sha40("b")
+	picture := obj("author", obj("email", email, "avatarUrl", avatar, "user", obj("login", "ane")))
+	h := setup(t, map[string]route{
+		"GET " + GH + "/user": ok(obj("login", "mikel")),
+		"POST " + GH + "/graphql": func(body any) reply {
+			var commit any
+			if strings.Contains(asObject(body).str("query"), published) {
+				commit = picture
+			}
+			return ok(obj("data", obj("repository", obj("c0", commit))))(body)
+		},
+		"GET " + avatar: answer(reply{body: png, headers: map[string]string{"Content-Type": "image/png"}}),
+	})
+	repo := githubRepo(t, "git@github.com:acme/widgets.git")
+	_, err := h.s.ConnectGithub(shared.GithubAuthMethodToken, TOKEN, nil)
+	must(t, err)
+	_, err = h.settings.UpdateSettings(map[string]any{"gravatar": false, "providerAvatars": true})
+	must(t, err)
+	get := func(sha string) string {
+		t.Helper()
+		got, err := h.s.CommitAvatars(repo, []shared.AuthorAsk{{Email: email, SHA: sha}})
+		must(t, err)
+		return got[email]
+	}
+	if get(local) != "" {
+		t.Fatal("local commit unexpectedly returned a photo")
+	}
+	h.http.reset()
+	if get(local) != "" || len(h.http.all()) != 0 {
+		t.Fatal("same unsuccessful commit should be cached")
+	}
+	if get(published) == "" {
+		t.Fatal("local commit miss masked the published commit")
+	}
+	h.http.reset()
+	if get(local) == "" || len(h.http.all()) != 0 {
+		t.Fatal("published avatar was not reused for the same author")
+	}
+}

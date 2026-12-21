@@ -29,9 +29,10 @@ type commitAvatarKey struct {
 }
 
 type commitAvatarSlot struct {
-	picture *ui.Signal[*ui.Bitmap]
-	waiting bool
-	tried   time.Time
+	picture          *ui.Signal[*ui.Bitmap]
+	waiting          bool
+	wanted, triedSHA string
+	tried            time.Time
 }
 
 // commitAvatarQueue holds a bounded in-memory cache and coalesces mounted graph
@@ -64,7 +65,8 @@ func (q *commitAvatarQueue) slot(key commitAvatarKey) *commitAvatarSlot {
 func (a *app) queueCommitAvatar(scope commitAvatarScope, ask shared.AuthorAsk) *commitAvatarSlot {
 	q := &a.commitAvatars
 	slot := q.slot(commitAvatarKey{scope, ask.Email})
-	if !slot.waiting && slot.picture.Peek() == nil && time.Since(slot.tried) >= 10*time.Minute {
+	slot.wanted = ask.SHA
+	if !slot.waiting && slot.picture.Peek() == nil && (slot.triedSHA != ask.SHA || time.Since(slot.tried) >= 10*time.Minute) {
 		slot.waiting = true
 		q.pending[scope] = append(q.pending[scope], ask)
 		a.scheduleCommitAvatars()
@@ -103,8 +105,11 @@ func (a *app) flushCommitAvatars() {
 		}, func() {
 			for _, ask := range asks {
 				if slot := q.slots[commitAvatarKey{scope, ask.Email}]; slot != nil {
-					slot.waiting, slot.tried = false, time.Now()
+					slot.waiting, slot.triedSHA, slot.tried = false, ask.SHA, time.Now()
 					slot.picture.Set(pictures[ask.Email])
+					if slot.picture.Peek() == nil && slot.wanted != ask.SHA {
+						a.queueCommitAvatar(scope, shared.AuthorAsk{Email: ask.Email, SHA: slot.wanted})
+					}
 				}
 			}
 			q.running = false
@@ -146,18 +151,29 @@ func (a *app) commitAvatar(repo, name, email, sha string, size float64) {
 		avatar(name, email, size)
 		return
 	}
-	scope := ui.NewMemo(func() commitAvatarScope {
+	type request struct {
+		scope commitAvatarScope
+		sha   string
+	}
+	current := ui.NewMemo(func() request {
 		st := a.settings.Get()
-		return commitAvatarScope{repo, st.Gravatar, st.ProviderAvatars && a.pulls.Get()[repo].Data != nil}
+		mode := commitAvatarScope{repo, st.Gravatar, st.ProviderAvatars && a.pulls.Get()[repo].Data != nil}
+		candidate := sha
+		if mode.provider && a.active.Get() == repo {
+			if published := a.avatarCandidates.Get()[email]; published != "" {
+				candidate = published
+			}
+		}
+		return request{mode, candidate}
 	})
-	bind := func(mode commitAvatarScope) *commitAvatarSlot {
-		if mode.gravatar || mode.provider {
-			return a.queueCommitAvatar(mode, shared.AuthorAsk{Email: email, SHA: sha})
+	bind := func(req request) *commitAvatarSlot {
+		if req.scope.gravatar || req.scope.provider {
+			return a.queueCommitAvatar(req.scope, shared.AuthorAsk{Email: email, SHA: req.sha})
 		}
 		return nil
 	}
-	source := ui.NewSignal(bind(ui.Untrack(scope.Get)))
-	ui.Watch(scope.Get, func(mode, _ commitAvatarScope) { source.Set(bind(mode)) })
+	source := ui.NewSignal(bind(ui.Untrack(current.Get)))
+	ui.Watch(current.Get, func(req, _ request) { source.Set(bind(req)) })
 	ui.DynamicOn(func() *ui.Bitmap {
 		if slot := source.Get(); slot != nil {
 			return slot.picture.Get()
@@ -170,4 +186,33 @@ func (a *app) commitAvatar(repo, name, email, sha string, size float64) {
 		}
 		ui.Image(picture).Fit(ui.Cover).Label(name).Style(s.Width(size), s.Height(size), s.NoShrink(true), s.Radius(size/2), s.Overflow(s.Clip))
 	})
+}
+
+// publishedAvatarCommits picks one commit per author from the loaded history of
+// the GitHub remote, not a local-only commit or a commit from another remote.
+// The graph log lists children before parents, so one pass marks the ancestry.
+func publishedAvatarCommits(commits []shared.Commit, refs []shared.Ref, remote string) map[string]string {
+	reachable := make(map[string]bool)
+	for _, ref := range refs {
+		if ref.Remote == remote {
+			reachable[ref.SHA] = true
+		}
+	}
+	if len(reachable) == 0 {
+		return nil
+	}
+	out := make(map[string]string)
+	for _, commit := range commits {
+		if !reachable[commit.SHA] {
+			continue
+		}
+		for _, parent := range commit.Parents {
+			reachable[parent] = true
+		}
+		email := strings.ToLower(strings.TrimSpace(commit.AuthorEmail))
+		if email != "" && out[email] == "" {
+			out[email] = commit.SHA
+		}
+	}
+	return out
 }

@@ -7,6 +7,8 @@ import (
 	"image/png"
 	"testing"
 
+	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
+
 	"github.com/egoist/mygo/ui"
 )
 
@@ -29,5 +31,22 @@ func TestDecodeCommitAvatarOnlyAcceptsSmallRasterImages(t *testing.T) {
 		if decodeCommitAvatar(data) != nil {
 			t.Fatal("unsupported or oversized avatar accepted")
 		}
+	}
+}
+
+func TestPublishedAvatarCommitsPrefersGitHubHistory(t *testing.T) {
+	commits := []shared.Commit{
+		{SHA: "local", AuthorEmail: "me@example.com", Parents: []string{"published"}},
+		{SHA: "mirror", AuthorEmail: "me@example.com"},
+		{SHA: "published", AuthorEmail: "other@example.com", Parents: []string{"older"}},
+		{SHA: "older", AuthorEmail: " ME@example.com "},
+	}
+	refs := []shared.Ref{{Remote: "gitlab", SHA: "mirror"}, {Remote: "origin", SHA: "published"}}
+	got := publishedAvatarCommits(commits, refs, "origin")
+	if got["me@example.com"] != "older" || got["other@example.com"] != "published" {
+		t.Fatalf("unexpected published commits: %v", got)
+	}
+	if got := publishedAvatarCommits(commits, refs, "unknown"); len(got) != 0 {
+		t.Fatalf("used a different remote's history: %v", got)
 	}
 }
