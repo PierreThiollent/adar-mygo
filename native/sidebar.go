@@ -37,7 +37,7 @@ func (a *app) leftPanel() {
 			if !ok {
 				return nil
 			}
-			tree := buildTree(refs, t.Info.Remotes, nil, nil)
+			tree := buildTree(refs, t.Info.Remotes, a.sidebarPullsFor(t), nil)
 			return flattenTree(tree, flattenOptions{filter: filter.Get(), collapsedSections: a.collapsedSections.Get(), folders: a.folders.Get(), filterCollapsed: map[string]bool{}})
 		}, func(x, y []sidebarRow) bool { return false })
 		ui.List(rows, func(r sidebarRow) string { return r.key }, func(r sidebarRow, _ ui.ListRow) {
@@ -129,6 +129,24 @@ func (a *app) sidebarRow(r sidebarRow, filter *ui.Signal[string]) {
 		ui.Row().Style(sbRow, s.PaddingLeft(indent)).Children(func() {
 			ui.Icon(icon("circle-dot")).Style(s.Width(13), s.Height(13), s.NoShrink(true), s.TextColor(tk.Accent))
 			label(r.node.label, s.Of(s.FontWeight(s.Semibold)))
+		})
+	case sidebarKindPull:
+		pr := *r.node.pull
+		ui.ButtonBase().Label(r.node.label).Tooltip(pullTitle(pr)).Style(sbRow, s.PaddingLeft(indent)).OnClick(func() {
+			t, _ := a.activeTab()
+			a.selectPull(t.Path, pr.Number)
+		}).Children(func() {
+			pullStateIcon(pr.State, 13)
+			label(r.node.label, s.Of())
+			ui.Text(pullRef(pr)).Style(sbCount, s.NoShrink(true))
+		})
+	case sidebarKindPullPrompt:
+		ui.ButtonBase().Label(r.node.label).Style(sbRow, s.PaddingLeft(indent), s.TextColor(tk.Accent)).OnClick(func() {
+			t, _ := a.activeTab()
+			a.openConnect(t.Path, nil)
+		}).Children(func() {
+			ui.Icon(icon("git-pull-request")).Style(s.Width(13), s.Height(13), s.NoShrink(true))
+			ui.Text(r.node.label).Style(s.MaxLines(1))
 		})
 	case sidebarKindHint:
 		ui.Text(r.text).Style(s.Height(24), s.PaddingLeft(indent+6), s.FontSize(fsSM), s.TextColor(tk.Text3))

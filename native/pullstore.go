@@ -243,3 +243,42 @@ func (a *app) syncPulls() {
 		}
 	})
 }
+
+// sidebarPullsFor is what the left panel's pull request section shows of an open repository: nothing without a
+// supported remote or before the sign-ins are known, a prompt while they are off, else its open pull requests.
+func (a *app) sidebarPullsFor(t openTab) *sidebarPulls {
+	h, ok := repoHosting(t.Info, knownServersOf(a.settings.Get()))
+	c := a.conns.Get()
+	if !ok || !hostingKnown(h, c) {
+		return nil
+	}
+	title := capitalPullNoun(h.Provider, true)
+	if !hostingOn(h, c) {
+		return &sidebarPulls{state: "off", provider: shared.ProviderNames[h.Provider], title: title}
+	}
+	st := a.pulls.Get()[t.Path]
+	switch {
+	case st.Data != nil:
+		var refs *shared.RefsResult
+		if r, ok := a.refs.Get()[t.Path]; ok {
+			refs = &r
+		}
+		return &sidebarPulls{state: "on", pulls: indexPulls(st.Data, refs).open, title: title}
+	case st.Error != "":
+		return &sidebarPulls{state: "error", message: st.Error, title: title}
+	}
+	return &sidebarPulls{state: "loading", title: title}
+}
+
+// hostingKnown reports whether the sign-ins of h's service were read.
+func hostingKnown(h shared.HostingRemote, c pullConnections) bool {
+	switch h.Provider {
+	case shared.HostingProviderGithub:
+		return c.Github != nil
+	case shared.HostingProviderAzure:
+		return c.Azure != nil
+	case shared.HostingProviderGitlab:
+		return c.Gitlab != nil
+	}
+	return c.Bitbucket != nil
+}

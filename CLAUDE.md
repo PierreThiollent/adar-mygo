@@ -72,9 +72,9 @@ Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
   `internal/hosting` complet (Pi) et servi par le backend (jetons dans les Secrets de MyGo), état des pull requests
   (`pullstore.go` : connexions, lecture à l'affichage, après un fetch, toutes les 3 minutes), pastille d'une branche
   dans le graphe (`pullchip.go`), panneau d'une pull request (`pullpanel.go` : état, checks, revue, conflits,
-  description, commits, merge selon la méthode puis nettoyage, check out, « Bring base in ») ; reste : dialogue de
-  connexion (ConnectDialog, page Comptes des réglages), section Pull requests du panneau gauche, pastille de la
-  barre d'outils, création (CreatePullDialog, après un push), suivi et nouveautés (PullNews), worktree d'une pull
+  description, commits, merge selon la méthode puis nettoyage, check out, « Bring base in ») ; dialogue de connexion (`connect.go` : GitHub par gh, navigateur ou jeton ; GitLab, Bitbucket,
+  Azure DevOps par jeton), section Pull requests du panneau gauche ; reste : glab et git pour GitLab, page
+  Intégrations des réglages (couper une connexion), pastille de la barre d'outils, création (CreatePullDialog, après un push), suivi et nouveautés (PullNews), worktree d'une pull
   request, vue de revue (ReviewView), inbox, notifications
 - [ ] 11. Barre de menus, notifications, commande `adar`, associations de fichiers, mises à jour, WSL
 

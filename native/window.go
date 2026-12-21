@@ -44,6 +44,7 @@ func (a *app) view() {
 	a.settingsDialog(a.settingsOpen)
 	a.initDialog()
 	a.cloneDialog()
+	a.connectDialog()
 	a.identityDialog(a.identityOpen)
 	a.questionDialog()
 	a.cleanupDialog()
