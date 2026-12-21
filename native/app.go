@@ -107,6 +107,8 @@ type app struct {
 	conns        *ui.Signal[pullConnections]
 	pulls        *ui.Signal[map[string]repoPulls]
 	pullsLoading map[string]bool
+	// createPullFor is what the create dialog starts from, nil when it is closed.
+	createPullFor *ui.Signal[*createPullTarget]
 	// connectFor is the service the dialog turning pull requests on is open for, nil when it is closed.
 	connectFor *ui.Signal[*connectTarget]
 	// pullCommitCache are pull requests' commits, by repository, number and head.
@@ -155,6 +157,7 @@ func newApp(b *backend.Backend) *app {
 		pulls:             ui.NewSignalFunc(map[string]repoPulls{}, deepEqual[map[string]repoPulls]),
 		pullsLoading:      map[string]bool{},
 		connectFor:        ui.NewSignal[*connectTarget](nil),
+		createPullFor:     ui.NewSignal[*createPullTarget](nil),
 		pullCommitCache:   ui.NewSignalFunc(map[string]pullCommitList{}, func(x, y map[string]pullCommitList) bool { return false }),
 		refs:              ui.NewSignalFunc(map[string]shared.RefsResult{}, deepEqual[map[string]shared.RefsResult]),
 		logs:              ui.NewSignalFunc(map[string][]shared.Commit{}, deepEqual[map[string][]shared.Commit]),

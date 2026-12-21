@@ -45,6 +45,7 @@ func (a *app) view() {
 	a.initDialog()
 	a.cloneDialog()
 	a.connectDialog()
+	a.createPullDialog()
 	a.identityDialog(a.identityOpen)
 	a.questionDialog()
 	a.cleanupDialog()

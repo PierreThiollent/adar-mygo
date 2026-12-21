@@ -74,7 +74,8 @@ Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
   dans le graphe (`pullchip.go`), panneau d'une pull request (`pullpanel.go` : état, checks, revue, conflits,
   description, commits, merge selon la méthode puis nettoyage, check out, « Bring base in ») ; dialogue de connexion (`connect.go` : GitHub par gh, navigateur ou jeton ; GitLab, Bitbucket,
   Azure DevOps par jeton), section Pull requests du panneau gauche ; reste : glab et git pour GitLab, page
-  Intégrations des réglages (couper une connexion), pastille de la barre d'outils, création (CreatePullDialog, après un push), suivi et nouveautés (PullNews), worktree d'une pull
+  Intégrations des réglages (couper une connexion), création (`createpull.go`, menu de la section Pull requests ; menus d'une pull request) ; reste aussi : pastille de
+  la barre d'outils, proposer la création après un push, suivi et nouveautés (PullNews), worktree d'une pull
   request, vue de revue (ReviewView), inbox, notifications
 - [ ] 11. Barre de menus, notifications, commande `adar`, associations de fichiers, mises à jour, WSL
 

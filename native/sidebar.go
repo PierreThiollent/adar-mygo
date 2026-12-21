@@ -193,7 +193,27 @@ func (a *app) sidebarRowMenu(t openTab, r sidebarRow) []menuItem {
 	n := r.node
 	switch r.kind {
 	case sidebarKindSection:
+		if r.id == sectionPulls {
+			noun := "pull request"
+			if h, ok := repoHosting(t.Info, knownServersOf(a.settings.Peek())); ok {
+				noun = pullNoun(h.Provider, false)
+			}
+			return []menuItem{
+				{Label: "Create " + noun + "…", Icon: "git-pull-request", OnClick: func() { a.StartPullRequest(t.Path, "", "") }},
+				{Label: "Refresh", Icon: "refresh-cw", OnClick: func() { a.loadPulls(t.Path, true) }},
+			}
+		}
 		return menus.sectionMenu(c, r.id, a.containerMenu(t.Path, n))
+	case sidebarKindPull:
+		pr := *n.pull
+		return []menuItem{
+			{Kind: menuHeader, Label: pullRef(pr) + " " + pr.Title},
+			{Label: "Check out", Icon: "check", OnClick: func() { a.checkoutPull(t.Path, pr) }},
+			{Label: "Open on " + providerName(pr), Icon: "external-link", OnClick: func() { a.OpenURL(pr.URL) }},
+			{Kind: menuSeparator},
+			{Label: "Copy link", Icon: "copy", OnClick: func() { a.CopyText(pr.URL, "Copied the link to "+pullRef(pr)) }},
+			{Label: "Copy branch name", Icon: "copy", OnClick: func() { a.CopyText(pr.HeadRef, "Copied branch name") }},
+		}
 	case sidebarKindRemote:
 		return menus.remoteMenu(c, sidebarRemote{name: n.name, url: n.url, refs: collectRefs(n)}, false)
 	case sidebarKindFolder:

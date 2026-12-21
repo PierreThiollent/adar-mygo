@@ -56,5 +56,18 @@ func TestPullRequestsInTheWindow(t *testing.T) {
 		if sel := a.selected.Peek()[repo]; sel.Kind != selectPull || sel.Number != 42 {
 			t.Errorf("selection %+v", sel)
 		}
+		// feat/x has one: Create shows it; main has none and nothing that origin/main lacks... origin has no branches.
+		a.StartPullRequest(repo, "feat/x", "")
+		if sel := a.selected.Peek()[repo]; sel.Kind != selectPull || a.createPullFor.Peek() != nil {
+			t.Errorf("started a second pull request for feat/x")
+		}
+		a.StartPullRequest(repo, "main", "")
+		frames(tt, 4)
+		shot(t, tt, "create-pull")
+		for _, want := range []string{"Create pull request", "From", "Into", "origin has no branches to merge into."} {
+			if !tt.HasExactText(want) {
+				t.Errorf("no %q in %q", want, tt.Texts())
+			}
+		}
 	})
 }
