@@ -157,3 +157,12 @@ func TestImageComparison(t *testing.T) {
 		eq(t, "faded", out.Pix[0], byte(199))
 	})
 }
+
+// diffAt is items[index], failing the test when there is none.
+func diffAt[T any](t *testing.T, items []T, index int) *T {
+	t.Helper()
+	if index < 0 || index >= len(items) {
+		t.Fatalf("no item %d among %d", index, len(items))
+	}
+	return &items[index]
+}
