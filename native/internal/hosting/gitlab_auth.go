@@ -18,6 +18,7 @@ import (
 type glabCLI struct{}
 
 func (glabCLI) Forget(string) {}
+
 func (glabCLI) Token(host string) (string, bool) {
 	if !githubHost.MatchString(host) {
 		return "", false
@@ -42,6 +43,7 @@ func (glabCLI) Token(host string) (string, bool) {
 	}
 	return GlabStatusToken(run("auth", "status", "--hostname", host, "--show-token"))
 }
+
 func gitCredential(server string) (string, bool) {
 	u, err := url.Parse(server)
 	if err != nil {
@@ -52,7 +54,25 @@ func gitCredential(server string) (string, bool) {
 		input += "path=" + path + "\n"
 	}
 	// Do not pick up a credential helper from the working directory's repository.
-	res, err := gitcmd.RunGit(context.Background(), []string{"-c", "core.askPass=", "-c", "credential.interactive=false", "credential", "fill"}, gitcmd.RunOptions{Dir: os.TempDir(), Input: []byte(input + "\n"), AllowFailure: true, Timeout: 15 * time.Second, Env: map[string]string{"GIT_ASKPASS": "", "SSH_ASKPASS": "", "GCM_INTERACTIVE": "never", "GIT_TERMINAL_PROMPT": "0", "GIT_DIR": "", "GIT_WORK_TREE": ""}})
+	args := []string{
+		"-c", "core.askPass=",
+		"-c", "credential.interactive=false",
+		"credential", "fill",
+	}
+	res, err := gitcmd.RunGit(context.Background(), args, gitcmd.RunOptions{
+		Dir:          os.TempDir(),
+		Input:        []byte(input + "\n"),
+		AllowFailure: true,
+		Timeout:      15 * time.Second,
+		Env: map[string]string{
+			"GIT_ASKPASS":         "",
+			"SSH_ASKPASS":         "",
+			"GCM_INTERACTIVE":     "never",
+			"GIT_TERMINAL_PROMPT": "0",
+			"GIT_DIR":             "",
+			"GIT_WORK_TREE":       "",
+		},
+	})
 	if err != nil || res.Code != 0 {
 		return "", false
 	}
@@ -66,6 +86,7 @@ func gitCredential(server string) (string, bool) {
 	}
 	return "", false
 }
+
 func (s *Service) gitlabToken(server string, m shared.ServerAuth) (string, error) {
 	host := serverHost(server)
 	switch m {
@@ -86,12 +107,14 @@ func (s *Service) gitlabToken(server string, m shared.ServerAuth) (string, error
 		return "", hostingError(shared.CodeAuthFailed, "No token for "+host+" is stored on this computer. Sign in again.")
 	}
 }
+
 func (s *Service) gitlabClient(server, t string) *apiClient {
 	api := newAPIClient(s.deps, server+"/api/v4", "GitLab", "Bearer "+t)
 	api.errorMessage = shared.GitlabErrorMessage
 	api.onUnauthorized = func() { s.gitlab.users.Delete(server) }
 	return api
 }
+
 func (s *Service) gitlabWho(server string, api *apiClient) (*shared.GitlabUser, error) {
 	if v, ok := s.gitlab.users.Load(server); ok {
 		return v.(*shared.GitlabUser), nil
@@ -107,6 +130,7 @@ func (s *Service) gitlabWho(server string, api *apiClient) (*shared.GitlabUser, 
 	s.gitlab.users.Store(server, &who)
 	return &who, nil
 }
+
 func (s *Service) gitlabConnections(detect string) (shared.GitlabConnections, error) {
 	c := shared.GitlabConnections{Servers: []shared.GitlabConnectionsServer{}, CanStoreToken: s.deps.Keychain != nil}
 	settings, err := s.deps.Settings.Settings()
@@ -138,6 +162,7 @@ func (s *Service) gitlabConnections(detect string) (shared.GitlabConnections, er
 	}
 	return c, nil
 }
+
 func (s *Service) connectGitlab(opts shared.GitlabConnect) error {
 	if opts.Method == "" {
 		opts.Method = "token"
@@ -171,7 +196,9 @@ func (s *Service) connectGitlab(opts shared.GitlabConnect) error {
 	if err != nil {
 		var e *shared.AdarError
 		if opts.Method == "git" && errors.As(err, &e) && e.Code == shared.CodeAuthFailed {
-			return hostingError(shared.CodeAuthFailed, "What git keeps for "+serverHost(server)+" is not a token GitLab accepts (it may be a password). Use a personal access token.")
+			msg := "What git keeps for " + serverHost(server) + " is not a token GitLab accepts " +
+				"(it may be a password). Use a personal access token."
+			return hostingError(shared.CodeAuthFailed, msg)
 		}
 		return err
 	}

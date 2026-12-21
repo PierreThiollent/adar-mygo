@@ -24,6 +24,7 @@ type pendingCode struct {
 	next, expires int64
 	busy          bool
 }
+
 type deviceResponse struct {
 	Device      string `json:"device_code"`
 	User        string `json:"user_code"`
@@ -47,15 +48,18 @@ func (d deviceResponse) message(fallback string, secrets ...string) string {
 	}
 	return "GitHub: " + text
 }
+
 func (s *Service) browserAvailable() bool {
 	return s.deps.GithubOAuth != nil && clientIDPattern.MatchString(s.deps.GithubOAuth.ClientID)
 }
+
 func (s *Service) now() int64 {
 	if f := s.deps.GithubOAuth.Now; f != nil {
 		return f().UnixMilli()
 	}
 	return time.Now().UnixMilli()
 }
+
 func (s *Service) devicePost(path string, form url.Values) (deviceResponse, error) {
 	var d deviceResponse
 	form.Set("client_id", s.deps.GithubOAuth.ClientID)
@@ -79,10 +83,12 @@ func (s *Service) devicePost(path string, form url.Values) (deviceResponse, erro
 		d = deviceResponse{}
 	}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		return d, hostingError(shared.CodeAuthFailed, d.message(fmt.Sprintf("GitHub refused the sign-in (HTTP %d)", res.StatusCode), form.Get("device_code")))
+		fallback := fmt.Sprintf("GitHub refused the sign-in (HTTP %d)", res.StatusCode)
+		return d, hostingError(shared.CodeAuthFailed, d.message(fallback, form.Get("device_code")))
 	}
 	return d, nil
 }
+
 func (s *Service) startDevice() (shared.GithubDeviceCode, error) {
 	var empty shared.GithubDeviceCode
 	if !s.githubStore("").Available() {
@@ -96,7 +102,9 @@ func (s *Service) startDevice() (shared.GithubDeviceCode, error) {
 		return empty, err
 	}
 	u, err := url.Parse(d.URI)
-	if err != nil || u.Scheme != "https" || !strings.EqualFold(u.Host, "github.com") || u.User != nil || d.Device == "" || !userCodePattern.MatchString(d.User) || strings.Contains(d.URI, d.Device) || d.User == d.Device {
+	trustedPage := err == nil && u.Scheme == "https" && strings.EqualFold(u.Host, "github.com") && u.User == nil
+	validCode := d.Device != "" && userCodePattern.MatchString(d.User)
+	if !trustedPage || !validCode || strings.Contains(d.URI, d.Device) || d.User == d.Device {
 		return empty, hostingError(shared.CodeUnknown, d.message("GitHub did not give a code to sign in with"))
 	}
 	if d.Interval == 0 {
@@ -107,7 +115,13 @@ func (s *Service) startDevice() (shared.GithubDeviceCode, error) {
 	}
 	now := s.now()
 	interval := min(60, max(1, d.Interval))
-	p := &pendingCode{id: rand.Text(), code: d.Device, interval: interval, next: now + int64(interval)*1000, expires: now + int64(min(1800, max(60, d.Expires)))*1000}
+	p := &pendingCode{
+		id:       rand.Text(),
+		code:     d.Device,
+		interval: interval,
+		next:     now + int64(interval)*1000,
+		expires:  now + int64(min(1800, max(60, d.Expires)))*1000,
+	}
 	s.deviceMu.Lock()
 	defer s.deviceMu.Unlock()
 	s.pending = slices.DeleteFunc(s.pending, func(p *pendingCode) bool { return p.expires <= now })
@@ -117,9 +131,11 @@ func (s *Service) startDevice() (shared.GithubDeviceCode, error) {
 	s.pending = append(s.pending, p)
 	return shared.GithubDeviceCode{ID: p.id, UserCode: d.User, VerificationURI: d.URI, Interval: interval, ExpiresAt: p.expires}, nil
 }
+
 func (s *Service) forgetCode(id string) {
 	s.pending = slices.DeleteFunc(s.pending, func(p *pendingCode) bool { return p.id == id })
 }
+
 func (s *Service) pollDevice(id string) (string, error) {
 	over := hostingError(shared.CodeCancelled, "This sign-in is over. Start again.")
 	expired := hostingError(shared.CodeAuthFailed, "The code expired before it was entered on GitHub. Start again.")

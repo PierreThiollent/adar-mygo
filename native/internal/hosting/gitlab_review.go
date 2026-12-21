@@ -32,7 +32,15 @@ func (g *gitlabProvider) review(n int) (shared.PullReviewData, error) {
 	if err != nil {
 		return empty, err
 	}
-	data, ok := shared.GitlabReview(shared.GitlabReviewAnswers{MR: decoded(mr), Discussions: discussions, Reviewers: extra[0], Approvals: extra[1], Drafts: extra[2], Commits: extra[3], Viewer: g.viewer()})
+	data, ok := shared.GitlabReview(shared.GitlabReviewAnswers{
+		MR:          decoded(mr),
+		Discussions: discussions,
+		Reviewers:   extra[0],
+		Approvals:   extra[1],
+		Drafts:      extra[2],
+		Commits:     extra[3],
+		Viewer:      g.viewer(),
+	})
 	if !ok {
 		return empty, hostingError(shared.CodeNotFound, fmt.Sprintf("Merge request !%d was not found on GitLab", n))
 	}
@@ -47,6 +55,7 @@ func fullSHA(s string) string {
 	}
 	return strings.ToLower(s)
 }
+
 func (g *gitlabProvider) current(n int, commit string) (diffRefs, error) {
 	m, err := g.read(g.mr(n))
 	if err != nil {
@@ -65,6 +74,7 @@ func (g *gitlabProvider) current(n int, commit string) (diffRefs, error) {
 	}
 	return refs, nil
 }
+
 func lineNumbers(l PlacedLine) object {
 	o := object{}
 	if l.OldLine != nil {
@@ -75,6 +85,7 @@ func lineNumbers(l PlacedLine) object {
 	}
 	return o
 }
+
 func lineRef(l PlacedLine) object {
 	o := lineNumbers(l)
 	o["line_code"] = fmt.Sprintf("%x_%d_%d", sha1.Sum([]byte(l.NewPath)), l.OldPos, l.NewPos)
@@ -84,6 +95,7 @@ func lineRef(l PlacedLine) object {
 	}
 	return o
 }
+
 func (r diffRefs) position(repo string, c shared.DraftComment) (object, error) {
 	file, err := ReadFileLines(repo, r.base, r.head, c.Path)
 	if err != nil {
@@ -99,6 +111,7 @@ func (r diffRefs) position(repo string, c shared.DraftComment) (object, error) {
 	}
 	return p, nil
 }
+
 func (g *gitlabProvider) reviewAction(n int, a shared.ReviewAction, repo string) error {
 	p := g.mr(n)
 	thread := p + "/discussions/" + url.PathEscape(a.ThreadID)
@@ -125,6 +138,7 @@ func (g *gitlabProvider) reviewAction(n int, a shared.ReviewAction, repo string)
 	}
 	return g.submit(p, repo, refs, a)
 }
+
 func (g *gitlabProvider) submit(p, repo string, refs diffRefs, a shared.ReviewAction) error {
 	path := p + "/draft_notes"
 	started, err := g.optional(path + "?per_page=100")

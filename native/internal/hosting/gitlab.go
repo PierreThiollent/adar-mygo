@@ -17,11 +17,13 @@ type gitlabCaches struct {
 	forks    cache[string]
 	activity cache[gitlabFollowed]
 }
+
 type gitlabFollowed struct {
 	key      string
 	activity shared.PullActivity
 	answered bool
 }
+
 type gitlabProvider struct {
 	*apiClient
 	at        shared.HostingRemote
@@ -41,11 +43,24 @@ func (s *Service) gitlabFor(at shared.HostingRemote, servers []shared.HostingSer
 		}
 		api := s.gitlabClient(server.URL, token)
 		name := at.Owner + "/" + at.Name
-		return &gitlabProvider{apiClient: api, at: at, path: "/projects/" + url.PathEscape(name), web: server.URL + "/" + name, caches: &s.gitlab, viewer: func() *shared.GitlabUser { who, _ := s.gitlabWho(server.URL, api); return who }}, nil
+		return &gitlabProvider{
+			apiClient: api,
+			at:        at,
+			path:      "/projects/" + url.PathEscape(name),
+			web:       server.URL + "/" + name,
+			caches:    &s.gitlab,
+			viewer: func() *shared.GitlabUser {
+				// Keep the list available even if the profile cannot be read.
+				who, _ := s.gitlabWho(server.URL, api)
+				return who
+			},
+		}, nil
 	}
 	return nil, nil
 }
+
 func (g *gitlabProvider) mr(n int) string { return fmt.Sprintf("%s/merge_requests/%d", g.path, n) }
+
 func (g *gitlabProvider) pipeline(p object) *shared.GitlabPipeline {
 	id, project := p.num("id"), p.num("project_id")
 	if id == 0 {
@@ -72,6 +87,7 @@ func (g *gitlabProvider) pipeline(p object) *shared.GitlabPipeline {
 	}
 	return out
 }
+
 func (g *gitlabProvider) fork(m object) *string {
 	id := m.num("source_project_id")
 	if id == 0 || id == m.num("target_project_id") {
@@ -92,6 +108,7 @@ func (g *gitlabProvider) fork(m object) *string {
 	g.caches.forks.set(g.base+path, name)
 	return &name
 }
+
 func (g *gitlabProvider) follow(m object, approvers []shared.GitlabUser, who *shared.GitlabUser) (gitlabFollowed, bool) {
 	p := g.mr(m.num("iid"))
 	names := []string{}
@@ -125,7 +142,12 @@ func (g *gitlabProvider) follow(m object, approvers []shared.GitlabUser, who *sh
 		return f, false
 	}
 	f.key = key
-	f.activity = shared.GitlabActivity(shared.GitlabActivityAnswers{Notes: decoded(notes), Commits: decoded(commits), Versions: decoded(versions)}, who, m.str("target_branch"))
+	answers := shared.GitlabActivityAnswers{
+		Notes:    decoded(notes),
+		Commits:  decoded(commits),
+		Versions: decoded(versions),
+	}
+	f.activity = shared.GitlabActivity(answers, who, m.str("target_branch"))
 	for _, v := range asList(reviewers) {
 		r := asObject(v)
 		if who != nil && strings.EqualFold(r.child("user").str("username"), who.Username) {
@@ -139,6 +161,7 @@ func (g *gitlabProvider) follow(m object, approvers []shared.GitlabUser, who *sh
 	g.caches.activity.set(id, f)
 	return f, true
 }
+
 func (g *gitlabProvider) detailed(m object, who *shared.GitlabUser) (shared.PullRequest, bool) {
 	path := g.mr(m.num("iid"))
 	if full, err := g.read(path); err == nil {
@@ -157,6 +180,7 @@ func (g *gitlabProvider) detailed(m object, who *shared.GitlabUser) (shared.Pull
 	}
 	return pr, ok
 }
+
 func (g *gitlabProvider) list() (*shared.RepoPullRequests, error) {
 	project, err := g.get(g.path)
 	if err != nil {
@@ -166,7 +190,20 @@ func (g *gitlabProvider) list() (*shared.RepoPullRequests, error) {
 	permissions := p.child("permissions")
 	access := max(permissions.child("project_access").num("access_level"), permissions.child("group_access").num("access_level"))
 	_, known := p["permissions"]
-	out := &shared.RepoPullRequests{Provider: g.at.Provider, Host: serverHost(g.at.Server), Owner: g.at.Owner, Name: g.at.Name, Remote: g.at.Remote, WebURL: g.web, DefaultBranch: cmp.Or(p.str("default_branch"), "main"), MergeMethods: shared.GitlabMergeMethods(project), CanMerge: !known || access >= 30, ReportsConflicts: true, MergeChecks: true, Pulls: []shared.PullRequest{}}
+	out := &shared.RepoPullRequests{
+		Provider:         g.at.Provider,
+		Host:             serverHost(g.at.Server),
+		Owner:            g.at.Owner,
+		Name:             g.at.Name,
+		Remote:           g.at.Remote,
+		WebURL:           g.web,
+		DefaultBranch:    cmp.Or(p.str("default_branch"), "main"),
+		MergeMethods:     shared.GitlabMergeMethods(project),
+		CanMerge:         !known || access >= 30,
+		ReportsConflicts: true,
+		MergeChecks:      true,
+		Pulls:            []shared.PullRequest{},
+	}
 	who := g.viewer()
 	if who != nil {
 		out.Viewer = who.Username
@@ -196,6 +233,7 @@ func (g *gitlabProvider) list() (*shared.RepoPullRequests, error) {
 	}
 	return out, nil
 }
+
 func (g *gitlabProvider) commits(n int) ([]shared.PullCommit, error) {
 	b, err := g.get(g.mr(n) + "/commits?per_page=100")
 	if err != nil {
@@ -203,11 +241,18 @@ func (g *gitlabProvider) commits(n int) ([]shared.PullCommit, error) {
 	}
 	return shared.GitlabCommits(b), nil
 }
+
 func (g *gitlabProvider) create(o shared.CreatePullOptions) (shared.PullRequest, error) {
 	if o.Draft {
 		o.Title = "Draft: " + o.Title
 	}
-	b, err := g.json("POST", g.path+"/merge_requests", object{"source_branch": o.Head, "target_branch": o.Base, "title": o.Title, "description": o.Body, "remove_source_branch": false})
+	b, err := g.json("POST", g.path+"/merge_requests", object{
+		"source_branch":        o.Head,
+		"target_branch":        o.Base,
+		"title":                o.Title,
+		"description":          o.Body,
+		"remove_source_branch": false,
+	})
 	if err != nil {
 		return shared.PullRequest{}, err
 	}
@@ -217,6 +262,7 @@ func (g *gitlabProvider) create(o shared.CreatePullOptions) (shared.PullRequest,
 	}
 	return pr, nil
 }
+
 func (g *gitlabProvider) merge(n int, o shared.MergePullOptions) error {
 	mr, err := g.read(g.mr(n))
 	if err != nil {
@@ -235,6 +281,7 @@ func (g *gitlabProvider) merge(n int, o shared.MergePullOptions) error {
 	}
 	return g.send("PUT", g.mr(n)+"/merge", object{"sha": sha, "squash": o.Method == "squash", "should_remove_source_branch": false})
 }
+
 func (g *gitlabProvider) source(n int) (pullSource, error) {
 	m, err := g.read(g.mr(n))
 	if err != nil {
@@ -247,6 +294,7 @@ func (g *gitlabProvider) source(n int) (pullSource, error) {
 	}
 	return src, nil
 }
+
 func (g *gitlabProvider) mergeChecks(n int) (*shared.MergeChecks, error) {
 	b, err := g.get(g.mr(n))
 	if err != nil {
@@ -254,6 +302,7 @@ func (g *gitlabProvider) mergeChecks(n int) (*shared.MergeChecks, error) {
 	}
 	return new(shared.GitlabMergeChecks(b)), nil
 }
+
 func (g *gitlabProvider) protectedBranches() ([]string, bool, error) {
 	b, err := g.get(g.path + "/protected_branches?per_page=100")
 	if err != nil {

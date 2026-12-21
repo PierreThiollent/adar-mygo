@@ -23,6 +23,7 @@ type ghCLI struct{}
 var githubHost = regexp.MustCompile(`^[a-zA-Z0-9.-]{1,200}(:[0-9]{1,5})?$`)
 
 func (ghCLI) Forget(string) {}
+
 func (ghCLI) Token(host string) (string, bool) {
 	if host == "" {
 		host = "github.com"
@@ -41,6 +42,7 @@ func (ghCLI) Token(host string) (string, bool) {
 	}
 	return token, true
 }
+
 func (g ghCLI) Login(host string) (string, bool) {
 	token, ok := g.Token(host)
 	if !ok {
@@ -79,12 +81,17 @@ func (s *Service) githubClient(server, token string) *githubClient {
 	api.accept = "application/vnd.github+json"
 	api.headers = http.Header{"X-GitHub-Api-Version": {"2022-11-28"}}
 	api.errorMessage = shared.GithubErrorMessage
-	api.onUnauthorized = func() { s.logins.Delete(server); s.deps.GH.Forget(serverHost(server)) }
+	api.onUnauthorized = func() {
+		s.logins.Delete(server)
+		s.deps.GH.Forget(serverHost(server))
+	}
 	return &githubClient{api, prefix}
 }
+
 func (c *githubClient) rest(method, path string, body any) (json.RawMessage, error) {
 	return c.api.json(method, c.prefix+path, body)
 }
+
 func (c *githubClient) login() (string, error) {
 	data, err := c.rest("GET", "/user", nil)
 	if err != nil {
@@ -96,6 +103,7 @@ func (c *githubClient) login() (string, error) {
 	}
 	return user.Login, nil
 }
+
 func (c *githubClient) graphql(query string, variables map[string]any) (json.RawMessage, error) {
 	raw, err := c.api.json("POST", "/graphql", map[string]any{"query": query, "variables": variables})
 	if err != nil {
@@ -139,18 +147,26 @@ type githubProvider struct {
 func (g *githubProvider) variables() map[string]any {
 	return map[string]any{"owner": g.at.Owner, "name": g.at.Name}
 }
+
 func (g *githubProvider) list() (*shared.RepoPullRequests, error) {
 	data, err := g.graphql(shared.PullsQuery, g.variables())
 	if err != nil {
 		return nil, err
 	}
-	result, ok := shared.PullsFromQuery(data, shared.PullsAt{Owner: g.at.Owner, Name: g.at.Name, Remote: g.at.Remote, Host: g.at.Host})
+	result, ok := shared.PullsFromQuery(data, shared.PullsAt{
+		Owner:  g.at.Owner,
+		Name:   g.at.Name,
+		Remote: g.at.Remote,
+		Host:   g.at.Host,
+	})
 	if !ok {
 		return nil, hostingError(shared.CodeNotFound, "GitHub: "+g.at.Owner+"/"+g.at.Name+" was not found, or this sign-in has no access to it")
 	}
 	return &result, nil
 }
+
 func (g *githubProvider) pull(n int) string { return fmt.Sprintf("%s/pulls/%d", g.path, n) }
+
 func (g *githubProvider) commits(n int) ([]shared.PullCommit, error) {
 	data, err := g.rest("GET", g.pull(n)+"/commits?per_page=100", nil)
 	if err != nil {
@@ -158,6 +174,7 @@ func (g *githubProvider) commits(n int) ([]shared.PullCommit, error) {
 	}
 	return shared.PullCommitsFromRest(data), nil
 }
+
 func (g *githubProvider) create(opts shared.CreatePullOptions) (shared.PullRequest, error) {
 	data, err := g.rest("POST", g.path+"/pulls", opts)
 	if err != nil {
@@ -169,6 +186,7 @@ func (g *githubProvider) create(opts shared.CreatePullOptions) (shared.PullReque
 	}
 	return pr, nil
 }
+
 func (g *githubProvider) merge(n int, opts shared.MergePullOptions) error {
 	if opts.Method == shared.MergeMethodFastForward {
 		return invalid("GitHub does not merge by fast-forwarding")
@@ -185,6 +203,7 @@ func (g *githubProvider) merge(n int, opts shared.MergePullOptions) error {
 	}
 	return err
 }
+
 func (g *githubProvider) source(n int) (pullSource, error) {
 	data, err := g.rest("GET", g.pull(n), nil)
 	if err != nil {
@@ -201,7 +220,9 @@ func (g *githubProvider) source(n int) (pullSource, error) {
 	}
 	return src, nil
 }
+
 func (*githubProvider) mergeChecks(int) (*shared.MergeChecks, error) { return nil, nil }
+
 func (g *githubProvider) protectedBranches() ([]string, bool, error) {
 	data, err := g.rest("GET", g.path+"/branches?protected=true&per_page=100", nil)
 	if err != nil {
@@ -209,6 +230,7 @@ func (g *githubProvider) protectedBranches() ([]string, bool, error) {
 	}
 	return shared.GithubProtected(data), true, nil
 }
+
 func githubRepoPath(at shared.HostingRemote) string {
 	return "/repos/" + url.PathEscape(at.Owner) + "/" + url.PathEscape(at.Name)
 }

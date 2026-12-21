@@ -17,18 +17,21 @@ func serverHost(server string) string {
 	}
 	return u.Host
 }
+
 func (s *Service) githubStore(server string) *TokenStore {
 	if server == "" {
 		return NewTokenStore(s.deps.Keychain, "github-token")
 	}
 	return s.serverStore("github", server)
 }
+
 func githubMethod(server shared.HostingServer) shared.GithubAuthMethod {
 	if server.Auth == "gh" {
 		return shared.GithubAuthMethodGH
 	}
 	return shared.GithubAuthMethodToken
 }
+
 func (s *Service) githubToken(server string, m shared.GithubAuthMethod) (string, error) {
 	host := serverHost(server)
 	if m == shared.GithubAuthMethodGH {
@@ -38,7 +41,9 @@ func (s *Service) githubToken(server string, m shared.GithubAuthMethod) (string,
 		if host == "" {
 			host = "github.com"
 		}
-		return "", hostingError(shared.CodeAuthFailed, "The GitHub CLI is not signed in to "+host+". Run “gh auth login --hostname "+host+"”, or sign in again in Adar.")
+		msg := "The GitHub CLI is not signed in to " + host + ". Run “gh auth login --hostname " +
+			host + "”, or sign in again in Adar."
+		return "", hostingError(shared.CodeAuthFailed, msg)
 	}
 	if t, ok := s.githubStore(server).Read(); ok {
 		return t, nil
@@ -60,6 +65,7 @@ func (s *Service) knownLogin(server string, m shared.GithubAuthMethod) string {
 	}
 	return ""
 }
+
 func (s *Service) identity(server string, m shared.GithubAuthMethod) (login, problem *string) {
 	if user := s.knownLogin(server, m); user != "" {
 		return &user, nil
@@ -75,13 +81,18 @@ func (s *Service) identity(server string, m shared.GithubAuthMethod) (login, pro
 	}
 	return nil, new(err.Error())
 }
+
 func (s *Service) connection(opts shared.GithubConnectionOptions) (shared.GithubConnection, error) {
 	settings, err := s.deps.Settings.Settings()
 	if err != nil {
 		return shared.GithubConnection{}, err
 	}
 	store := s.githubStore("").Available()
-	c := shared.GithubConnection{CanStoreToken: store, CanUseBrowser: store && s.browserAvailable(), Servers: []shared.GithubConnectionServer{}}
+	c := shared.GithubConnection{
+		CanStoreToken: store,
+		CanUseBrowser: store && s.browserAvailable(),
+		Servers:       []shared.GithubConnectionServer{},
+	}
 	m := shared.GithubAuthMethod(settings.GithubAuth)
 	asked, _ := system.NormalizeServerURL(opts.Server, false)
 	if opts.DetectGh || asked == "" && m == shared.GithubAuthMethodGH {
@@ -100,6 +111,7 @@ func (s *Service) connection(opts shared.GithubConnectionOptions) (shared.Github
 	}
 	return c, nil
 }
+
 func (s *Service) saveGithub(server, remoteHost string, m shared.GithubAuthMethod) error {
 	if server == "" {
 		_, err := s.deps.Settings.UpdateSettings(map[string]any{"githubAuth": m})
@@ -111,6 +123,7 @@ func (s *Service) saveGithub(server, remoteHost string, m shared.GithubAuthMetho
 	}
 	return s.updateServers("githubServers", settings.GithubServers, server, remoteHost, shared.ServerAuth(m))
 }
+
 func (s *Service) signIn(m shared.GithubAuthMethod, token string, target *shared.GithubServerTarget) (shared.GithubConnection, error) {
 	var empty shared.GithubConnection
 	server, remote := "", ""

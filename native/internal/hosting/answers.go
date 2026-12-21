@@ -22,6 +22,7 @@ func decoded(data json.RawMessage) any {
 	}
 	return v
 }
+
 func encoded(v any) json.RawMessage {
 	b, err := json.Marshal(v)
 	if err != nil {
@@ -29,11 +30,26 @@ func encoded(v any) json.RawMessage {
 	}
 	return b
 }
-func asObject(v any) object            { m, _ := v.(map[string]any); return m }
-func asList(v any) []any               { a, _ := v.([]any); return a }
+
+func asObject(v any) object {
+	m, _ := v.(map[string]any)
+	return m
+}
+
+func asList(v any) []any {
+	a, _ := v.([]any)
+	return a
+}
+
 func (o object) child(k string) object { return asObject(o[k]) }
-func (o object) list(k string) []any   { return asList(o[k]) }
-func (o object) str(k string) string   { s, _ := o[k].(string); return s }
+
+func (o object) list(k string) []any { return asList(o[k]) }
+
+func (o object) str(k string) string {
+	s, _ := o[k].(string)
+	return s
+}
+
 func (o object) num(k string) int {
 	n, _ := o[k].(float64)
 	if n != float64(int(n)) {
@@ -41,20 +57,29 @@ func (o object) num(k string) int {
 	}
 	return int(n)
 }
-func (o object) flag(k string) bool                           { b, _ := o[k].(bool); return b }
+
+func (o object) flag(k string) bool {
+	b, _ := o[k].(bool)
+	return b
+}
+
 func (a *apiClient) get(path string) (json.RawMessage, error) { return a.json("GET", path, nil) }
+
 func (a *apiClient) read(path string) (object, error) {
 	b, err := a.get(path)
 	return asObject(decoded(b)), err
 }
+
 func (a *apiClient) send(method, path string, body any) error {
 	_, err := a.json(method, path, body)
 	return err
 }
+
 func (a *apiClient) optional(path string) (any, error) {
 	b, err := a.get(path)
 	return decoded(b), unlessRefused(err)
 }
+
 func (a *apiClient) optionalAnswers(base string, paths ...string) ([]any, error) {
 	out := make([]any, len(paths))
 	for i, path := range paths {
@@ -98,6 +123,7 @@ func (c *cache[T]) get(k string) (T, bool) {
 	v, ok := c.values[k]
 	return v, ok
 }
+
 func (c *cache[T]) set(k string, v T) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -114,9 +140,11 @@ func (c *cache[T]) set(k string, v T) {
 	c.order = append(c.order, k)
 	c.values[k] = v
 }
+
 func (s *Service) serverStore(kind, server string) *TokenStore {
 	return NewTokenStore(s.deps.Keychain, fmt.Sprintf("%s-%.8x", kind, sha256.Sum256([]byte(server))))
 }
+
 func (s *Service) updateServers(key string, servers []shared.HostingServer, server, remote string, method shared.ServerAuth) error {
 	servers = slices.DeleteFunc(servers, func(v shared.HostingServer) bool { return v.URL == server })
 	if method != "" {

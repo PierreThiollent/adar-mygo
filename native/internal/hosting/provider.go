@@ -22,19 +22,23 @@ type provider interface {
 	mergeChecks(int) (*shared.MergeChecks, error)
 	protectedBranches() ([]string, bool, error)
 }
+
 type reviewProvider interface {
 	review(int) (shared.PullReviewData, error)
 	reviewAction(int, shared.ReviewAction, string) error
 }
+
 type avatarProvider interface {
 	avatars([]shared.AuthorAsk) (map[string]string, error)
 }
+
 type imageProvider interface{ image(string) (string, error) }
 
 type pullSource struct {
 	head      string
 	from, ref string
 }
+
 type repository struct {
 	shared.HostingRemote
 	provider
@@ -42,9 +46,11 @@ type repository struct {
 }
 
 func invalid(message string) error { return hostingError(shared.CodeInvalidArgument, message) }
+
 func changedSinceLooked(service, noun string) error {
 	return invalid("The " + noun + " changed on " + service + " since Adar last looked. Check it again before merging.")
 }
+
 func unlessRefused(err error) error {
 	var e *shared.AdarError
 	if errors.As(err, &e) && (e.Code == shared.CodeInvalidArgument || e.Code == shared.CodeNotFound) {
@@ -52,9 +58,11 @@ func unlessRefused(err error) error {
 	}
 	return err
 }
+
 func runGit(repo string, allowFailure bool, args ...string) (gitcmd.Result, error) {
 	return gitcmd.RunGit(context.Background(), args, gitcmd.RunOptions{Dir: repo, AllowFailure: allowFailure})
 }
+
 func assertRepo(repo string) error {
 	if !filepath.IsAbs(repo) {
 		return hostingError(shared.CodeNotARepo, "Repository path is required")
@@ -88,7 +96,12 @@ func remoteOf(repo string, settings shared.AppSettings) (repository, error) {
 		preferred = m[1]
 	}
 	remotes := ParseRemoteURLs(urls.Stdout)
-	at, ok := shared.PickHostingRemote(remotes, shared.KnownServers{Github: settings.GithubServers, Gitlab: settings.GitlabServers, Bitbucket: settings.BitbucketServers}, preferred)
+	servers := shared.KnownServers{
+		Github:    settings.GithubServers,
+		Gitlab:    settings.GitlabServers,
+		Bitbucket: settings.BitbucketServers,
+	}
+	at, ok := shared.PickHostingRemote(remotes, servers, preferred)
 	if !ok {
 		return repository{}, nil
 	}
@@ -104,6 +117,7 @@ func remoteOf(repo string, settings shared.AppSettings) (repository, error) {
 	}
 	return r, nil
 }
+
 func (s *Service) providerFor(repo string) (repository, error) {
 	settings, err := s.deps.Settings.Settings()
 	if err != nil {
@@ -114,6 +128,9 @@ func (s *Service) providerFor(repo string) (repository, error) {
 		return r, err
 	}
 	switch r.Provider {
+	case shared.HostingProviderBitbucketCloud, shared.HostingProviderBitbucketServer:
+		r.provider, err = s.bitbucketFor(r, settings)
+		return r, err
 	case "gitlab":
 		r.provider, err = s.gitlabFor(r.HostingRemote, settings.GitlabServers)
 		return r, err
@@ -135,10 +152,16 @@ func (s *Service) providerFor(repo string) (repository, error) {
 		if err != nil {
 			return r, err
 		}
-		r.provider = &githubProvider{githubClient: s.githubClient(r.Server, token), at: r.HostingRemote, path: githubRepoPath(r.HostingRemote), viewer: s.knownLogin(r.Server, m)}
+		r.provider = &githubProvider{
+			githubClient: s.githubClient(r.Server, token),
+			at:           r.HostingRemote,
+			path:         githubRepoPath(r.HostingRemote),
+			viewer:       s.knownLogin(r.Server, m),
+		}
 	}
 	return r, nil
 }
+
 func (s *Service) requireProvider(repo string) (repository, error) {
 	r, err := s.providerFor(repo)
 	if err != nil {
@@ -152,29 +175,34 @@ func (s *Service) requireProvider(repo string) (repository, error) {
 	}
 	return r, nil
 }
+
 func (s *Service) forPull(repo string, n int) (repository, error) {
 	if n <= 0 || int64(n) > 1<<53-1 {
 		return repository{}, invalid("Invalid pull request number")
 	}
 	return s.requireProvider(repo)
 }
+
 func (r repository) fetch(from, ref string) error {
 	if from == "" || strings.HasPrefix(from, "-") || strings.HasPrefix(ref, "-") {
 		return invalid("Invalid fork address")
 	}
-	if from != r.Remote {
+	if from != r.Remote && !strings.HasPrefix(from, "git@bitbucket.org:") {
 		u, err := url.Parse(from)
-		if err != nil || u.Scheme != "https" && !strings.HasPrefix(from, "git@bitbucket.org:") {
+		if err != nil || u.Scheme != "https" || u.Host != "bitbucket.org" || u.User != nil {
 			return invalid("Invalid fork address")
 		}
 	}
 	_, err := runGit(r.dir, false, "fetch", from, ref)
 	return err
 }
+
 func (r repository) tracking(branch string) string { return "refs/remotes/" + r.Remote + "/" + branch }
+
 func (r repository) fetchBranch(branch string) error {
 	return r.fetch(r.Remote, "+refs/heads/"+branch+":"+r.tracking(branch))
 }
+
 func (r repository) makeBranch(n int, src pullSource) (string, error) {
 	if !shared.IsSafeBranchName(src.head) {
 		return "", invalid("The pull request has an unusable branch name")

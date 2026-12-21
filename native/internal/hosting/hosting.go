@@ -81,6 +81,7 @@ type Service struct {
 	deviceMu sync.Mutex
 	pending  []*pendingCode
 	gitlab   gitlabCaches
+	bb       bitbucketCaches
 }
 
 // NewService returns a service with what it needs.
@@ -184,23 +185,29 @@ func (s *Service) CancelGithubSignIn(id string) error {
 
 // BitbucketConnections says how Adar is signed in to Bitbucket Cloud and Data Center servers.
 func (s *Service) BitbucketConnections() (shared.BitbucketConnections, error) {
-	var r0 shared.BitbucketConnections
-	// not ported
-	return r0, nil
+	s.authMu.Lock()
+	defer s.authMu.Unlock()
+	return s.bbConnections()
 }
 
 // ConnectBitbucket signs in to Bitbucket Cloud (an email and an API token) or a Data Center server (an HTTP access token).
 func (s *Service) ConnectBitbucket(opts shared.BitbucketConnect) (shared.BitbucketConnections, error) {
-	var r0 shared.BitbucketConnections
-	// not ported
-	return r0, nil
+	s.authMu.Lock()
+	defer s.authMu.Unlock()
+	if err := s.connectBitbucket(opts); err != nil {
+		return shared.BitbucketConnections{}, err
+	}
+	return s.bbConnections()
 }
 
 // DisconnectBitbucket signs out of Bitbucket Cloud or a server.
 func (s *Service) DisconnectBitbucket(target shared.BitbucketTarget) (shared.BitbucketConnections, error) {
-	var r0 shared.BitbucketConnections
-	// not ported
-	return r0, nil
+	s.authMu.Lock()
+	defer s.authMu.Unlock()
+	if err := s.disconnectBitbucket(target); err != nil {
+		return shared.BitbucketConnections{}, err
+	}
+	return s.bbConnections()
 }
 
 // GitlabConnections says how Adar is signed in to GitLab servers; Detect also says which sign-ins glab and git have for that server.
