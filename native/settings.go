@@ -4,6 +4,7 @@ package main
 // General section is here; the others come with their features.
 
 import (
+	"runtime"
 	"strconv"
 
 	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
@@ -191,6 +192,9 @@ func (a *app) generalSettings() {
 			})
 		}
 		st := a.settings.Peek()
+		if runtime.GOOS == "darwin" {
+			switchRow("Menu bar icon", "Show open repositories and their branches in the menu bar.", "menuBarIcon", st.MenuBarIcon)
+		}
 		switchRow("Confirm dangerous actions", "Ask before force push, hard reset and discarding changes.", "confirmDangerous", st.ConfirmDangerous)
 		switchRow("Gravatar avatars", "Load author pictures from gravatar.com (sends a hash of the email). Initials are used otherwise.", "gravatar", st.Gravatar)
 		switchRow("Pictures from GitHub, GitLab and Bitbucket", "For repositories whose pull requests are on: authors' pictures from their accounts there, when Gravatar has none.", "providerAvatars", st.ProviderAvatars)

@@ -99,6 +99,7 @@ func main() {
 				}
 				a.view()
 				a.takeOpens(requests, c.Post)
+				a.installTray(c.Post)
 			}),
 		})
 	})
