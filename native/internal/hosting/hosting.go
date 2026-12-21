@@ -7,6 +7,8 @@ package hosting
 import (
 	"errors"
 	"net/http"
+	"regexp"
+	"strings"
 	"time"
 
 	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
@@ -77,10 +79,17 @@ func NewService(deps Deps) *Service {
 	return &Service{deps: deps}
 }
 
+var remoteLine = regexp.MustCompile(`^remote\.(.+)\.url (.+)$`)
+
 // ParseRemoteURLs reads the output of `git config --get-regexp ^remote\..*\.url$`: each remote with its address.
 func ParseRemoteURLs(lines string) []shared.RemoteURL {
-	// not ported
-	return nil
+	out := []shared.RemoteURL{}
+	for line := range strings.SplitSeq(lines, "\n") {
+		if m := remoteLine.FindStringSubmatch(strings.TrimSpace(line)); m != nil {
+			out = append(out, shared.RemoteURL{Name: m[1], URL: m[2]})
+		}
+	}
+	return out
 }
 
 // GithubConnection says how Adar is signed in to GitHub and its servers; DetectGh also asks gh who it is signed in as.
