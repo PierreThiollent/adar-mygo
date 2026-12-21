@@ -66,8 +66,17 @@ type app struct {
 	cleanupFor, keptFor *ui.Signal[string]
 	// remotesFor and addRemoteFor name the repository whose remotes, or the remote to add, show.
 	remotesFor, addRemoteFor *ui.Signal[string]
-	credentials              *ui.Signal[[]shared.AdarEvent]
-	credential               *ui.Signal[*shared.AdarEvent]
+	// rewordFor is the commit whose message the message dialog edits.
+	rewordFor *ui.Signal[*rewordTarget]
+	// conflictOpen is the conflicted file the conflict tool shows, by repository.
+	conflictOpen *ui.Signal[map[string]string]
+	// histories are the repositories' undo histories; historyRev changes with each of them.
+	histories map[string]*repoHistory
+	// mergePrefills are the merge messages prefilled in the composer, by repository.
+	mergePrefills map[string]messageParts
+	historyRev    *ui.Signal[int]
+	credentials   *ui.Signal[[]shared.AdarEvent]
+	credential    *ui.Signal[*shared.AdarEvent]
 	// fileView shows the right panel's files as paths or as a tree.
 	fileView *ui.Signal[detailsViewMode]
 	// identityOpen shows the identity dialog for a repository ("" for the global identity).
@@ -140,6 +149,11 @@ func newApp(b *backend.Backend) *app {
 		keptFor:           ui.NewSignal(""),
 		remotesFor:        ui.NewSignal(""),
 		addRemoteFor:      ui.NewSignal(""),
+		rewordFor:         ui.NewSignal[*rewordTarget](nil),
+		conflictOpen:      ui.NewSignalFunc(map[string]string{}, maps.Equal[map[string]string]),
+		histories:         map[string]*repoHistory{},
+		mergePrefills:     map[string]messageParts{},
+		historyRev:        ui.NewSignal(0),
 		credentials:       ui.NewSignalFunc[[]shared.AdarEvent](nil, deepEqual[[]shared.AdarEvent]),
 		credential:        ui.NewSignal[*shared.AdarEvent](nil),
 		fetchedAt:         ui.NewSignalFunc(map[string]time.Time{}, deepEqual[map[string]time.Time]),

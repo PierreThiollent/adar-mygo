@@ -34,15 +34,19 @@ func (a *app) toolbar() {
 			a.branchPicker()
 		})
 		ui.Row().Style(s.NoShrink(true), s.Align(s.Center), s.Gap(2)).Children(func() {
-			toolAction("undo-2", "Undo", nil)
-			toolAction("redo-2", "Redo", nil)
+			active := func() string { t, _ := a.activeTab(); return t.Path }
+			toolActionIf("undo-2", "Undo", func() bool { return a.lastLabel(active(), false) != "" }, func() { a.Undo(active()) })
+			toolActionIf("redo-2", "Redo", func() bool { return a.lastLabel(active(), true) != "" }, func() { a.Redo(active()) })
 			ui.Box().Style(toolDivider)
 			toolAction("arrow-down-to-line", "Pull", func() { t, _ := a.activeTab(); a.Pull(t.Path) })
 			toolAction("arrow-up-from-line", "Push", func() { t, _ := a.activeTab(); a.Push(t.Path, "") })
 			ui.Box().Style(toolDivider)
 			toolAction("git-branch-plus", "Branch", func() { t, _ := a.activeTab(); a.CreateBranch(t.Path, "") })
-			toolAction("archive", "Stash", nil)
-			toolAction("archive-restore", "Pop", nil)
+			toolActionIf("archive", "Stash", func() bool {
+				st := a.status.Get()[active()]
+				return len(st.Staged)+len(st.Unstaged) > 0
+			}, func() { a.Stash(active(), false) })
+			toolActionIf("archive-restore", "Pop", func() bool { return len(a.refs.Get()[active()].Stashes) > 0 }, func() { a.PopStash(active(), 0) })
 		})
 		ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Align(s.Center), s.Justify(s.End), s.Gap(4)).Children(func() {
 			ui.ButtonBase().Style(toolIcon).Label("Search commits").Tooltip("Search commits (⌘F)").OnClick(func() { a.searchOpen.Set(!a.searchOpen.Peek()) }).Children(func() {
@@ -81,6 +85,14 @@ func toolAction(iconName, label string, onClick func()) {
 		b.OnClick(onClick)
 	}
 	b.Children(func() {
+		ui.Icon(icon(iconName)).Style(s.Width(18), s.Height(18))
+		ui.Text(label)
+	})
+}
+
+// toolActionIf is a toolbar action enabled while enabled says so.
+func toolActionIf(iconName, label string, enabled func() bool, onClick func()) {
+	ui.ButtonBase().Style(toolButton).Label(label).Disabled(func() bool { return !enabled() }).OnClick(onClick).Children(func() {
 		ui.Icon(icon(iconName)).Style(s.Width(18), s.Height(18))
 		ui.Text(label)
 	})

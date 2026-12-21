@@ -122,18 +122,9 @@ func (a *app) SetSoloRef(repo, ref string) {
 
 // The actions of later features.
 
-func (a *app) CherryPick(repo string, shas []string)    { a.later("Cherry-pick") }
-func (a *app) Revert(repo string, shas []string)        { a.later("Revert") }
 func (a *app) StartInteractiveRebase(repo, base string) { a.later("Interactive rebase") }
-func (a *app) EditMessage(repo, sha string)             { a.later("Editing a commit message") }
-func (a *app) Merge(repo, name string)                  { a.later("Merge") }
-func (a *app) Rebase(repo, onto string)                 { a.later("Rebase") }
-func (a *app) ApplyStash(repo string, index int)        { a.later("Applying a stash") }
-func (a *app) PopStash(repo string, index int)          { a.later("Popping a stash") }
-func (a *app) DropStash(repo string, index int)         { a.later("Deleting a stash") }
 func (a *app) StageAll(repo string)                     { a.later("Staging") }
 func (a *app) UnstageAll(repo string)                   { a.later("Unstaging") }
-func (a *app) Stash(repo string, ask bool)              { a.later("Stashing") }
 func (a *app) DiscardAll(repo string)                   { a.later("Discarding changes") }
 func (a *app) OpenWorktree(repo, path string)           { a.later("Worktrees") }
 func (a *app) RemoveWorktreeAt(repo, path string)       { a.later("Worktrees") }

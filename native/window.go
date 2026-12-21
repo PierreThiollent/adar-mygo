@@ -48,6 +48,7 @@ func (a *app) view() {
 	a.keptDialog()
 	a.remotesDialog()
 	a.addRemoteDialog()
+	a.rewordDialog()
 	a.credentialDialog()
 }
 
@@ -81,9 +82,18 @@ func (a *app) centre() {
 		t, _ := a.activeTab()
 		return a.center.Get()[t.Path]
 	}, func(x, y *shared.DiffTarget) bool { return sameTarget(x, y) })
+	conflict := ui.NewMemo(func() string {
+		t, _ := a.activeTab()
+		return a.conflictOpen.Get()[t.Path]
+	})
 	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill)).Children(func() {
-		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Hidden(func() bool { return diff.Get() != nil }).Children(a.graph)
+		ui.Dynamic(func() { a.operationBanner(a.active.Get()) })
+		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Hidden(func() bool { return diff.Get() != nil || conflict.Get() != "" }).Children(a.graph)
 		ui.Dynamic(func() {
+			if file := conflict.Get(); file != "" {
+				a.conflictView(a.active.Peek(), file)
+				return
+			}
 			if target := diff.Get(); target != nil {
 				a.diffView(a.active.Peek(), *target)
 			}

@@ -92,7 +92,7 @@ func (a *app) wipFileMenu(repo string, kind shared.DiffTargetKind, f shared.File
 // conflictMenu is the menu of a conflicted file.
 func (a *app) conflictMenu(repo, path string) []menuItem {
 	items := []menuItem{
-		{Label: "Resolve conflict…", Icon: "triangle-alert", OnClick: func() { a.later("Resolving conflicts") }},
+		{Label: "Resolve conflict…", Icon: "triangle-alert", OnClick: func() { a.OpenConflict(repo, path) }},
 		{Label: "Mark as resolved", Icon: "circle-check", OnClick: func() { a.stageFiles(repo, []string{path}) }},
 		sep,
 		{Label: "Open in your editor", Icon: "external-link", OnClick: func() { a.later("Opening files in your editor") }},

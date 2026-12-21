@@ -232,7 +232,7 @@ func (a *app) wipRow(repo string, kind shared.DiffTargetKind, f shared.FileChang
 			case shared.DiffStaged:
 				ui.ButtonBase().Label("Unstage File").Style(wipRowBtn).OnClick(apply).Children(func() { ui.Text("Unstage File") })
 			default:
-				ui.ButtonBase().Label("Resolve").Style(wipRowBtn).OnClick(func() { a.later("Resolving conflicts") }).Children(func() { ui.Text("Resolve") })
+				ui.ButtonBase().Label("Resolve").Style(wipRowBtn).OnClick(func() { a.OpenConflict(repo, f.Path) }).Children(func() { ui.Text("Resolve") })
 			}
 		})
 	})
@@ -246,6 +246,13 @@ func (a *app) composer(repo string, lists ui.Reader[[3][]shared.FileChange]) {
 		m := maps.Clone(a.drafts.Peek())
 		m[repo] = d
 		a.drafts.Set(m)
+	})
+	a.watchMergeMessage(repo)
+	// A draft changed elsewhere (an undone commit gives its message back, a merge prefills its own) shows here.
+	ui.Watch(func() commitDraft { return a.drafts.Get()[repo] }, func(d, _ commitDraft) {
+		summary.Set(d.summary)
+		description.Set(d.description)
+		amend.Set(d.amend)
 	})
 	busy := ui.NewSignal(false)
 	counts := func() (conflicted, unstaged, staged int) {
@@ -310,6 +317,7 @@ func (a *app) composer(repo string, lists ui.Reader[[3][]shared.FileChange]) {
 				sha string
 				err error
 			)
+			before := a.headSHA(repo)
 			a.run(func() {
 				if stageAll {
 					if err = a.b.StageAll(repo); err != nil {
@@ -323,6 +331,7 @@ func (a *app) composer(repo string, lists ui.Reader[[3][]shared.FileChange]) {
 					a.toast(shared.DescribeError(err))
 					return
 				}
+				a.recordCommit(repo, sha, opts, before)
 				summary.Set("")
 				description.Set("")
 				amend.Set(false)

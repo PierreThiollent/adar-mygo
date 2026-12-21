@@ -3,12 +3,18 @@ package main
 import (
 	"math"
 	"strconv"
+	"strings"
 )
 
 // summarizeList joins up to max items and counts the rest.
 func summarizeList(items []string, max int) string {
-	// not ported
-	return ""
+	switch n := len(items); {
+	case n <= 1:
+		return strings.Join(items, "")
+	case n <= max:
+		return strings.Join(items[:n-1], ", ") + " and " + items[n-1]
+	}
+	return strings.Join(items[:max], ", ") + " and " + strconv.Itoa(len(items)-max) + " more"
 }
 
 // relativeTime is how long ago (or in how long) ts was, in English as Intl.RelativeTimeFormat words it with
