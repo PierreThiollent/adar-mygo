@@ -109,6 +109,13 @@ type app struct {
 	pullsLoading map[string]bool
 	// createPullFor is what the create dialog starts from, nil when it is closed.
 	createPullFor *ui.Signal[*createPullTarget]
+	// reviewFor is the pull request review each repository tab shows in place of the graph; reviews what was read
+	// of each (by reviewKey); reviewDrafts the comments kept for each pull request's review (by pullKey); viewedMarks
+	// the files marked Viewed in Adar where the service keeps no marks (pullKey → path → head).
+	reviewFor    *ui.Signal[map[string]*reviewTarget]
+	reviews      *ui.Signal[map[string]reviewEntry]
+	reviewDrafts *ui.Signal[map[string][]shared.DraftComment]
+	viewedMarks  *ui.Signal[map[string]map[string]string]
 	// inboxFor are the repository tabs showing the inbox in place of the graph.
 	inboxFor *ui.Signal[map[string]bool]
 	// notices are the pull requests as the last reading of this run saw them, for notifications.
@@ -163,6 +170,10 @@ func newApp(b *backend.Backend) *app {
 		connectFor:        ui.NewSignal[*connectTarget](nil),
 		createPullFor:     ui.NewSignal[*createPullTarget](nil),
 		inboxFor:          ui.NewSignalFunc(map[string]bool{}, deepEqual[map[string]bool]),
+		reviewFor:         ui.NewSignalFunc(map[string]*reviewTarget{}, deepEqual[map[string]*reviewTarget]),
+		reviews:           ui.NewSignalFunc(map[string]reviewEntry{}, func(x, y map[string]reviewEntry) bool { return false }),
+		reviewDrafts:      ui.NewSignalFunc(map[string][]shared.DraftComment{}, deepEqual[map[string][]shared.DraftComment]),
+		viewedMarks:       ui.NewSignalFunc(map[string]map[string]string{}, deepEqual[map[string]map[string]string]),
 		pullCommitCache:   ui.NewSignalFunc(map[string]pullCommitList{}, func(x, y map[string]pullCommitList) bool { return false }),
 		refs:              ui.NewSignalFunc(map[string]shared.RefsResult{}, deepEqual[map[string]shared.RefsResult]),
 		logs:              ui.NewSignalFunc(map[string][]shared.Commit{}, deepEqual[map[string][]shared.Commit]),

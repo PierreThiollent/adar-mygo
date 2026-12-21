@@ -230,19 +230,27 @@ func (a *app) inboxRow(active string, r inboxRow) {
 	if pr.State != shared.PullStateMerged {
 		pill, action = rowPill(r), rowAction(r, r.data.CanMerge)
 	}
-	run := func() {
-		// The review view comes later: until then a review opens the pull request in its repository.
+	show := func() {
 		a.active.Set(r.repo)
 		a.closeInbox(active)
 		a.selectPull(r.repo, pr.Number)
 		a.markSeen(r.repo, pr)
+	}
+	run := show
+	if action == "review" {
+		run = func() {
+			a.active.Set(r.repo)
+			a.closeInbox(active)
+			a.openReview(r.repo, pr.Number)
+		}
 	}
 	following := isFollowing(pr, marksOf(ui.Untrack(a.settings.Get), r.key))
 	ui.ButtonBase().Label(pullRef(pr) + " " + pr.Title).Tooltip(pr.Title + "\n" + pr.HeadRef + " → " + pr.BaseRef).Style(ibRow).OnClick(run).
 		ContextMenu(func(m *ui.Menu) {
 			items := []menuItem{
 				{Kind: menuHeader, Label: pullRef(pr) + " · " + pr.Title},
-				{Label: "Show in its repository", Icon: "chevron-right", OnClick: run},
+				{Label: "Review", Icon: "eye", OnClick: func() { a.active.Set(r.repo); a.closeInbox(active); a.openReview(r.repo, pr.Number) }},
+				{Label: "Show in its repository", Icon: "chevron-right", OnClick: show},
 				{Label: "Mark as seen", Icon: "circle-check", Disabled: !r.news.updated, OnClick: func() { a.markSeen(r.repo, pr) }},
 			}
 			if !pr.ViewerIsAuthor && pr.State != shared.PullStateMerged {

@@ -457,6 +457,13 @@ func (a *app) pullActions(repo string, pr shared.PullRequest, data shared.RepoPu
 	var checks *shared.MergeChecks
 	blocker := mergeBlocker(pr, data)
 	ui.Column().Style(prActions).Children(func() {
+		reviewFirst := !pr.ViewerIsAuthor && (pr.ReviewRequested || ui.Untrack(func() bool { n, _ := a.newsOf(repo, pr); return n.updated }))
+		review := func() { a.openReview(repo, pr.Number) }
+		if reviewFirst {
+			ui.PrimaryButton("Review changes").Tooltip("Review its changes here: comment on lines, approve or request changes").Style(s.Width(s.Fill)).OnClick(review)
+		} else {
+			ui.Button("Review changes").Tooltip("Review its changes here: comment on lines, approve or request changes").Style(s.Width(s.Fill)).OnClick(review)
+		}
 		if data.CanMerge && pr.State == shared.PullStateOpen {
 			if data.MergeChecks {
 				// Bitbucket Data Center's own merge checks say it best (permission, approvals, tasks, conflicts).
@@ -498,9 +505,6 @@ func (a *app) pullActions(repo string, pr shared.PullRequest, data shared.RepoPu
 			if pr.Mergeable == shared.PullRequestMergeableConflicts {
 				ui.Button("Bring " + pr.BaseRef + " in…").Tooltip("Merge " + pr.BaseRef + " into " + pr.HeadRef + " here and resolve the conflicts, then Push").
 					OnClick(func() { a.bringBaseIn(repo, pr, data) })
-			}
-			if !pr.ViewerIsAuthor {
-				ui.Button("Review on " + providerName(pr)).OnClick(func() { a.OpenURL(pr.URL) })
 			}
 		})
 	})

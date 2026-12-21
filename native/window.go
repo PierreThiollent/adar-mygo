@@ -101,8 +101,20 @@ func (a *app) centre() {
 	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill)).Children(func() {
 		ui.Dynamic(func() { a.operationBanner(a.active.Get()) })
 		inbox := ui.NewMemo(func() bool { return a.inboxFor.Get()[a.active.Get()] })
-		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Hidden(func() bool { return diff.Get() != nil || conflict.Get() != "" || rebase.Get() != "" || inbox.Get() }).Children(a.graph)
+		review := ui.NewMemo(func() int {
+			if t := a.reviewFor.Get()[a.active.Get()]; t != nil {
+				return t.Number
+			}
+			return 0
+		})
+		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Hidden(func() bool {
+			return diff.Get() != nil || conflict.Get() != "" || rebase.Get() != "" || inbox.Get() || review.Get() != 0
+		}).Children(a.graph)
 		ui.Dynamic(func() {
+			if n := review.Get(); n != 0 {
+				a.reviewView(a.active.Peek(), n)
+				return
+			}
 			if inbox.Get() {
 				a.inboxView(a.active.Peek())
 				return

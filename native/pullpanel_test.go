@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -79,6 +81,78 @@ func TestPullRequestsInTheWindow(t *testing.T) {
 			if !tt.HasExactText(want) {
 				t.Errorf("no %q in %q", want, tt.Texts())
 			}
+		}
+	})
+	t.Run("reviews a pull request: its files, a thread under its line, a comment kept for the review", func(t *testing.T) {
+		repo := realTempDir(t)
+		write := func(text string) {
+			if err := os.WriteFile(filepath.Join(repo, "a.txt"), []byte(text), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		git := func(args ...string) string {
+			out, err := runTestGit(repo, append([]string{"-c", "user.name=A", "-c", "user.email=a@x"}, args...)...)
+			if err != nil {
+				t.Fatalf("git %v: %v %s", args, err, out)
+			}
+			return strings.TrimSpace(out)
+		}
+		git("init", "-q", "-b", "main")
+		write("one\ntwo\nthree\n")
+		git("add", ".")
+		git("commit", "-q", "-m", "Base")
+		base := git("rev-parse", "HEAD")
+		git("remote", "add", "origin", "https://github.com/acme/widgets.git")
+		git("checkout", "-q", "-b", "feat/x")
+		write("one\n2\nthree\nfour\n")
+		git("commit", "-q", "-am", "Change a")
+		head := git("rev-parse", "HEAD")
+		a, _ := newTestApp(t, map[string]string{
+			"trusted.json":  `{"version":1,"repos":["` + repo + `"]}`,
+			"settings.json": `{"openTabs":["` + repo + `"],"activeTab":"` + repo + `","autoFetchMinutes":0}`,
+		})
+		tt := ui.NewTester(a.view, 1440, 900)
+		frames(tt, 4)
+		pr := shared.PullRequest{Provider: shared.HostingProviderGithub, Number: 7, Title: "Change a", URL: "https://github.com/acme/widgets/pull/7",
+			State: shared.PullStateOpen, Author: "ane", HeadRef: "feat/x", BaseRef: "main", HeadSha: head, CreatedAt: "2026-12-20T10:00:00Z", UpdatedAt: "2026-12-20T10:00:00Z", ReviewRequested: true}
+		data := &shared.RepoPullRequests{Provider: shared.HostingProviderGithub, Host: "github.com", Owner: "acme", Name: "widgets", Remote: "origin", DefaultBranch: "main", Pulls: []shared.PullRequest{pr}}
+		a.pulls.Set(map[string]repoPulls{repo: {Data: data, At: time.Now()}})
+		method := shared.GithubAuthMethodGH
+		a.conns.Set(pullConnections{Github: &shared.GithubConnection{Method: &method}})
+		files, err := a.b.CompareFiles(repo, base, head)
+		if err != nil || len(files) != 1 {
+			t.Fatalf("files %v, %v", files, err)
+		}
+		line := 2
+		review := &shared.PullReviewData{Number: 7, Viewer: "me", Title: "Change a", Author: "ane", HeadSha: head, BaseSha: base,
+			Features: shared.ReviewFeatures{Viewed: "github", Events: []shared.ReviewEvent{shared.ReviewEventComment, shared.ReviewEventApprove, shared.ReviewEventRequestChanges}},
+			Viewed:   map[string]shared.FileViewed{},
+			Threads:  []shared.ReviewThread{{ID: "t1", Path: "a.txt", Side: shared.DiffSideRight, Line: &line, CanReply: true, CanResolve: true, Comments: []shared.ReviewComment{{ID: 1, Author: "bob", Body: "Why 2?", CreatedAt: "2026-12-20T11:00:00Z"}}}},
+		}
+		// Fresh, so that showing it reads nothing from GitHub.
+		a.reviews.Set(map[string]reviewEntry{reviewKey(repo, 7): {data: review, rng: &shared.ReviewRange{Base: base, Head: head}, files: files, at: time.Now()}})
+		a.reviewFor.Set(map[string]*reviewTarget{repo: {Number: 7, Mode: "all", Tab: "files"}})
+		frames(tt, 6)
+		shot(t, tt, "review")
+		for _, want := range []string{"Change a", "a.txt", "0 of 1 viewed", "Why 2?", "YOUR REVIEW", "Submit review", "Approve"} {
+			if !tt.HasExactText(want) {
+				t.Errorf("no %q in %q", want, tt.Texts())
+			}
+		}
+		pull := a.pullKeyOf(repo, 7)
+		a.setDrafts(pull, []shared.DraftComment{{Path: "a.txt", Side: shared.DiffSideRight, Line: 4, Body: "Add a test"}})
+		frames(tt, 3)
+		if !tt.HasExactText("Submit review · 1") || !tt.HasExactText("1 pending") {
+			t.Errorf("draft not counted in %q", tt.Texts())
+		}
+		if err := tt.Click("Conversation 1"); err != nil {
+			t.Logf("tabs: %v", err)
+		}
+		a.setReview(repo, func(r *reviewTarget) { r.Tab = "conversation" })
+		frames(tt, 3)
+		shot(t, tt, "review-conversation")
+		if !tt.HasExactText("opened it") {
+			t.Errorf("no conversation in %q", tt.Texts())
 		}
 	})
 }

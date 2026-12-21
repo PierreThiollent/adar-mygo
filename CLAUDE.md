@@ -77,7 +77,11 @@ Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
   réglages (`integrations.go`), création (`createpull.go`, menus de la section et d'une pull request), pastille de
   la barre d'outils, création proposée après un push ; suivi et nouveautés (`pullnews.go` : point bleu
   des pastilles et du panneau gauche, cloche, « Mark as seen »), notifications système (un clic ouvre la pull
-  request) ; reste : inbox, vue de revue (ReviewView), worktree d'une pull request (avec la fonctionnalité 6)
+  request) ; inbox (`inboxview.go`, bouton Reviews), vue de revue (`reviewview.go` : fichiers avec Viewed,
+  depuis la dernière revue, diff avec fils de commentaires et réponses, commentaires gardés pour la revue ou
+  envoyés tout de suite, conversation, commits ; panneau de la revue : verdict, résumé, relecteurs, checks) ;
+  reste : worktree d'une pull request et revue du travail d'un agent (avec les fonctionnalités 6 et 8), portée « ce
+  groupe » de l'inbox (avec les groupes d'onglets), raccourcis V/N/P de la revue, suggestions de code
 - [ ] 11. Barre de menus, notifications, commande `adar`, associations de fichiers, mises à jour, WSL
 
 ## Écarts visuels connus (face à Electron)

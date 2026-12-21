@@ -75,6 +75,11 @@ func (a *app) rightPanel() {
 			if !ok {
 				return
 			}
+			if r := a.reviewFor.Get()[t.Path]; r != nil {
+				n := r.Number
+				ui.Untrack(func() struct{} { a.reviewPanel(t.Path, n); return struct{}{} })
+				return
+			}
 			sel := a.selected.Get()[t.Path]
 			switch sel.Kind {
 			case selectCommit:
