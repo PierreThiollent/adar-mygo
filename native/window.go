@@ -53,6 +53,7 @@ func (a *app) view() {
 	a.remotesDialog()
 	a.addRemoteDialog()
 	a.newWorktreeDialog()
+	a.palette()
 	a.rewordDialog()
 	a.credentialDialog()
 }
@@ -73,10 +74,10 @@ func (a *app) workspace() {
 	ui.Watch(left.Get, func(w, _ float32) { saveLater("leftPanelWidth", w) })
 	ui.Watch(right.Get, func(w, _ float32) { saveLater("rightPanelWidth", w) })
 	ui.Split(left, a.leftPanel, func() {
-		ui.Split(right, a.centre, a.rightPanel).Second().Reset(380).
+		ui.Split(right, a.centre, a.rightPanel).Second().Collapsed(a.rightHidden.Get).Reset(380).
 			Limits(ui.SplitLimits{FirstMin: 360, SecondMin: 280, SecondMax: 720}).
 			Style(s.Width(s.Fill), s.Height(s.Fill))
-	}).Reset(260).Limits(ui.SplitLimits{FirstMin: 180, FirstMax: 520, SecondMin: 640}).
+	}).Collapsed(a.leftHidden.Get).Reset(260).Limits(ui.SplitLimits{FirstMin: 180, FirstMax: 520, SecondMin: 640}).
 		Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
 }
 

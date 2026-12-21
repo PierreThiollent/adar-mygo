@@ -122,9 +122,6 @@ func (a *app) SetSoloRef(repo, ref string) {
 
 // The actions of later features.
 
-func (a *app) StageAll(repo string)           { a.later("Staging") }
-func (a *app) UnstageAll(repo string)         { a.later("Unstaging") }
-func (a *app) DiscardAll(repo string)         { a.later("Discarding changes") }
 func (a *app) RecoverLostCommits(repo string) { a.openReflog(repo, reflogLost) }
 func (a *app) OpenURL(url string) {
 	if err := a.b.OpenExternal(url); err != nil {
@@ -500,4 +497,29 @@ func (a *app) defaultRemote(repo string) string {
 		return names[0]
 	}
 	return ""
+}
+
+// StageAll stages every change of the working tree.
+func (a *app) StageAll(repo string) {
+	a.changeIndex(repo, func() error { return a.b.StageAll(repo) })
+}
+
+// UnstageAll takes every change out of the index.
+func (a *app) UnstageAll(repo string) {
+	a.changeIndex(repo, func() error { return a.b.UnstageAll(repo) })
+}
+
+// DiscardAll reverts every unstaged change and deletes the untracked files, once confirmed.
+func (a *app) DiscardAll(repo string) {
+	a.confirmAction("Discard all unstaged changes?", "All unstaged modifications are reverted and untracked files are deleted. This cannot be undone.", "Discard all", true, func() {
+		var err error
+		a.run(func() { err = a.b.DiscardAll(repo) }, func() {
+			a.loadStatus(repo, func() { a.followDiff(repo) })
+			if err != nil {
+				a.toastError(err)
+				return
+			}
+			a.toastSuccess("All changes discarded")
+		})
+	})
 }

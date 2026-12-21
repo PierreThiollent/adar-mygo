@@ -60,6 +60,14 @@ type app struct {
 	// worktreeLists are each repository tab's worktrees, the main one first; newWorktreeFor asks for a new one.
 	worktreeLists  *ui.Signal[map[string][]shared.Worktree]
 	newWorktreeFor *ui.Signal[*newWorktreeRequest]
+	// paletteOpen shows the command palette, consoleOpen the Git console.
+	paletteOpen, consoleOpen *ui.Signal[bool]
+	// leftHidden and rightHidden hide the left and right panels.
+	leftHidden, rightHidden *ui.Signal[bool]
+	// store keeps the palette's recent commands and the console's history.
+	store paletteStorage
+	// nativeMenu says the app's menu bar holds the commands, and takes their shortcuts.
+	nativeMenu bool
 	// fileViews are the file histories and blames shown in place of the graph, by repository.
 	fileViews *ui.Signal[map[string]*fileView]
 	// historyWidth is the width of a file history's list of commits, blameWidth that of a blame's gutter.
@@ -214,6 +222,11 @@ func newApp(b *backend.Backend) *app {
 		columns:           ui.NewSignalFunc(defaultWidths, deepEqual[columnWidths]),
 		center:            ui.NewSignalFunc(map[string]*shared.DiffTarget{}, deepEqual[map[string]*shared.DiffTarget]),
 		fileViews:         ui.NewSignalFunc(map[string]*fileView{}, deepEqual[map[string]*fileView]),
+		store:             &fileStorage{},
+		paletteOpen:       ui.NewSignal(false),
+		consoleOpen:       ui.NewSignal(false),
+		leftHidden:        ui.NewSignal(false),
+		rightHidden:       ui.NewSignal(false),
 		worktreeLists:     ui.NewSignalFunc(map[string][]shared.Worktree{}, deepEqual[map[string][]shared.Worktree]),
 		newWorktreeFor:    ui.NewSignal[*newWorktreeRequest](nil),
 		reflogOpen:        ui.NewSignalFunc(map[string]reflogMode{}, maps.Equal[map[string]reflogMode]),
