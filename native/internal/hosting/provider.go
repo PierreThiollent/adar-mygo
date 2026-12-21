@@ -114,6 +114,9 @@ func (s *Service) providerFor(repo string) (repository, error) {
 		return r, err
 	}
 	switch r.Provider {
+	case "gitlab":
+		r.provider, err = s.gitlabFor(r.HostingRemote, settings.GitlabServers)
+		return r, err
 	case shared.HostingProviderGithub:
 		m := shared.GithubAuthMethod(settings.GithubAuth)
 		if r.Server != "" {

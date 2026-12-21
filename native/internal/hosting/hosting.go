@@ -80,10 +80,14 @@ type Service struct {
 	logins   sync.Map // server URL to githubIdentity
 	deviceMu sync.Mutex
 	pending  []*pendingCode
+	gitlab   gitlabCaches
 }
 
 // NewService returns a service with what it needs.
 func NewService(deps Deps) *Service {
+	if deps.Glab == nil {
+		deps.Glab = glabCLI{}
+	}
 	if deps.GH == nil {
 		deps.GH = ghCLI{}
 	}
@@ -201,23 +205,38 @@ func (s *Service) DisconnectBitbucket(target shared.BitbucketTarget) (shared.Bit
 
 // GitlabConnections says how Adar is signed in to GitLab servers; Detect also says which sign-ins glab and git have for that server.
 func (s *Service) GitlabConnections(opts shared.GitlabConnectionsOptions) (shared.GitlabConnections, error) {
-	var r0 shared.GitlabConnections
-	// not ported
-	return r0, nil
+	s.authMu.Lock()
+	defer s.authMu.Unlock()
+	return s.gitlabConnections(opts.Detect)
 }
 
 // ConnectGitlab signs in to a GitLab server with a personal access token, glab's sign-in or the token git keeps.
 func (s *Service) ConnectGitlab(opts shared.GitlabConnect) (shared.GitlabConnections, error) {
-	var r0 shared.GitlabConnections
-	// not ported
-	return r0, nil
+	s.authMu.Lock()
+	defer s.authMu.Unlock()
+	if err := s.connectGitlab(opts); err != nil {
+		return shared.GitlabConnections{}, err
+	}
+	return s.gitlabConnections("")
 }
 
 // DisconnectGitlab signs out of a GitLab server.
 func (s *Service) DisconnectGitlab(url string) (shared.GitlabConnections, error) {
-	var r0 shared.GitlabConnections
-	// not ported
-	return r0, nil
+	s.authMu.Lock()
+	defer s.authMu.Unlock()
+	var empty shared.GitlabConnections
+	s.gitlab.users.Delete(url)
+	if err := s.serverStore("gitlab", url).Clear(); err != nil {
+		return empty, err
+	}
+	settings, err := s.deps.Settings.Settings()
+	if err != nil {
+		return empty, err
+	}
+	if err = s.updateServers("gitlabServers", settings.GitlabServers, url, "", ""); err != nil {
+		return empty, err
+	}
+	return s.gitlabConnections("")
 }
 
 // AzureConnections says which Azure DevOps organizations Adar is signed in to.
@@ -333,15 +352,41 @@ func (s *Service) PullRequestBranch(repo string, number int) (string, error) {
 
 // PullReview returns what a review of a pull request shows: its files, threads and comments.
 func (s *Service) PullReview(repo string, number int) (shared.PullReviewData, error) {
-	var r0 shared.PullReviewData
-	// not ported
-	return r0, nil
+	r, err := s.forPull(repo, number)
+	if err != nil {
+		return shared.PullReviewData{}, err
+	}
+	p, ok := r.provider.(reviewProvider)
+	if !ok {
+		return shared.PullReviewData{}, invalid("This provider does not support reviews yet")
+	}
+	return p.review(number)
 }
 
 // PullReviewAction comments on, approves or asks for changes on a pull request.
 func (s *Service) PullReviewAction(repo string, number int, action shared.ReviewAction) error {
-	// not ported
-	return nil
+	b, err := json.Marshal(action)
+	if err != nil {
+		return err
+	}
+	if action.Kind == "submit" && len(action.Comments) == 0 {
+		v := asObject(decoded(b))
+		v["comments"] = []shared.DraftComment{}
+		b = encoded(v)
+	}
+	a, ok := shared.ParseReviewAction(b)
+	if !ok {
+		return invalid("Invalid review action")
+	}
+	r, err := s.forPull(repo, number)
+	if err != nil {
+		return err
+	}
+	p, ok := r.provider.(reviewProvider)
+	if !ok {
+		return invalid("This provider does not support reviews yet")
+	}
+	return p.reviewAction(number, a, repo)
 }
 
 // PreparePullReview fetches what a review of a pull request compares, and returns the range to show.

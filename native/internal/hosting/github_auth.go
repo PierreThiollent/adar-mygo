@@ -1,10 +1,7 @@
 package hosting
 
 import (
-	"crypto/sha256"
-	"fmt"
 	"net/url"
-	"slices"
 	"strings"
 
 	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
@@ -21,11 +18,10 @@ func serverHost(server string) string {
 	return u.Host
 }
 func (s *Service) githubStore(server string) *TokenStore {
-	name := "github-token"
-	if server != "" {
-		name = fmt.Sprintf("github-%.8x", sha256.Sum256([]byte(server)))
+	if server == "" {
+		return NewTokenStore(s.deps.Keychain, "github-token")
 	}
-	return NewTokenStore(s.deps.Keychain, name)
+	return s.serverStore("github", server)
 }
 func githubMethod(server shared.HostingServer) shared.GithubAuthMethod {
 	if server.Auth == "gh" {
@@ -105,27 +101,15 @@ func (s *Service) connection(opts shared.GithubConnectionOptions) (shared.Github
 	return c, nil
 }
 func (s *Service) saveGithub(server, remoteHost string, m shared.GithubAuthMethod) error {
-	patch := map[string]any{"githubAuth": m}
-	if server != "" {
-		settings, err := s.deps.Settings.Settings()
-		if err != nil {
-			return err
-		}
-		servers := slices.DeleteFunc(settings.GithubServers, func(v shared.HostingServer) bool { return v.URL == server })
-		if m != "" {
-			entry := shared.HostingServer{URL: server, Hosts: []string{serverHost(server)}}
-			if m == shared.GithubAuthMethodGH {
-				entry.Auth = "gh"
-			}
-			if host := strings.ToLower(remoteHost); githubHost.MatchString(host) && host != entry.Hosts[0] {
-				entry.Hosts = append(entry.Hosts, host)
-			}
-			servers = append(servers, entry)
-		}
-		patch = map[string]any{"githubServers": servers}
+	if server == "" {
+		_, err := s.deps.Settings.UpdateSettings(map[string]any{"githubAuth": m})
+		return err
 	}
-	_, err := s.deps.Settings.UpdateSettings(patch)
-	return err
+	settings, err := s.deps.Settings.Settings()
+	if err != nil {
+		return err
+	}
+	return s.updateServers("githubServers", settings.GithubServers, server, remoteHost, shared.ServerAuth(m))
 }
 func (s *Service) signIn(m shared.GithubAuthMethod, token string, target *shared.GithubServerTarget) (shared.GithubConnection, error) {
 	var empty shared.GithubConnection
