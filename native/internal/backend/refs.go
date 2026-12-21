@@ -62,6 +62,7 @@ func (b *Backend) Refs(repo string) (shared.RefsResult, error) {
 		Stashes:    []shared.Stash{},
 		Submodules: []shared.Submodule{},
 	}
+	b.linkedRefs(repo, &result)
 	if stashes.Code == 0 {
 		result.Stashes = gitrun.ParseStashList(stashes.Stdout)
 	}

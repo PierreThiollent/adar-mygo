@@ -214,38 +214,8 @@ func (b *Backend) SetMarkdownDefaultApp() error {
 	return errNotPorted
 }
 
-func (b *Backend) Reflog(repo, ref string) ([]shared.ReflogEntry, error) {
-	var r0 []shared.ReflogEntry
-	return r0, errNotPorted
-}
-
-func (b *Backend) LostCommits(repo string) (shared.LostCommits, error) {
-	var r0 shared.LostCommits
-	return r0, errNotPorted
-}
-
-func (b *Backend) FindDanglingCommits(repo string) ([]shared.DanglingCommit, error) {
-	var r0 []shared.DanglingCommit
-	return r0, errNotPorted
-}
-
-func (b *Backend) Worktrees(repo string) ([]shared.Worktree, error) {
-	var r0 []shared.Worktree
-	return r0, errNotPorted
-}
-
 func (b *Backend) PrepareWorkReview(repo string, opts shared.WorkReviewOptions) (shared.WorkReviewRange, error) {
 	var r0 shared.WorkReviewRange
-	return r0, errNotPorted
-}
-
-func (b *Backend) FileHistory(repo, path string, opts shared.FileHistoryOptions) ([]shared.Commit, error) {
-	var r0 []shared.Commit
-	return r0, errNotPorted
-}
-
-func (b *Backend) Blame(repo, path, rev string) ([]shared.BlameLine, error) {
-	var r0 []shared.BlameLine
 	return r0, errNotPorted
 }
 
@@ -302,27 +272,6 @@ func (b *Backend) TerminalImage(path string) (*shared.TerminalImage, error) {
 }
 
 func (b *Backend) TerminalOpenFile(path string) error {
-	return errNotPorted
-}
-
-func (b *Backend) AddWorktree(repo string, opts shared.AddWorktreeOptions) (string, error) {
-	var r0 string
-	return r0, errNotPorted
-}
-
-func (b *Backend) RemoveWorktree(repo, worktree string, opts shared.ForceOptions) error {
-	return errNotPorted
-}
-
-func (b *Backend) SetWorktreeLocked(repo, worktree string, locked bool) error {
-	return errNotPorted
-}
-
-func (b *Backend) PruneWorktrees(repo string) error {
-	return errNotPorted
-}
-
-func (b *Backend) UpdateSubmodules(repo string, opts shared.SubmoduleOptions) error {
 	return errNotPorted
 }
 
