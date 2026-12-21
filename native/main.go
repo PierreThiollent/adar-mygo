@@ -4,12 +4,14 @@
 package main
 
 import (
+	"errors"
 	"log"
 	"os"
 	"path/filepath"
 	"sync"
 
 	"github.com/PierreThiollent/adar-mygo/native/internal/backend"
+	"github.com/PierreThiollent/adar-mygo/native/internal/hosting"
 	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
 	"github.com/PierreThiollent/adar-mygo/native/internal/system"
 	"github.com/egoist/mygo"
@@ -47,7 +49,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	b := backend.New(backend.Options{UserDataDir: dir, AppVersion: version, Platform: &platform{}, Emit: emit, AskpassExe: exe})
+	b := backend.New(backend.Options{UserDataDir: dir, AppVersion: version, Platform: &platform{}, Emit: emit, AskpassExe: exe, Keychain: keychain{}})
 	defer b.Close()
 	a = newApp(b)
 	a.load()
@@ -101,4 +103,25 @@ func userDataDir() (string, error) {
 		return "", err
 	}
 	return filepath.Join(base, "Adar"), nil
+}
+
+// keychain keeps the hosting services' tokens in the system's credential store (MyGo's Secrets), under Adar's own
+// service.
+type keychain struct{}
+
+func (keychain) Get(key string) ([]byte, error) {
+	v, err := mygo.Secrets.Get(key)
+	if errors.Is(err, mygo.ErrSecretNotFound) {
+		return nil, hosting.ErrNoSecret
+	}
+	return v, err
+}
+
+func (keychain) Set(key string, value []byte) error { return mygo.Secrets.Set(key, value) }
+
+func (keychain) Delete(key string) error {
+	if err := mygo.Secrets.Delete(key); err != nil && !errors.Is(err, mygo.ErrSecretNotFound) {
+		return err
+	}
+	return nil
 }

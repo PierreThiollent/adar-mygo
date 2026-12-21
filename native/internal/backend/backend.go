@@ -7,6 +7,7 @@ import (
 	"log"
 	"path/filepath"
 
+	"github.com/PierreThiollent/adar-mygo/native/internal/hosting"
 	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
 	"github.com/PierreThiollent/adar-mygo/native/internal/system"
 )
@@ -52,10 +53,16 @@ type Options struct {
 	// AskpassExe is the binary git and ssh run for credentials: Adar itself, which plays the askpass helper when
 	// started with system.AskpassEnv set. Empty leaves network commands without prompts.
 	AskpassExe string
+	// Keychain keeps the hosting services' tokens; nil where the system has none.
+	Keychain hosting.Keychain
+	// NotifyPull shows a notification about a pull request of repo.
+	NotifyPull func(repo string, notice shared.PullNotice)
 }
 
 // Backend serves shared.API.
 type Backend struct {
+	// Service serves the pull requests and the hosting services' sign-ins.
+	*hosting.Service
 	opts Options
 	core core
 	// askpass asks the window for the credentials of network commands, which run with askpassEnv.
@@ -70,6 +77,7 @@ var _ shared.API = (*Backend)(nil)
 // New makes a backend.
 func New(opts Options) *Backend {
 	b := &Backend{opts: opts}
+	b.Service = hosting.NewService(hosting.Deps{UserDataDir: opts.UserDataDir, Settings: b.store(), Keychain: opts.Keychain, Notify: opts.NotifyPull, AppVersion: opts.AppVersion})
 	if opts.AskpassExe != "" {
 		b.startAskpass()
 	}
@@ -315,136 +323,6 @@ func (b *Backend) PruneWorktrees(repo string) error {
 }
 
 func (b *Backend) UpdateSubmodules(repo string, opts shared.SubmoduleOptions) error {
-	return errNotPorted
-}
-
-func (b *Backend) GithubConnection(opts shared.GithubConnectionOptions) (shared.GithubConnection, error) {
-	var r0 shared.GithubConnection
-	return r0, errNotPorted
-}
-
-func (b *Backend) ConnectGithub(method shared.GithubAuthMethod, token string, server *shared.GithubServerTarget) (shared.GithubConnection, error) {
-	var r0 shared.GithubConnection
-	return r0, errNotPorted
-}
-
-func (b *Backend) DisconnectGithub(server string) (shared.GithubConnection, error) {
-	var r0 shared.GithubConnection
-	return r0, errNotPorted
-}
-
-func (b *Backend) AuthorAvatars(repo string, authors []shared.AuthorAsk) (map[string]string, error) {
-	var r0 map[string]string
-	return r0, errNotPorted
-}
-
-func (b *Backend) StartGithubSignIn() (shared.GithubDeviceCode, error) {
-	var r0 shared.GithubDeviceCode
-	return r0, errNotPorted
-}
-
-func (b *Backend) CheckGithubSignIn(id string) (*shared.GithubConnection, error) {
-	var r0 *shared.GithubConnection
-	return r0, errNotPorted
-}
-
-func (b *Backend) CancelGithubSignIn(id string) error {
-	return errNotPorted
-}
-
-func (b *Backend) BitbucketConnections() (shared.BitbucketConnections, error) {
-	var r0 shared.BitbucketConnections
-	return r0, errNotPorted
-}
-
-func (b *Backend) ConnectBitbucket(opts shared.BitbucketConnect) (shared.BitbucketConnections, error) {
-	var r0 shared.BitbucketConnections
-	return r0, errNotPorted
-}
-
-func (b *Backend) DisconnectBitbucket(target shared.BitbucketTarget) (shared.BitbucketConnections, error) {
-	var r0 shared.BitbucketConnections
-	return r0, errNotPorted
-}
-
-func (b *Backend) GitlabConnections(opts shared.GitlabConnectionsOptions) (shared.GitlabConnections, error) {
-	var r0 shared.GitlabConnections
-	return r0, errNotPorted
-}
-
-func (b *Backend) ConnectGitlab(opts shared.GitlabConnect) (shared.GitlabConnections, error) {
-	var r0 shared.GitlabConnections
-	return r0, errNotPorted
-}
-
-func (b *Backend) DisconnectGitlab(url string) (shared.GitlabConnections, error) {
-	var r0 shared.GitlabConnections
-	return r0, errNotPorted
-}
-
-func (b *Backend) AzureConnections() (shared.AzureConnections, error) {
-	var r0 shared.AzureConnections
-	return r0, errNotPorted
-}
-
-func (b *Backend) ConnectAzure(opts shared.AzureConnect) (shared.AzureConnections, error) {
-	var r0 shared.AzureConnections
-	return r0, errNotPorted
-}
-
-func (b *Backend) DisconnectAzure(url string) (shared.AzureConnections, error) {
-	var r0 shared.AzureConnections
-	return r0, errNotPorted
-}
-
-func (b *Backend) PullRequests(repo string) (*shared.RepoPullRequests, error) {
-	var r0 *shared.RepoPullRequests
-	return r0, errNotPorted
-}
-
-func (b *Backend) PullRequestCommits(repo string, number int) ([]shared.PullCommit, error) {
-	var r0 []shared.PullCommit
-	return r0, errNotPorted
-}
-
-func (b *Backend) PullRequestMergeChecks(repo string, number int) (*shared.MergeChecks, error) {
-	var r0 *shared.MergeChecks
-	return r0, errNotPorted
-}
-
-func (b *Backend) ProtectedBranches(repo string) (branches []string, known bool, err error) {
-	return nil, false, errNotPorted
-}
-
-func (b *Backend) CreatePullRequest(repo string, opts shared.CreatePullOptions) (shared.PullRequest, error) {
-	var r0 shared.PullRequest
-	return r0, errNotPorted
-}
-
-func (b *Backend) MergePullRequest(repo string, number int, opts shared.MergePullOptions) error {
-	return errNotPorted
-}
-
-func (b *Backend) PullRequestBranch(repo string, number int) (string, error) {
-	var r0 string
-	return r0, errNotPorted
-}
-
-func (b *Backend) PullReview(repo string, number int) (shared.PullReviewData, error) {
-	var r0 shared.PullReviewData
-	return r0, errNotPorted
-}
-
-func (b *Backend) PullReviewAction(repo string, number int, action shared.ReviewAction) error {
-	return errNotPorted
-}
-
-func (b *Backend) PreparePullReview(repo string, number int, opts shared.PreparePullReviewOptions) (shared.ReviewRange, error) {
-	var r0 shared.ReviewRange
-	return r0, errNotPorted
-}
-
-func (b *Backend) NotifyPullRequest(repo string, notice shared.PullNotice) error {
 	return errNotPorted
 }
 
