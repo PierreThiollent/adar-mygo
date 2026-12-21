@@ -315,8 +315,22 @@ func (a *app) openRepoThen(path string, then func(shared.RepoInfo)) {
 		info shared.RepoInfo
 		err  error
 	)
-	a.run(func() { info, err = a.b.OpenRepo(path) }, func() {
+	var found []shared.FoundRepo
+	a.run(func() {
+		info, err = a.b.OpenRepo(path)
+		if then == nil && codeOfErr(err) == shared.CodeNotARepo {
+			var scanErr error
+			found, scanErr = a.b.FindRepositories(path)
+			if scanErr != nil {
+				err = scanErr
+			}
+		}
+	}, func() {
 		a.opening.Set("")
+		if len(found) > 0 {
+			a.openFolderOfRepos(path, found)
+			return
+		}
 		var e *shared.AdarError
 		if errors.As(err, &e) && e.Code == shared.CodeUntrustedRepo {
 			a.untrusted.Set(&untrustedRepo{Path: path, Message: e.Message, Details: e.Details})
