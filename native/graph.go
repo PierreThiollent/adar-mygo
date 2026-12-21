@@ -204,9 +204,16 @@ func (a *app) graphRow(r *displayRow, view ui.Reader[*graphView], picked *ui.Set
 			}
 		})
 		// The lanes.
-		ui.Box().Style(cols.width(columnGraph), s.NoShrink(true), s.Height(s.Fill), s.Overflow(s.Clip)).Draw(func(p *ui.Painter, rect ui.Rect) {
-			drawGraphCell(p, rect, r, v.head, len(pills) > 0)
+		// What a Draw paints is not clipped by its box: lanes past the column's width would cross the message. The
+		// selected row's node stays in view, pinned to the column's edge, when its lane is past it.
+		lanes := ui.Box().Style(cols.width(columnGraph), s.NoShrink(true), s.Height(s.Fill), s.Overflow(s.Clip)).Draw(func(p *ui.Painter, rect ui.Rect) {
+			pinW := 0.0
+			if ui.Untrack(isSelected) {
+				pinW = float64(rect.W)
+			}
+			p.Clip(rect, 0, func() { drawGraphCell(p, rect, r, v.head, len(pills) > 0, pinW) })
 		})
+		ui.Watch(isSelected, func(bool, bool) { lanes.Repaint() })
 		// The message.
 		ui.Row().Style(grCell, s.Grow(1), s.MinWidth(120), s.Gap(8), s.Padding(0, 10, 0, 4)).Children(func() {
 			switch r.Kind {
@@ -314,7 +321,7 @@ func initials(name string) string {
 
 // drawGraphCell paints a row's lanes and its node: rings for commits, a dot for merges, HEAD filled with a halo,
 // the WIP node dashed, stashes as small squares; a line from the pills to the node.
-func drawGraphCell(p *ui.Painter, rect ui.Rect, r *displayRow, head string, connector bool) {
+func drawGraphCell(p *ui.Painter, rect ui.Rect, r *displayRow, head string, connector bool, pinW float64) {
 	h := float64(rect.H)
 	x0, y0 := float64(rect.X), float64(rect.Y)
 	colorFor := func(index int) s.Color {
@@ -336,8 +343,21 @@ func drawGraphCell(p *ui.Painter, rect ui.Rect, r *displayRow, head string, conn
 			p.StrokePath(path, 2, colorFor(e.Color))
 		}
 	}
-	cx, cy := float32(x0+laneX(r.Lane)), float32(y0+h/2)
+	nx, pinned := pinnedNodeX(r.Lane, pinW)
+	if !pinned {
+		nx = laneX(r.Lane)
+	}
+	cx, cy := float32(x0+nx), float32(y0+h/2)
 	color := colorFor(r.Color)
+	if pinned {
+		// A ring of the background, then one of the lane, around the node set apart from its lane.
+		var ring ui.Path
+		ring.Circle(cx, cy, float32(nodeR+3))
+		p.FillPath(&ring, color.Alpha(0.55))
+		var gap ui.Path
+		gap.Circle(cx, cy, float32(nodeR+1.5))
+		p.FillPath(&gap, tk.Bg0)
+	}
 	if connector {
 		var line ui.Path
 		line.MoveTo(rect.X, cy).LineTo(cx-float32(nodeR), cy)

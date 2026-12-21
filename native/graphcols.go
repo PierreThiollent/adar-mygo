@@ -4,6 +4,8 @@ package main
 // optional ones that fit.
 
 import (
+	"strconv"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -15,11 +17,19 @@ type graphCols struct {
 	room   *ui.Signal[float32]
 	graphW ui.Reader[float64]
 	shown  ui.Reader[shownColumns]
+	// lanes is how many lanes drawing every row needs.
+	lanes ui.Reader[int]
 }
 
 // graphColumns follows the graph's widths and the columns the settings show, dropping those that do not fit.
 func (a *app) graphColumns(view ui.Reader[*graphView]) *graphCols {
 	g := &graphCols{a: a, room: ui.NewSignal(float32(800))}
+	g.lanes = ui.NewMemo(func() int {
+		if v := view.Get(); v != nil {
+			return v.model.MaxLanes
+		}
+		return 0
+	})
 	g.graphW = ui.NewMemo(func() float64 {
 		if w := a.columns.Get().Graph; w != nil {
 			return float64(*w)
@@ -94,6 +104,9 @@ func (a *app) columnHeader(label string, id columnID, g *graphCols) {
 				a.columnHandle(id, g, true)
 			}
 			ui.Text(label).Style(s.Padding(0, 8), s.MaxLines(1), s.Grow(1))
+			if id == columnGraph {
+				a.hiddenLanesBadge(g)
+			}
 			if !atStart {
 				a.columnHandle(id, g, false)
 			}
@@ -123,4 +136,23 @@ func (a *app) columnHandle(id columnID, g *graphCols, atStart bool) {
 	ui.Box().Style(s.Width(6), s.Height(s.Fill), s.NoShrink(true), s.Hover(s.Background(tk.Accent.Alpha(0.4)))).
 		Scrub(value, lo, hi, 1, ui.ScrubOptions{Pixels: 1}).
 		Tooltip("Drag to resize")
+}
+
+// hiddenLanesBadge is "+N" in the graph's header while the column is too narrow for N lanes: a click widens it to
+// fit them, as far as the messages leave room.
+func (a *app) hiddenLanesBadge(g *graphCols) {
+	hidden := ui.NewMemo(func() int { return hiddenLanes(g.lanes.Get(), g.graphW.Get()) })
+	ui.Show(func() bool { return hidden.Get() > 0 }, func() {
+		title := func() string {
+			n := hidden.Get()
+			return pluralize(n, "lane", "lanes") + " hidden — drag to widen, or click to fit"
+		}
+		ui.ButtonBase().Style(s.NoShrink(true), s.Height(16), s.MinWidth(22), s.Padding(0, 5), s.MarginEnd(6), s.Radius(8), s.BorderWidth(1), s.BorderColor(tk.Accent.Alpha(0.45)), s.Background(tk.AccentSoft), s.TextColor(tk.Accent), s.FontSize(10), s.FontWeight(s.Bold), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.Hover(s.Background(tk.Accent.Alpha(0.24)))).
+			Label(title).Tooltip(title).OnClick(func() {
+			w := fitGraphWidth(g.lanes.Peek(), g.graphW.Peek(), float64(g.room.Peek()), float64(a.columns.Peek().Refs))
+			a.columns.Set(setWidth(a.columns.Peek(), columnGraph, &w))
+		}).Children(func() {
+			ui.Text(func() string { return "+" + strconv.Itoa(hidden.Get()) })
+		})
+	})
 }
