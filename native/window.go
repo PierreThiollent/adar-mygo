@@ -37,6 +37,7 @@ func (a *app) view() {
 		ui.Column().Style(appBody).Children(func() {
 			ui.Show(func() bool { _, ok := a.activeTab(); return ok }, a.workspace, a.welcome)
 		})
+		a.gitConsoleDrawer()
 		a.statusBar()
 	})
 	a.toastViewport()

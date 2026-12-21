@@ -40,8 +40,33 @@ func (a *app) toolbar() {
 		})
 		ui.Row().Style(s.NoShrink(true), s.Align(s.Center), s.Gap(2)).Children(func() {
 			active := func() string { t, _ := a.activeTab(); return t.Path }
-			toolActionIf("undo-2", "Undo", func() bool { return a.lastLabel(active(), false) != "" }, func() { a.Undo(active()) })
-			toolActionIf("redo-2", "Redo", func() bool { return a.lastLabel(active(), true) != "" }, func() { a.Redo(active()) })
+			// With nothing to undo, Undo is dim and leads to the commits git still remembers.
+			ui.ButtonBase().Style(toolButton, s.Dynamic(func() s.Attr {
+				if a.lastLabel(active(), false) == "" {
+					return s.Opacity(0.45)
+				}
+				return s.Of()
+			})).Label("Undo").Tooltip(func() string {
+				if l := a.lastLabel(active(), false); l != "" {
+					return a.withShortcut("Undo: "+l, "undo")
+				}
+				return "Nothing to undo since Adar opened. Click to recover lost commits"
+			}).OnClick(func() {
+				if a.lastLabel(active(), false) != "" {
+					a.Undo(active())
+				} else {
+					a.openReflog(active(), reflogLost)
+				}
+			}).Children(func() {
+				ui.Icon(icon("undo-2")).Style(s.Width(18), s.Height(18))
+				ui.Text("Undo")
+			})
+			toolActionIf("redo-2", "Redo", func() bool { return a.lastLabel(active(), true) != "" }, func() { a.Redo(active()) }).Tooltip(func() string {
+				if l := a.lastLabel(active(), true); l != "" {
+					return a.withShortcut("Redo: "+l, "redo")
+				}
+				return "Nothing to redo"
+			})
 			ui.Box().Style(toolDivider)
 			pulling := func() bool { return a.isBusy("pull", active()) || a.isBusy("fetch", active()) }
 			pushing := func() bool { return a.isBusy("push", active()) }
@@ -62,7 +87,7 @@ func (a *app) toolbar() {
 				}
 			}).Tooltip(a.pushTitle)
 			ui.Box().Style(toolDivider)
-			toolAction("git-branch-plus", "Branch", func() { t, _ := a.activeTab(); a.CreateBranch(t.Path, "") })
+			toolAction("git-branch-plus", "Branch", func() { t, _ := a.activeTab(); a.CreateBranch(t.Path, "") }).Tooltip(a.withShortcut("Create branch", "create-branch"))
 			toolBusy("archive", "Stash", stashing, nil, func() bool {
 				st := a.status.Get()[active()]
 				return len(st.Staged)+len(st.Unstaged)+len(st.Conflicted) > 0
@@ -70,6 +95,12 @@ func (a *app) toolbar() {
 				if !stashing() {
 					a.Stash(active(), false)
 				}
+			}).Tooltip(func() string {
+				st := a.status.Get()[active()]
+				if len(st.Staged)+len(st.Unstaged)+len(st.Conflicted) == 0 {
+					return "No local changes to stash"
+				}
+				return a.withShortcut("Stash changes", "stash")
 			})
 			stashes := func() int { return len(a.refs.Get()[active()].Stashes) }
 			toolBusy("archive-restore", "Pop", nil, func() string {
@@ -77,7 +108,13 @@ func (a *app) toolbar() {
 					return badgeCount(n)
 				}
 				return ""
-			}, func() bool { return stashes() > 0 && !stashing() }, func() { a.PopStash(active(), 0) })
+			}, func() bool { return stashes() > 0 && !stashing() }, func() { a.PopStash(active(), 0) }).Tooltip(func() string {
+				list := a.refs.Get()[active()].Stashes
+				if len(list) == 0 {
+					return "No stashes"
+				}
+				return a.withShortcut("Pop stash@{0} — "+list[0].Message, "pop-stash")
+			})
 			ui.Show(func() bool { return anyPullsOn(a.conns.Get()) }, func() {
 				ui.Box().Style(toolDivider)
 				toolBusy("inbox", "Reviews", nil, func() string { return badgeCount(needsYou(a.inbox())) }, nil, func() {
@@ -99,12 +136,24 @@ func (a *app) toolbar() {
 			})
 		})
 		ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Align(s.Center), s.Justify(s.End), s.Gap(4)).Children(func() {
-			ui.ButtonBase().Style(toolIcon).Label("Search commits").Tooltip("Search commits (⌘F)").OnClick(func() { a.searchOpen.Set(!a.searchOpen.Peek()) }).Children(func() {
+			ui.ButtonBase().Style(toolIcon).Label("Search commits").Tooltip(a.withShortcut("Find commit", "search-commits")).OnClick(func() { a.runCommand("search-commits") }).Children(func() {
 				ui.Icon(icon("search")).Style(s.Width(17), s.Height(17))
 			})
 			toolTool("square-terminal", "Terminal")
-			toolTool("terminal", "Git console")
-			ui.ButtonBase().Style(toolIcon).Label("Settings").Tooltip("Settings").OnClick(func() { a.settingsOpen.Set(true) }).Children(func() {
+			ui.ButtonBase().Style(toolIcon, s.Dynamic(func() s.Attr {
+				if a.consoleOpen.Get() {
+					return s.Of(s.Background(tk.AccentSoft), s.TextColor(tk.Accent))
+				}
+				return s.Of()
+			})).Label("Git console").Tooltip(func() string {
+				if a.consoleOpen.Get() {
+					return a.withShortcut("Hide Git console", "git-console")
+				}
+				return a.withShortcut("Show Git console", "git-console")
+			}).OnClick(func() { a.consoleOpen.Set(!a.consoleOpen.Peek()) }).Children(func() {
+				ui.Icon(icon("terminal")).Style(s.Width(17), s.Height(17))
+			})
+			ui.ButtonBase().Style(toolIcon).Label("Settings").Tooltip(a.withShortcut("Settings", "settings")).OnClick(func() { a.settingsOpen.Set(true) }).Children(func() {
 				ui.Icon(icon("settings")).Style(s.Width(17), s.Height(17))
 			})
 		})
@@ -127,7 +176,7 @@ func (a *app) picker(label string, name func() string, dot bool) {
 
 // toolAction is a toolbar button: its icon over its label.
 // A nil onClick disables it, until its feature is ported.
-func toolAction(iconName, label string, onClick func()) {
+func toolAction(iconName, label string, onClick func()) ui.Element {
 	b := ui.ButtonBase().Style(toolButton).Label(label)
 	if onClick == nil {
 		b.Disabled(true)
@@ -138,6 +187,7 @@ func toolAction(iconName, label string, onClick func()) {
 		ui.Icon(icon(iconName)).Style(s.Width(18), s.Height(18))
 		ui.Text(label)
 	})
+	return b
 }
 
 // toolBusy is a toolbar action whose icon turns to a spinner while busy says so, with a count in a badge (""
@@ -195,7 +245,7 @@ func (a *app) pullMenu(repo string) []menuItem {
 
 // pullTitle is Pull's tooltip: its mode, and how far behind its upstream the branch is.
 func (a *app) pullTitle() string {
-	title := pullModeTitles[a.settings.Get().DefaultPullMode]
+	title := a.withShortcut(pullModeTitles[a.settings.Get().DefaultPullMode], "pull")
 	if _, behind := a.tracking(); behind > 0 {
 		if up := a.upstream(); up != "" {
 			title += " — " + pluralize(behind, "commit", "commits") + " behind " + up
@@ -212,11 +262,11 @@ func (a *app) pushTitle() string {
 	ahead, _ := a.tracking()
 	switch {
 	case cur != nil && cur.Upstream != "" && ahead > 0:
-		return "Push — " + pluralize(ahead, "commit", "commits") + " ahead of " + cur.Upstream
+		return a.withShortcut("Push", "push") + " — " + pluralize(ahead, "commit", "commits") + " ahead of " + cur.Upstream
 	case cur != nil && cur.Upstream == "":
-		return "Push — " + cur.Name + " has no upstream yet"
+		return a.withShortcut("Push", "push") + " — " + cur.Name + " has no upstream yet"
 	}
-	return "Push"
+	return a.withShortcut("Push", "push")
 }
 
 // upstream is the upstream of the active repository's checked-out branch, "" for none.
@@ -230,8 +280,8 @@ func (a *app) upstream() string {
 }
 
 // toolActionIf is a toolbar action enabled while enabled says so.
-func toolActionIf(iconName, label string, enabled func() bool, onClick func()) {
-	ui.ButtonBase().Style(toolButton).Label(label).Disabled(func() bool { return !enabled() }).OnClick(onClick).Children(func() {
+func toolActionIf(iconName, label string, enabled func() bool, onClick func()) ui.Element {
+	return ui.ButtonBase().Style(toolButton).Label(label).Disabled(func() bool { return !enabled() }).OnClick(onClick).Children(func() {
 		ui.Icon(icon(iconName)).Style(s.Width(18), s.Height(18))
 		ui.Text(label)
 	})

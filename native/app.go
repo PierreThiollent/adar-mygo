@@ -64,6 +64,8 @@ type app struct {
 	paletteOpen, consoleOpen *ui.Signal[bool]
 	// leftHidden and rightHidden hide the left and right panels.
 	leftHidden, rightHidden *ui.Signal[bool]
+	// console is the Git console's lines, made on first use.
+	console *gitConsole
 	// store keeps the palette's recent commands and the console's history.
 	store paletteStorage
 	// nativeMenu says the app's menu bar holds the commands, and takes their shortcuts.

@@ -252,3 +252,11 @@ func (a *app) commandShortcuts() {
 		ui.Shortcut(mods, key, func() { a.runCommand(id) })
 	}
 }
+
+// withShortcut is "Label (⌘X)", with the shortcut of a command.
+func (a *app) withShortcut(text, id string) string {
+	if c, ok := a.commandByID(id); ok && c.shortcut != "" {
+		return text + " (" + shortcutLabel(c.shortcut) + ")"
+	}
+	return text
+}

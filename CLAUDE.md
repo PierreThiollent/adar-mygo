@@ -73,7 +73,14 @@ Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
   d'Undo vers le reflog, le worktree d'une pull request et « Review its work » (fonctionnalités 8 et 10), les
   largeurs (liste de l'historique, commits du blame) gardées d'une session à l'autre, le défilement horizontal du
   blame (les lignes longues sont coupées)
-- [ ] 7. Palette, console git, commandes, menus natifs, raccourcis
+- [x] 7. Palette, console git, commandes, menus natifs, raccourcis : registre des commandes (`commands.go`, ceux de
+  `commands.ts` dont la fonctionnalité existe), barre de menus native (`appmenu.go` : File, Edit, View, Repository,
+  ses raccourcis), raccourcis de la fenêtre pour les autres, palette (`palette.go` : commandes, onglets, branches,
+  dépôts récents, changements, conflits, commandes récentes gardées dans `palette.json`), console git
+  (`gitconsole.go` : tiroir redimensionnable, historique masqué), panneaux gauche et droit masquables (⌘J, ⌘K),
+  zoom par paliers, raccourcis dans les infobulles de la barre d'outils. Viennent avec leur fonctionnalité : les
+  fichiers dans la palette et Files (9), les commandes et le menu Terminal (8), « Open group » (groupes d'onglets).
+  À vérifier par l'utilisateur sur le Mac : la barre de menus (libellés, raccourcis, ⌘Z de Edit contre l'Undo git)
 - [ ] 8. Terminaux (plugin `terminal`), agents et activité, rappels
 - [ ] 9. Éditeur de fichiers, brouillons, aperçu Markdown
 - [x] 10. Pull requests (GitHub, GitLab, Bitbucket Cloud/DC, Azure DevOps), revue, inbox :
@@ -102,8 +109,7 @@ Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
 - ~~Graphe : avec plus de voies que la colonne n'en tient, les voies débordaient sur les messages~~ (coupées, nœud
   choisi épinglé au bord, « +N » dans l'en-tête).
 - Barre d'outils : ~~le menu « Pull options »~~, ~~les infobulles de Pull et Push~~ ; les raccourcis dans les
-  infobulles (`withShortcut`) viennent avec le registre des commandes (fonctionnalité 7), le bouton des revues avec
-  la fonctionnalité 10.
+  infobulles (`withShortcut`)~~, ~~le bouton des revues~~.
 
 ## Commandes
 Tout passe par `make` (le `Makefile` de `native/`) :
