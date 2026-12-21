@@ -40,7 +40,7 @@ type GhCLI interface {
 	Forget(host string)
 }
 
-// GlabCLI is the GitLab CLI's sign-in, asked for each time and never stored by Adar.
+// GlabCLI is the GitLab CLI's sign-in, cached briefly in memory and never written by Adar.
 type GlabCLI interface {
 	Token(host string) (token string, ok bool)
 	Forget(host string)
@@ -89,7 +89,7 @@ type Service struct {
 // NewService returns a service with what it needs.
 func NewService(deps Deps) *Service {
 	if deps.Glab == nil {
-		deps.Glab = glabCLI{}
+		deps.Glab = &glabCLI{now: time.Now, read: readGlabToken}
 	}
 	if deps.GH == nil {
 		deps.GH = ghCLI{}

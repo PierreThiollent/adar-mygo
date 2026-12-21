@@ -1,12 +1,10 @@
 package system
 
 import (
-	"strings"
-)
-
-import (
 	"os"
+	"path/filepath"
 	"runtime"
+	"strings"
 
 	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
 )
@@ -24,6 +22,24 @@ func MergePathLists(current, login string, extra []string, sep string) string {
 		}
 	}
 	return strings.Join(paths, sep)
+}
+
+// DesktopToolPath adds common user and package-manager binaries to the PATH of a desktop launch.
+func DesktopToolPath(current, home string) string {
+	extra := []string{"/opt/homebrew/bin", "/usr/local/bin"}
+	if filepath.IsAbs(home) {
+		extra = append(extra, filepath.Join(home, ".local", "bin"))
+	}
+	return MergePathLists(current, "", extra, ":")
+}
+
+// AddDesktopToolPath makes tools installed by the user available to a macOS app opened from Finder.
+func AddDesktopToolPath() error {
+	if runtime.GOOS != "darwin" {
+		return nil
+	}
+	home, _ := os.UserHomeDir() // Homebrew fallbacks still apply when home cannot be resolved.
+	return os.Setenv("PATH", DesktopToolPath(os.Getenv("PATH"), home))
 }
 
 // ExtractMarkedPath reads the PATH a login shell printed between markers, whatever its rc files printed around it.

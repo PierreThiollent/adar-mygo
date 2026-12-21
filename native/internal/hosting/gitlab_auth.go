@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync"
 	"time"
 
 	gitcmd "github.com/PierreThiollent/adar-mygo/native/internal/git"
@@ -15,14 +16,44 @@ import (
 	"github.com/PierreThiollent/adar-mygo/native/internal/system"
 )
 
-type glabCLI struct{}
+type glabCLI struct {
+	hosts sync.Map // host to *glabCredential; the credential stays only in memory.
+	now   func() time.Time
+	read  func(string) (string, bool)
+}
 
-func (glabCLI) Forget(string) {}
+type glabCredential struct {
+	mu    sync.Mutex
+	token string
+	until time.Time
+}
 
-func (glabCLI) Token(host string) (string, bool) {
+const glabCredentialTTL = 5 * time.Minute
+
+func (g *glabCLI) Forget(host string) { g.hosts.Delete(host) }
+
+func (g *glabCLI) Token(host string) (string, bool) {
 	if !githubHost.MatchString(host) {
 		return "", false
 	}
+	value, _ := g.hosts.LoadOrStore(host, &glabCredential{})
+	entry := value.(*glabCredential)
+	entry.mu.Lock()
+	defer entry.mu.Unlock()
+
+	if entry.token != "" && g.now().Before(entry.until) {
+		return entry.token, true
+	}
+	entry.token = ""
+	token, ok := g.read(host)
+	if !ok {
+		return "", false
+	}
+	entry.token, entry.until = token, g.now().Add(glabCredentialTTL)
+	return token, true
+}
+
+func readGlabToken(host string) (string, bool) {
 	run := func(args ...string) (string, string) {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
@@ -110,8 +141,13 @@ func (s *Service) gitlabToken(server string, m shared.ServerAuth) (string, error
 
 func (s *Service) gitlabClient(server, t string) *apiClient {
 	api := newAPIClient(s.deps, server+"/api/v4", "GitLab", "Bearer "+t)
+	limit, _ := s.gitlab.limits.LoadOrStore(server, &requestCooldown{})
+	api.cooldown = limit.(*requestCooldown)
 	api.errorMessage = shared.GitlabErrorMessage
-	api.onUnauthorized = func() { s.gitlab.users.Delete(server) }
+	api.onUnauthorized = func() {
+		s.gitlab.users.Delete(server)
+		s.deps.Glab.Forget(serverHost(server))
+	}
 	return api
 }
 

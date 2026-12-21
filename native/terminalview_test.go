@@ -95,3 +95,35 @@ func TestTerminalsInTheWindow(t *testing.T) {
 		}
 	})
 }
+
+func TestTerminalTabDrag(t *testing.T) {
+	const owner = "repo"
+	a := &app{
+		termRev: ui.NewSignal(0),
+		terms: &terminalSplits{workspaces: map[string]terminalWorkspace{
+			owner: {tabs: []terminalTab{{id: "a", name: "Alpha"}, {id: "b", name: "Beta"}, {id: "c", name: "Gamma"}}, active: "c"},
+		}},
+	}
+	tt := ui.NewTester(func() {
+		ui.Row().Children(func() {
+			ui.Dynamic(func() {
+				a.termRev.Get()
+				ws := a.terms.workspaces[owner]
+				for i, tab := range ws.tabs {
+					a.terminalTabButton(owner, tab, terminalTabLabel{text: tab.name}, tab.id == ws.active, i > 0, i+1 < len(ws.tabs))
+				}
+			})
+		})
+	}, 480, 80)
+	tt.Frame()
+	alpha, foundAlpha := tt.Find("Alpha")
+	gamma, foundGamma := tt.Find("Gamma")
+	if !foundAlpha || !foundGamma {
+		t.Fatalf("tabs missing: %v", tt.Texts())
+	}
+	tt.Drag(alpha.Center(), ui.Point{X: gamma.X + gamma.W*0.68, Y: gamma.Center().Y})
+	ws := a.terms.workspaces[owner]
+	if got := terminalIDs(ws.tabs); got != "bca" || ws.active != "c" {
+		t.Fatalf("after dragging Alpha past Gamma: order = %q, active = %q", got, ws.active)
+	}
+}

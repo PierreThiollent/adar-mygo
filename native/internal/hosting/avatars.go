@@ -147,12 +147,57 @@ func lookupAvatars(asks []shared.AuthorAsk, lookup func(shared.AuthorAsk) (strin
 	return out, nil
 }
 
+// gitlabCommitAvatars asks for the account GitLab has linked to each commit.
+func (g *gitlabProvider) gitlabCommitAvatars(asks []shared.AuthorAsk) (map[string]string, error) {
+	out := make(map[string]string)
+	var fields []string
+	var valid []shared.AuthorAsk
+	for _, ask := range asks {
+		if avatarSHA.MatchString(ask.SHA) {
+			fields = append(fields, fmt.Sprintf(`c%d: commit(ref: "%s") { author { avatarUrl } }`, len(valid), ask.SHA))
+			valid = append(valid, ask)
+		}
+	}
+	if len(valid) == 0 {
+		return out, nil
+	}
+	query := `query($project: ID!) { project(fullPath: $project) { repository { ` + strings.Join(fields, " ") + ` } } }`
+	api := *g.apiClient
+	api.base = strings.TrimSuffix(api.base, "/api/v4")
+	raw, err := api.json("POST", "/api/graphql", map[string]any{
+		"query": query, "variables": map[string]string{"project": g.at.Owner + "/" + g.at.Name},
+	})
+	if err != nil {
+		return out, unlessRefused(err)
+	}
+	repo := asObject(decoded(raw)).child("data").child("project").child("repository")
+	for i, ask := range valid {
+		avatar := repo.child(fmt.Sprintf("c%d", i)).child("author").str("avatarUrl")
+		if picture, ok := onHost(avatar, g.base); ok {
+			out[ask.Email] = picture
+		}
+	}
+	return out, nil
+}
+
 func (g *gitlabProvider) avatars(asks []shared.AuthorAsk) (map[string]string, error) {
-	return lookupAvatars(asks, func(ask shared.AuthorAsk) (string, error) {
+	out, err := g.gitlabCommitAvatars(asks)
+	if err != nil {
+		return out, err
+	}
+	var missing []shared.AuthorAsk
+	for _, ask := range asks {
+		if out[ask.Email] == "" {
+			missing = append(missing, ask)
+		}
+	}
+	fallback, err := lookupAvatars(missing, func(ask shared.AuthorAsk) (string, error) {
 		data, err := g.get("/avatar?email=" + url.QueryEscape(ask.Email) + "&size=64")
 		picture, _ := GitlabAvatar(data, g.base)
 		return picture, err
 	})
+	maps.Copy(out, fallback)
+	return out, err
 }
 
 func (b *bitbucketProvider) avatars(asks []shared.AuthorAsk) (map[string]string, error) {

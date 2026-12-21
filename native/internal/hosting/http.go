@@ -22,6 +22,7 @@ type apiClient struct {
 	headers                                http.Header
 	errorMessage                           func(json.RawMessage, string) string
 	onUnauthorized                         func()
+	cooldown                               *requestCooldown
 }
 
 func newAPIClient(deps Deps, base, service, auth string) *apiClient {
@@ -85,11 +86,18 @@ func (a *apiClient) call(method, path string, body any) (apiResponse, error) {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	network := hostingError(shared.CodeNetwork, "Could not reach "+a.service+". Check your connection and try again.")
+	if a.cooldown != nil && a.cooldown.active(time.Now()) {
+		return apiResponse{}, a.rateLimitError()
+	}
 	res, err := a.client.Do(req)
 	if err != nil {
 		return apiResponse{}, network
 	}
 	defer res.Body.Close()
+	if a.cooldown != nil && res.StatusCode == http.StatusTooManyRequests {
+		a.cooldown.record(res.Header, time.Now())
+		return apiResponse{}, a.rateLimitError()
+	}
 	data, err := io.ReadAll(res.Body)
 	if err != nil {
 		return apiResponse{}, network
@@ -139,13 +147,17 @@ func (a *apiClient) failure(r apiResponse, detail string) error {
 	case r.status == 403 && (strings.Contains(lower, "saml") || strings.Contains(lower, "sso")):
 		return hostingError(shared.CodeAuthFailed, a.service+": "+detail+" Authorize the token for this organization.")
 	case r.status == 429 || r.status == 403 && r.headers.Get("X-RateLimit-Remaining") == "0":
-		return hostingError(shared.CodeNetwork, a.service+" rate limit reached. Try again in a few minutes.")
+		return a.rateLimitError()
 	case r.status == 404:
 		return hostingError(shared.CodeNotFound, a.service+": not found, or this sign-in has no access to it ("+detail+")")
 	case r.status >= 500:
 		return hostingError(shared.CodeNetwork, a.service+": "+detail)
 	}
 	return hostingError(shared.CodeInvalidArgument, a.service+": "+detail)
+}
+
+func (a *apiClient) rateLimitError() error {
+	return hostingError(shared.CodeNetwork, a.service+" rate limit reached. Try again in a few minutes.")
 }
 
 // pages lets each provider consume a page and supply the next path or URL.

@@ -12,6 +12,7 @@ import (
 )
 
 type gitlabCaches struct {
+	limits   sync.Map // server to *requestCooldown
 	users    sync.Map
 	jobs     cache[[]shared.PullCheck]
 	forks    cache[string]

@@ -23,7 +23,18 @@ func (a *app) view() {
 	c := ui.Current()
 	a.window = c
 	c.After(time.Minute, a.autoFetch)
-	ui.Effect(func() { applyTheme(c, a.settings.Get().Theme) })
+	type appearance struct {
+		theme  shared.ThemeSetting
+		accent string
+	}
+	look := ui.NewMemo(func() appearance {
+		st := a.settings.Get()
+		return appearance{st.Theme, st.AccentColor}
+	})
+	ui.Effect(func() {
+		p := look.Get()
+		applyTheme(c, p.theme, p.accent)
+	})
 	// The active repository's refs are read when it shows first.
 	ui.Watch(func() string { return a.active.Get() }, func(path, _ string) {
 		if _, ok := a.refs.Peek()[path]; path != "" && !ok {
@@ -84,7 +95,7 @@ func (a *app) workspace() {
 				Limits(ui.SplitLimits{FirstMin: 360, SecondMin: 280, SecondMax: 720}).
 				Style(s.Width(s.Fill), s.Height(s.Fill))
 		}).Collapsed(func() bool {
-			return a.leftHidden.Get() || a.showingFiles()
+			return a.leftHidden.Get() || a.hidesGitSidebar()
 		}).Reset(260).Limits(ui.SplitLimits{FirstMin: 180, FirstMax: 520, SecondMin: 640}).
 			Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
 	}
@@ -109,13 +120,17 @@ func (a *app) workspace() {
 	})
 }
 
-// showingFiles follows the priority of the centre views. The file tree
-// replaces the Git panel without changing the user's panel preference.
+// hidesGitSidebar lets Files and reviews use the space without changing the saved panel preference.
+func (a *app) hidesGitSidebar() bool {
+	repo := a.active.Get()
+	return a.showingFiles() || a.reviewFor.Get()[repo] != nil || a.inboxFor.Get()[repo]
+}
+
+// showingFiles follows the priority of the centre views.
 func (a *app) showingFiles() bool {
 	repo := a.active.Get()
 	_, open := a.filesOpen.Get()[repo]
-	return open && a.reviewFor.Get()[repo] == nil && !a.inboxFor.Get()[repo] &&
-		a.rebaseOpen.Get()[repo] == "" && a.conflictOpen.Get()[repo] == ""
+	return open && a.rebaseOpen.Get()[repo] == "" && a.conflictOpen.Get()[repo] == ""
 }
 
 // centre is the graph, or the diff of a file in its place. The graph stays made under the diff, keeping its
@@ -165,6 +180,11 @@ func (a *app) centre() {
 			return diff.Get() != nil || view.Get() != nil || reflog.Get() != "" || files.Get() != nil || conflict.Get() != "" || rebase.Get() != "" || inbox.Get() || review.Get() != 0
 		}).Children(a.graph)
 		ui.Dynamic(func() {
+			// Files temporarily replaces the review or inbox; closing it reveals the same view.
+			if f := files.Get(); f != nil && rebase.Get() == "" && conflict.Get() == "" {
+				a.filesView(a.active.Peek(), *f)
+				return
+			}
 			if n := review.Get(); n != 0 {
 				a.reviewView(a.active.Peek(), n)
 				return
@@ -179,10 +199,6 @@ func (a *app) centre() {
 			}
 			if file := conflict.Get(); file != "" {
 				a.conflictView(a.active.Peek(), file)
-				return
-			}
-			if f := files.Get(); f != nil {
-				a.filesView(a.active.Peek(), *f)
 				return
 			}
 			if mode := reflog.Get(); mode != "" {

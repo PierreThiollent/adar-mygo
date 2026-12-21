@@ -41,6 +41,20 @@ func TestDiffSettings(t *testing.T) {
 	}
 }
 
+func TestWrapLongLinesSetting(t *testing.T) {
+	a, tt := settingsPage(t, "Diff")
+	for _, want := range []bool{true, false} {
+		if err := tt.Click("Wrap lines"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		stored, err := a.b.Settings()
+		if err != nil || stored.WrapLongLines != want || a.settings.Peek().WrapLongLines != want {
+			t.Fatalf("wrap setting should be %t, persisted %t, err %v", want, stored.WrapLongLines, err)
+		}
+	}
+}
+
 func TestGitSettings(t *testing.T) {
 	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(t.TempDir(), "config"))
 	a, tt := settingsPage(t, "Git")

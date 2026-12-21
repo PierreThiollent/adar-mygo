@@ -27,10 +27,11 @@ type openTab struct {
 type app struct {
 	b *backend.Backend
 
-	settings *ui.Signal[shared.AppSettings]
-	recent   *ui.Signal[[]shared.RecentRepo]
-	info     *ui.Signal[shared.AppInfo]
-	identity *ui.Signal[*shared.Identity]
+	settings      *ui.Signal[shared.AppSettings]
+	commitAvatars commitAvatarQueue
+	recent        *ui.Signal[[]shared.RecentRepo]
+	info          *ui.Signal[shared.AppInfo]
+	identity      *ui.Signal[*shared.Identity]
 	// tabs are the open repositories, in the tab bar's order; active is the path of the one shown ("" for the
 	// welcome screen).
 	tabs   *ui.Signal[[]openTab]

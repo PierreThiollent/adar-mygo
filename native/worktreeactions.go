@@ -439,10 +439,11 @@ func (a *app) newWorktreeDialog() {
 		for i, c := range choices {
 			labels[i] = c.label
 		}
-		mode := ui.NewSignal(0)
+		initialMode := 0
 		if len(choices) == 0 {
-			mode.Set(1)
+			initialMode = 1
 		}
+		mode := ui.NewSignal(initialMode)
 		first := ""
 		if len(labels) > 0 {
 			first = labels[0]
@@ -452,10 +453,11 @@ func (a *app) newWorktreeDialog() {
 		}
 		picked := ui.NewSignal(first)
 		name := ui.NewSignal("")
-		from := ui.NewSignal(cmpOr(head, first))
-		if len(bases) > 0 && from.Peek() == "" {
-			from.Set(bases[0])
+		initialFrom := cmpOr(head, first)
+		if initialFrom == "" && len(bases) > 0 {
+			initialFrom = bases[0]
 		}
+		from := ui.NewSignal(initialFrom)
 		folder := ui.NewSignal("")
 		edited := ui.NewSignal(false)
 		open := ui.NewSignal(true)

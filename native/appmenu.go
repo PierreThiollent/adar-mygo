@@ -41,7 +41,8 @@ func appMenuSections(goos string) []menuSection {
 			{"Previous Tab", "prev-tab", "Ctrl+Shift+Tab"},
 		}},
 		{"Edit", []menuEntry{
-			{"Find Commit…", "search-commits", "Mod+F"},
+			{"Find…", "find", "Mod+F"},
+			{"Find Commit…", "search-commits", ""},
 			{"Command Palette…", "command-palette", "Mod+P"},
 		}},
 		{"View", []menuEntry{

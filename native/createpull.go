@@ -104,12 +104,13 @@ func (a *app) createPullForm(t createPullTarget, open *ui.Signal[bool], panel ui
 		}
 	}
 	head := ui.NewSignal(t.Head)
-	base := ui.NewSignal("")
+	var initialBase string
 	if slices.Contains(bases, t.Base) {
-		base.Set(t.Base)
+		initialBase = t.Base
 	} else if len(bases) > 0 {
-		base.Set(bases[0])
+		initialBase = bases[0]
 	}
+	base := ui.NewSignal(initialBase)
 	title, body := ui.NewSignal(""), ui.NewSignal("")
 	editedTitle, editedBody := false, false
 	draft := ui.NewSignal(false)

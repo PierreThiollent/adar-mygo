@@ -167,6 +167,7 @@ func TestAuthorAvatars(t *testing.T) {
 		const avatarPath = "/uploads/-/system/user/avatar/7/ane.png"
 		h := setup(t, map[string]route{
 			"GET " + SERVER + "/api/v4/user":                                   ok(obj("username", "mikel", "name", "Mikel")),
+			"POST " + SERVER + "/api/graphql":                                  ok(obj("data", nil)),
 			"GET " + SERVER + "/api/v4/avatar?email=ane%40example.com&size=64": ok(obj("avatar_url", SERVER+avatarPath)),
 			"GET " + SERVER + "/api/v4/avatar?email=jon%40example.com&size=64": ok(obj("avatar_url", "https://www.gravatar.com/avatar/x?d=identicon")),
 			// GitLab may keep the file in a bucket: the redirect is followed without the token.

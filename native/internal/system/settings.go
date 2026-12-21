@@ -284,6 +284,15 @@ func SanitizeSettings(base shared.AppSettings, patch any) shared.AppSettings {
 		}
 		def := defaults[key]
 		switch key {
+		case "accentColor":
+			if candidate, ok := value.(string); ok {
+				if strings.TrimSpace(candidate) == "" {
+					target[key] = ""
+				} else if hex, ok := shared.NormalizeHexColor(candidate); ok {
+					target[key] = string(hex)
+				}
+			}
+			continue
 		case "activeTab":
 			if _, ok := value.(string); ok || value == nil {
 				target[key] = value

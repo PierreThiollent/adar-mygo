@@ -24,7 +24,9 @@ const pullsBackgroundTicks = 3
 
 // repoPulls is what is known of a repository's pull requests.
 type repoPulls struct {
-	Data *shared.RepoPullRequests
+	Data        *shared.RepoPullRequests
+	Historical  map[int]shared.PullRequest
+	HistoryData *shared.RepoPullRequests
 	// Error says why the last reading failed; the last list is kept.
 	Error   string
 	Loading bool

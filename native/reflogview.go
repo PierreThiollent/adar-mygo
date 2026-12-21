@@ -419,7 +419,7 @@ func (a *app) groupCard(repo string, g shared.LostGroup) {
 			color, ink := reflogKindColor(g.Kind)
 			chip(reflogKindLabels[g.Kind], color, ink)
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-				ui.Text(groupTitle(g)+" · "+relativeTime(g.Date, a.now.Get().Unix())).Style(s.FontSize(fsMD), s.FontWeight(s.Medium), s.TextColor(tk.Text0)).Tooltip(absoluteTime(g.Date))
+				ui.Text(func() string { return groupTitle(g) + " · " + relativeTime(g.Date, a.now.Get().Unix()) }).Style(s.FontSize(fsMD), s.FontWeight(s.Medium), s.TextColor(tk.Text0)).Tooltip(absoluteTime(g.Date))
 				ui.Text(groupDetail(g)).Style(s.FontSize(fsXS), s.TextColor(tk.Text3), s.MaxLines(1))
 			})
 			if kept := keptText(g.DaysLeft); kept != "" {
@@ -493,7 +493,7 @@ func (a *app) lostRow(repo, kind, sha, subject, author, email string, date share
 			avatar(author, email, 18)
 			ui.Text(author).Style(s.MaxLines(1))
 		})
-		ui.Text(relativeTime(date, a.now.Get().Unix())).Style(s.Width(76), s.NoShrink(true), s.TextAlign(s.End), s.FontSize(fsXS), s.TextColor(tk.Text3), s.MaxLines(1)).Tooltip(absoluteTime(date))
+		ui.Text(func() string { return relativeTime(date, a.now.Get().Unix()) }).Style(s.Width(76), s.NoShrink(true), s.TextAlign(s.End), s.FontSize(fsXS), s.TextColor(tk.Text3), s.MaxLines(1)).Tooltip(absoluteTime(date))
 		ui.Text(shortRev(sha)).Style(s.Width(64), s.NoShrink(true), s.TextAlign(s.End), s.Font(fontMono), s.FontSize(fsXS), s.FontWeight(s.Medium), s.TextColor(tk.Text3))
 	})
 }

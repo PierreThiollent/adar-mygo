@@ -820,3 +820,44 @@ func GithubErrorMessage(body json.RawMessage, fallback string) string {
 func GithubProtected(v json.RawMessage) []string {
 	return protectedNames(v)
 }
+
+// PullHistoryPage is one on-demand page. An empty Next marks the end, even if a filter hid the whole page.
+type PullHistoryPage struct {
+	Pulls []PullRequest
+	Next  string
+}
+
+// PullHistoryQuery fetches light rows without the checks and review activity used by periodic refreshes.
+const PullHistoryQuery = `query AdarPullHistory($owner: String!, $name: String!, $states: [PullRequestState!], $cursor: String, $limit: Int!) {
+ viewer { login }
+ repository(owner: $owner, name: $name) {
+  pullRequests(states: $states, first: $limit, after: $cursor, orderBy: {field: UPDATED_AT, direction: DESC}) {
+   pageInfo { hasNextPage endCursor }
+   nodes { ` + hostingPullFields + ` body additions deletions mergeable mergeStateStatus commits(last: 1) { totalCount } }
+  }
+ }
+}`
+
+// PullHistoryFromQuery maps one GitHub page and keeps pagination based on server rows, not draft filtering.
+func PullHistoryFromQuery(data json.RawMessage, state PullState, cursor string) (PullHistoryPage, bool) {
+	root := obj(data)
+	list := root.o("repository").o("pullRequests")
+	if list == nil {
+		return PullHistoryPage{}, false
+	}
+	var page PullHistoryPage
+	info := list.o("pageInfo")
+	if info.b("hasNextPage") {
+		page.Next = info.s("endCursor")
+		if page.Next == "" || page.Next == cursor {
+			return PullHistoryPage{}, false
+		}
+	}
+	for _, n := range objects(list["nodes"]) {
+		pr, ok := githubPull(n, root.o("viewer").s("login"))
+		if ok && (state == "" || pr.State == state) {
+			page.Pulls = append(page.Pulls, pr)
+		}
+	}
+	return page, true
+}

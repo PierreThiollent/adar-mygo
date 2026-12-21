@@ -5,6 +5,7 @@ package main
 // what to start: the shell or one of the launchers.
 
 import (
+	"slices"
 	"strconv"
 
 	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
@@ -43,7 +44,7 @@ func (a *app) terminalWorkspace(owner, cwd string) {
 					}
 					labels := tabLabels(sources, cwd)
 					for i, t := range w.tabs {
-						a.terminalTabButton(owner, t, labels[i], tab != nil && t.id == tab.id)
+						a.terminalTabButton(owner, t, labels[i], tab != nil && t.id == tab.id, i > 0, i+1 < len(w.tabs))
 					}
 				})
 				ui.ButtonBase().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(2), s.Padding(0, 8), s.TextColor(tk.Text2), s.Cursor(s.CursorPointer), s.Hover(s.TextColor(tk.Text0))).
@@ -94,15 +95,64 @@ func (a *app) launcherItems(owner, cwd, into string) []menuItem {
 }
 
 // terminalTabButton is a tab of the strip.
-func (a *app) terminalTabButton(owner string, t terminalTab, label terminalTabLabel, active bool) {
+func (a *app) terminalTabButton(owner string, t terminalTab, label terminalTabLabel, active, canMoveLeft, canMoveRight bool) {
 	look := s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(6), s.Padding(0, 4, 0, 12), s.FontSize(fsSM), s.TextColor(tk.Text2), s.Cursor(s.CursorPointer), s.Hover(s.TextColor(tk.Text0)))
 	if active {
 		look = s.Of(look, s.TextColor(tk.Text0), s.FontWeight(s.Medium), s.BorderWidth(0, 0, 2, 0), s.BorderColor(tk.Accent))
 	}
 	ids := panesOf(t.tree)
-	ui.Row().Style(look).Tooltip(labelText(label)).OnClick(func() { a.selectTermTab(owner, t.id) }).ContextMenu(func(m *ui.Menu) {
-		fillMenu(m, []menuItem{{Label: "Close Tab", Danger: true, OnClick: func() { a.closeTermTab(owner, t.id) }}})
+	var tab ui.Element
+	edge := ui.NewSignal(0)
+	position := func(at ui.Point) int {
+		x, _, ok := tab.WindowToLocal(at.X, at.Y)
+		if !ok {
+			return 0
+		}
+		if x > tab.Bounds().W/2 {
+			return 1
+		}
+		return -1
+	}
+	ui.Row().Ref(&tab).Label(label.text).Style(look, s.Dynamic(func() s.Attr {
+		if edge.Get() != 0 {
+			return s.Background(tk.Bg3)
+		}
+		return s.Attr{}
+	})).Tooltip(labelText(label)).OnClick(func() { a.selectTermTab(owner, t.id) }).
+		Drag(draggedTerminalTab{owner: owner, id: t.id}).
+		OnDragOver(func(_ draggedTerminalTab, over bool) {
+			if !over {
+				edge.Set(0)
+			}
+		}).
+		OnDragMove(func(from draggedTerminalTab, at ui.Point) {
+			if from.owner == owner && from.id != t.id {
+				edge.Set(position(at))
+			}
+		}).
+		OnDrop(func(from draggedTerminalTab, at ui.Point) {
+			side := position(at)
+			if from.owner == owner && side != 0 {
+				a.dropTerminalTab(owner, from.id, t.id, side > 0)
+			}
+		}).ContextMenu(func(m *ui.Menu) {
+		fillMenu(m, []menuItem{
+			{Label: "Rename Tab…", OnClick: func() { a.askTerminalTabName(owner, t, label) }},
+			{Label: "Move Tab Left", Disabled: !canMoveLeft, OnClick: func() { a.moveTerminalTabBy(owner, t.id, -1) }},
+			{Label: "Move Tab Right", Disabled: !canMoveRight, OnClick: func() { a.moveTerminalTabBy(owner, t.id, 1) }},
+			{Kind: menuSeparator},
+			{Label: "Close Tab", Danger: true, OnClick: func() { a.closeTermTab(owner, t.id) }},
+		})
 	}).Children(func() {
+		ui.Show(func() bool { return edge.Get() != 0 }, func() {
+			ui.Box().Style(s.Position(s.Absolute), s.Top(4), s.Bottom(4), s.Width(2), s.Background(tk.Accent),
+				s.Dynamic(func() s.Attr {
+					if edge.Get() < 0 {
+						return s.Left(0)
+					}
+					return s.Right(0)
+				}))
+		})
 		if st := tabState(ids, a.terms.infos); st != nil {
 			stateDot(*st)
 		}
@@ -118,6 +168,54 @@ func (a *app) terminalTabButton(owner string, t terminalTab, label terminalTabLa
 			ui.Icon(icon("x")).Style(s.Width(12), s.Height(12))
 		})
 	})
+}
+
+// draggedTerminalTab identifies the tab and its owning workspace.
+type draggedTerminalTab struct{ owner, id string }
+
+// dropTerminalTab moves a tab before or after a target in the same workspace.
+func (a *app) dropTerminalTab(owner, from, over string, after bool) {
+	ws := a.terms.workspaces[owner]
+	tabs := dropTerminalTab(ws.tabs, from, over, after)
+	a.updateTerminalTabOrder(owner, ws, tabs)
+}
+
+// moveTerminalTabBy reorders a workspace's tabs without changing the active terminal.
+func (a *app) moveTerminalTabBy(owner, id string, step int) {
+	ws := a.terms.workspaces[owner]
+	a.updateTerminalTabOrder(owner, ws, stepTerminalTabPlace(ws.tabs, id, step))
+}
+
+func (a *app) updateTerminalTabOrder(owner string, ws terminalWorkspace, tabs []terminalTab) {
+	if len(tabs) == 0 || &tabs[0] == &ws.tabs[0] {
+		return
+	}
+	ws.tabs = tabs
+	a.terms.workspaces[owner] = ws
+	a.termsChanged()
+}
+
+// askTerminalTabName names a tab without touching its sessions or focus.
+func (a *app) askTerminalTabName(owner string, t terminalTab, label terminalTabLabel) {
+	q := &question{title: "Rename terminal tab", confirm: "Rename"}
+	q.field.label = "Name"
+	q.field.value = t.name
+	if q.field.value == "" {
+		q.field.value = label.text
+	}
+	q.onConfirm = func(name string) {
+		ws, ok := a.terms.workspaces[owner]
+		if !ok {
+			return
+		}
+		ws.tabs = slices.Clone(ws.tabs)
+		if !renameTerminalTab(ws.tabs, t.id, name) {
+			return
+		}
+		a.terms.workspaces[owner] = ws
+		a.termsChanged()
+	}
+	a.ask(q)
 }
 
 // tabState is what the most urgent pane of a tab says its agent does.

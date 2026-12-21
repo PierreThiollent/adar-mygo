@@ -53,6 +53,7 @@ var (
 
 // openReview shows a pull request's review in its repository's tab.
 func (a *app) openReview(repo string, number int) {
+	a.closeFiles(repo)
 	a.closeInbox(repo)
 	m := maps.Clone(a.reviewFor.Peek())
 	m[repo] = &reviewTarget{Number: number, Mode: "all", Tab: "files"}
@@ -91,20 +92,17 @@ func (a *app) patchReview(key string, change func(*reviewEntry)) {
 
 // pullOf is an open repository's pull request by its number.
 func (a *app) pullOf(repo string, number int) (shared.PullRequest, bool) {
-	if d := a.pulls.Peek()[repo].Data; d != nil {
-		for _, pr := range d.Pulls {
-			if pr.Number == number {
-				return pr, true
-			}
-		}
-	}
-	return shared.PullRequest{}, false
+	return findRepoPull(a.pulls.Peek()[repo], number)
 }
 
 // pullKeyOf is "github.com/acme/widgets#42" for a pull request of an open repository, "" before its list loads.
 func (a *app) pullKeyOf(repo string, number int) string {
-	if d := a.pulls.Peek()[repo].Data; d != nil {
-		return pullKey(*d, number)
+	st := a.pulls.Peek()[repo]
+	if st.Data != nil {
+		return pullKey(*st.Data, number)
+	}
+	if st.HistoryData != nil {
+		return pullKey(*st.HistoryData, number)
 	}
 	return ""
 }
@@ -347,16 +345,7 @@ func (a *app) reviewView(repo string, number int) {
 	}
 	entry := func() reviewEntry { return a.reviews.Get()[key] }
 	prOnly := func() shared.PullRequest { p, _ := a.pullOfTracked(repo, number); return p }
-	pr := func() (shared.PullRequest, bool) {
-		if d := a.pulls.Get()[repo].Data; d != nil {
-			for _, p := range d.Pulls {
-				if p.Number == number {
-					return p, true
-				}
-			}
-		}
-		return shared.PullRequest{}, false
-	}
+	pr := func() (shared.PullRequest, bool) { return a.pullOfTracked(repo, number) }
 	canSince := func() bool {
 		e := entry()
 		return e.since != nil && e.rng != nil && e.rng.Since != nil && e.rng.SinceState != "missing"
@@ -801,6 +790,7 @@ func (a *app) reviewFileBody(repo string, number int, f shared.FileChange, from,
 	a.run(func() { d = a.readDiff(repo, target) }, func() { loaded.Set(&d) })
 	writing := ui.NewSignal[*composing](nil)
 	state := &editor.DiffState{Old: editor.NewBuffer(""), New: editor.NewBuffer(""), Font: editor.Font{Family: fontMono, Size: 12.5}}
+	a.bindLongLineWrap(func(value bool) { state.Wrap = value; state.Refresh() })
 	if canComment {
 		state.OnGutterButton = func(r editor.DiffLineRange) {
 			side := shared.DiffSideRight
@@ -1369,12 +1359,5 @@ func (a *app) reviewPanel(repo string, number int) {
 
 // pullOfTracked is pullOf, read in a binding that follows the pull requests.
 func (a *app) pullOfTracked(repo string, number int) (shared.PullRequest, bool) {
-	if d := a.pulls.Get()[repo].Data; d != nil {
-		for _, pr := range d.Pulls {
-			if pr.Number == number {
-				return pr, true
-			}
-		}
-	}
-	return shared.PullRequest{}, false
+	return findRepoPull(a.pulls.Get()[repo], number)
 }

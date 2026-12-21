@@ -65,15 +65,47 @@ func (a *app) filesView(repo, file string) {
 				a.noFileChosen(repo)
 				return
 			}
-			key := absPath(repo, file)
-			if p, ok := strings.CutPrefix(file, "draft:"); ok && a.fileDrafts.isDraft(repo, p) {
-				key = p
-			}
-			a.editorPane(key, func() { a.closeFiles(repo) })
+			a.editorPane(a.filesDocKey(repo, file), func() { a.closeFiles(repo) })
 		}).Collapsed(a.treeHidden.Get).Reset(250).Limits(ui.SplitLimits{FirstMin: 160, FirstMax: 520, SecondMin: 320}).
 			Style(s.Grow(1), s.Height(s.Fill), s.Width(s.Fill))
 		ui.Shortcut(0, ui.KeyEscape, func() { a.closeFiles(repo) })
 	})
+}
+
+func (a *app) filesDocKey(repo, file string) string {
+	if p, ok := strings.CutPrefix(file, "draft:"); ok && a.fileDrafts.isDraft(repo, p) {
+		return p
+	}
+	return absPath(repo, file)
+}
+
+// findInCurrentView keeps a find invocation inside Files, even if a document
+// isn't ready or is being previewed. The explicit Find Commit action still opens the graph.
+func (a *app) findInCurrentView() {
+	if key := a.sheet.Peek(); key != "" {
+		findInDocument(a.docs[key])
+		return
+	}
+	if a.showingFiles() {
+		repo := a.active.Peek()
+		if file := a.filesOpen.Peek()[repo]; file != "" {
+			findInDocument(a.docs[a.filesDocKey(repo, file)])
+		}
+		return
+	}
+	a.runCommand("search-commits")
+}
+
+func canFindInDocument(d *editorDoc) bool {
+	return d != nil && d.phase == docReady && !d.preview
+}
+
+func findInDocument(d *editorDoc) {
+	if canFindInDocument(d) {
+		if cmd, ok := editor.CommandNamed("find"); ok {
+			d.state.Run(cmd)
+		}
+	}
 }
 
 // treeButton shows or hides the tree of a Files view.
@@ -123,6 +155,7 @@ func (a *app) fileTree(repo, current string) {
 				failed.Set(shared.DescribeError(err))
 				return
 			}
+			failed.Set("")
 			listing.Set(&l)
 		})
 	}
@@ -137,23 +170,116 @@ func (a *app) fileTree(repo, current string) {
 		read()
 	})
 	query := ui.NewSignal("")
-	open := ui.NewSignalFunc(map[string]bool{}, maps.Equal[map[string]bool])
 	// The folders above the file shown are open.
-	if current != "" {
-		m := map[string]bool{}
-		for _, f := range foldersAbove(current) {
-			m[f] = true
+	initialOpen := map[string]bool{}
+	for _, folder := range foldersAbove(current) {
+		initialOpen[folder] = true
+	}
+	open := ui.NewSignalFunc(initialOpen, maps.Equal[map[string]bool])
+	creation := ui.NewSignal((*fileTreeCreation)(nil))
+	name, problem := ui.NewSignal(""), ui.NewSignal("")
+	busy := ui.NewSignal(false)
+	openPath := func(rel string, includeSelf bool) {
+		m := maps.Clone(open.Peek())
+		for _, folder := range foldersAbove(rel) {
+			m[folder] = true
+		}
+		if includeSelf && rel != "" {
+			m[rel] = true
 		}
 		open.Set(m)
 	}
+	start := func(dir string, folder bool) {
+		if busy.Peek() {
+			return
+		}
+		query.Set("")
+		name.Set("")
+		problem.Set("")
+		openPath(dir, true)
+		creation.Set(&fileTreeCreation{dir: dir, folder: folder})
+	}
+	cancel := func() {
+		if !busy.Peek() {
+			creation.Set(nil)
+		}
+	}
+	submit := func() {
+		c := creation.Peek()
+		if c == nil || busy.Peek() {
+			return
+		}
+		typed := strings.TrimRight(strings.TrimSpace(name.Peek()), "/")
+		if message := shared.CheckNewPath(typed); message != "" {
+			problem.Set(message)
+			return
+		}
+		rel := path.Join(c.dir, typed)
+		busy.Set(true)
+		var err error
+		a.run(func() {
+			if c.folder {
+				err = a.b.CreateFolder(repo, rel)
+			} else {
+				err = a.b.CreateFile(repo, rel)
+			}
+		}, func() {
+			busy.Set(false)
+			if err != nil {
+				problem.Set(shared.DescribeError(err))
+				return
+			}
+			creation.Set(nil)
+			openPath(rel, false)
+			read()
+			a.loadStatus(repo)
+			if _, showing := a.filesOpen.Peek()[repo]; showing && !c.folder {
+				a.editFile(repo, rel)
+			}
+		})
+	}
+	loaded := ui.NewSignalFunc(map[string][]shared.FolderEntry{}, deepEqual[map[string][]shared.FolderEntry])
+	loading, unavailable := map[string]bool{}, map[string]bool{}
+	loadFolder := func(dir string) {
+		if _, ok := loaded.Peek()[dir]; ok || loading[dir] || unavailable[dir] {
+			return
+		}
+		loading[dir] = true
+		var entries []shared.FolderEntry
+		var err error
+		a.run(func() { entries, err = a.b.ListFolder(repo, dir) }, func() {
+			delete(loading, dir)
+			if err != nil {
+				unavailable[dir] = true
+				a.toastError(err)
+				return
+			}
+			m := maps.Clone(loaded.Peek())
+			m[dir] = entries
+			loaded.Set(m)
+		})
+	}
 	root := ui.NewMemoFunc(func() *editorNode {
 		if l := listing.Get(); l != nil {
-			return buildEditorTree(*l, nil)
+			return buildEditorTree(*l, loaded.Get())
 		}
 		return nil
 	}, func(x, y *editorNode) bool { return x == y })
+	// Reopening Files on a nested ignored file opens its ancestors in order.
+	// Only expanded folders are read, never the whole ignored tree.
+	ui.Effect(func() {
+		for _, row := range visibleRows(root.Get(), open.Get()) {
+			if row.open && row.node.lazy {
+				loadFolder(row.node.path)
+			}
+		}
+	})
 	rows := ui.NewMemoFunc(func() []editorShownRow {
-		return shownRows(editorTreeInput{listing: listing.Get(), root: root.Get(), open: open.Get(), query: query.Get()})
+		var naming *editorNaming
+		if c := creation.Get(); c != nil {
+			naming = &editorNaming{dir: c.dir, problem: problem.Get()}
+		}
+		return shownRows(editorTreeInput{listing: listing.Get(), root: root.Get(), open: open.Get(), query: query.Get(), naming: naming})
 	}, func(x, y []editorShownRow) bool { return false })
 	marks := ui.NewMemoFunc(func() editorChangeMarks {
 		st := a.status.Get()[repo]
@@ -164,11 +290,17 @@ func (a *app) fileTree(repo, current string) {
 		case editorRowNode:
 			if r.row.node.kind == editorFolder {
 				m := maps.Clone(open.Peek())
-				m[r.row.node.path] = !m[r.row.node.path]
+				dir := r.row.node.path
+				m[dir] = !m[dir]
+				if m[dir] {
+					delete(unavailable, dir) // Allow a retry after collapsing a folder that failed to load.
+				}
 				open.Set(m)
 				return
 			}
-			a.editFile(repo, r.row.node.path)
+			if !r.row.node.special {
+				a.editFile(repo, r.row.node.path)
+			}
 		case editorRowFound:
 			a.editFile(repo, r.file.path)
 		}
@@ -178,6 +310,9 @@ func (a *app) fileTree(repo, current string) {
 			ui.Icon(icon("search")).Style(s.Width(14), s.Height(14), s.NoShrink(true), s.TextColor(tk.Text3))
 			in := ui.TextInput(query).Placeholder("Find a file")
 			in.Label("Find a file").Style(s.Grow(1), s.MinWidth(0), s.Height(26), s.BorderWidth(0), s.Background(s.Transparent), s.Padding(0), s.FontSize(fsSM))
+			ui.ButtonBase().Label("Create in repository").Tooltip("Create in repository").Style(searchIcon).Menu(func(m *ui.Menu) {
+				fillMenu(m, fileCreateItems("", start))
+			}).Children(func() { ui.Icon(icon("plus")).Style(s.Width(15), s.Height(15)) })
 		})
 		ui.Dynamic(func() {
 			switch {
@@ -192,9 +327,47 @@ func (a *app) fileTree(repo, current string) {
 				return
 			}
 		})
-		ui.List(rows, rowID, func(r editorShownRow, _ ui.ListRow) {
-			a.treeRow(repo, r, current, marks, choose)
+		list := ui.List(rows, rowID, func(r editorShownRow, _ ui.ListRow) {
+			switch r.kind {
+			case editorRowNaming:
+				c := ui.Untrack(creation.Get)
+				if c == nil {
+					return
+				}
+				title, glyph := "New file path", "file-plus"
+				if c.folder {
+					title, glyph = "New folder path", "folder-plus"
+				}
+				ui.Row().Style(edRow, s.PaddingLeft(float64(8+r.depth*14))).Children(func() {
+					ui.Icon(icon(glyph)).Style(s.Width(14), s.Height(14), s.NoShrink(true))
+					in := ui.TextInput(name).Placeholder(title).OnSubmit(submit).OnChange(func() { problem.Set("") }).OnTextKey(func(k ui.TextKey) bool {
+						if k.Key != ui.KeyEscape {
+							return false
+						}
+						cancel()
+						return true
+					}).ReadOnly(busy.Get)
+					in.Label(title).Style(s.Grow(1), s.MinWidth(0), s.Height(22), s.FontSize(fsSM))
+					in.Focus()
+					searchButton("x", "Cancel creation", cancel)
+				})
+			case editorRowProblem:
+				ui.Text(r.message).Tooltip(r.message).Style(edRow, s.PaddingLeft(float64(8+r.depth*14)), s.TextColor(tk.Danger), s.FontSize(fsXS), s.MaxLines(1))
+			default:
+				a.treeRow(repo, r, current, marks, choose, start)
+			}
 		}).RowHeight(26).Label("Files").Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.PaddingTop(4))
+		ui.Watch(creation.Get, func(c, _ *fileTreeCreation) {
+			if c == nil {
+				return
+			}
+			for i, r := range rows.Peek() {
+				if r.kind == editorRowNaming {
+					list.ScrollTo(i, 0)
+					break
+				}
+			}
+		})
 		ui.Show(func() bool { return listing.Get() != nil && len(rows.Get()) == 0 }, func() {
 			ui.Text(func() string {
 				if strings.TrimSpace(query.Get()) != "" {
@@ -216,8 +389,27 @@ func (a *app) fileTree(repo, current string) {
 	})
 }
 
+type fileTreeCreation struct {
+	dir    string
+	folder bool
+}
+
+func fileCreateItems(dir string, start func(string, bool)) []menuItem {
+	return []menuItem{
+		{Label: "New File…", Icon: "file-plus", OnClick: func() { start(dir, false) }},
+		{Label: "New Folder…", Icon: "folder-plus", OnClick: func() { start(dir, true) }},
+	}
+}
+
+func fileTreeParent(rel string) string {
+	if dir := path.Dir(rel); dir != "." {
+		return dir
+	}
+	return ""
+}
+
 // treeRow is a row of the tree: a folder, a file, or a file found by name.
-func (a *app) treeRow(repo string, r editorShownRow, current string, marks ui.Reader[editorChangeMarks], choose func(editorShownRow)) {
+func (a *app) treeRow(repo string, r editorShownRow, current string, marks ui.Reader[editorChangeMarks], choose func(editorShownRow), create func(string, bool)) {
 	id := rowID(r)
 	look := s.Of(edRow, s.Hover(s.Background(tk.Bg3)))
 	if id == current {
@@ -239,7 +431,9 @@ func (a *app) treeRow(repo string, r editorShownRow, current string, marks ui.Re
 	switch r.kind {
 	case editorRowFound:
 		cut := strings.LastIndexByte(r.file.path, '/') + 1
-		ui.Row().Style(look).Tooltip(r.file.path).OnClick(func() { choose(r) }).Children(func() {
+		ui.Row().Style(look).Tooltip(r.file.path).OnClick(func() { choose(r) }).ContextMenu(func(m *ui.Menu) {
+			fillMenu(m, fileCreateItems(fileTreeParent(r.file.path), create))
+		}).Children(func() {
 			ui.Icon(icon("file")).Style(iconLook)
 			var spans []ui.Span
 			for _, seg := range highlightSegments(r.file.path[cut:], shiftIndexes(r.file.indexes, cut)) {
@@ -258,7 +452,16 @@ func (a *app) treeRow(repo string, r editorShownRow, current string, marks ui.Re
 	case editorRowNode:
 		n := r.row.node
 		folder := n.kind == editorFolder
-		ui.Row().Style(look, s.PaddingLeft(float64(8+r.row.depth*14))).Tooltip(n.path).OnClick(func() { choose(r) }).Children(func() {
+		ui.Row().Style(look, s.PaddingLeft(float64(8+r.row.depth*14))).Tooltip(n.path).OnClick(func() { choose(r) }).ContextMenu(func(m *ui.Menu) {
+			if n.special || n.lazy {
+				return
+			}
+			dir := n.path
+			if !folder {
+				dir = fileTreeParent(dir)
+			}
+			fillMenu(m, fileCreateItems(dir, create))
+		}).Children(func() {
 			twist := ""
 			if folder {
 				twist = "chevron-right"
@@ -327,6 +530,7 @@ func (a *app) editorPane(key string, onClose func()) {
 	if d == nil {
 		return
 	}
+	a.bindLongLineWrap(func(value bool) { d.state.SoftWrap = value; d.state.Refresh() })
 	c := ui.Current()
 	// The file on disk is looked at while it shows, to see what an agent writes meanwhile; the text's changes are
 	// followed for the dot that says it is not saved.
@@ -447,6 +651,9 @@ func (a *app) editorPane(key string, onClose func()) {
 					ui.Text(label)
 				})
 			})
+			ui.Show(func() bool { rev(); return canFindInDocument(d) }, func() {
+				searchButton("search", "Find in file ("+shortcutLabel("Mod+F")+")", func() { findInDocument(d) })
+			})
 			ui.ButtonBase().Style(searchIcon).Label("More").Tooltip("More").Menu(func(m *ui.Menu) { fillMenu(m, a.editorMenu(d)) }).Children(func() {
 				ui.Icon(icon("ellipsis")).Style(s.Width(15), s.Height(15))
 			})
@@ -560,11 +767,7 @@ func (a *app) editorStatus(d *editorDoc) {
 func (a *app) editorMenu(d *editorDoc) []menuItem {
 	key := d.key
 	items := []menuItem{
-		{Label: "Find…", Icon: "search", OnClick: func() {
-			if cmd, ok := editor.CommandNamed("find"); ok {
-				d.state.Run(cmd)
-			}
-		}},
+		{Label: "Find…", Icon: "search", Shortcut: shortcutLabel("Mod+F"), Disabled: !canFindInDocument(d), OnClick: func() { findInDocument(d) }},
 		{Label: "Wrap long lines", Icon: "wrap-text", Checked: d.state.SoftWrap, OnClick: func() {
 			d.state.SoftWrap = !d.state.SoftWrap
 			d.state.Refresh()

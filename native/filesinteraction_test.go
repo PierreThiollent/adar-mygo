@@ -74,3 +74,43 @@ func TestFilesInteraction(t *testing.T) {
 		t.Error("Git panel did not return")
 	}
 }
+
+func TestFilesTemporarilyReplacesReview(t *testing.T) {
+	repo := actionRepo(t)
+	a, p := newTestApp(t, nil)
+	p.picked = repo
+	tt := ui.NewTester(a.view, 1440, 900)
+	if err := tt.Click("Open a repository"); err != nil {
+		t.Fatal(err)
+	}
+	target := &reviewTarget{Number: 42, Mode: "all", Tab: "files", Path: "README.md"}
+	a.reviewFor.Set(map[string]*reviewTarget{repo: target})
+	tt.Frame()
+	if _, ok := tt.Find("Filter branches"); ok {
+		t.Fatal("the branches panel is still visible during review")
+	}
+	if err := tt.Click("Files"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !a.showingFiles() || !tt.HasText("Pick a file to edit") {
+		t.Fatal("Files button did not switch away from the review")
+	}
+	if err := tt.Click("Files"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.showingFiles() || a.reviewFor.Peek()[repo] != target {
+		t.Fatal("closing Files should restore the original review and its selected file")
+	}
+	if a.leftHidden.Peek() {
+		t.Fatal("temporary sidebar visibility should not change the user's setting")
+	}
+
+	a.toggleFiles(repo)
+	a.openReview(repo, 43)
+	tt.Frame()
+	if target := a.reviewFor.Peek()[repo]; a.showingFiles() || target == nil || target.Number != 43 {
+		t.Fatal("opening another review should leave Files and show the new review")
+	}
+}

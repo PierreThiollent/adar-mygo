@@ -82,7 +82,8 @@ func (a *app) commands() []command {
 		{id: "settings", label: "Settings…", group: groupApp, shortcut: "Mod+,", run: func() { a.settingsOpen.Set(true) }},
 		{id: "check-for-updates", label: "Check for Updates…", group: groupApp, when: never, run: func() {}},
 		{id: "command-palette", label: "Command Palette", group: groupApp, shortcut: "Mod+P", run: func() { a.paletteOpen.Set(true) }},
-		{id: "search-commits", label: "Find Commit…", group: groupView, shortcut: "Mod+F", when: hasRepo, run: withRepo(func(r string) {
+		{id: "find", label: "Find…", group: groupView, shortcut: "Mod+F", when: func() bool { return hasRepo() || a.sheet.Get() != "" }, run: a.findInCurrentView},
+		{id: "search-commits", label: "Find Commit…", group: groupView, when: hasRepo, run: withRepo(func(r string) {
 			a.showGraph(r)
 			a.searchOpen.Set(true)
 		})},

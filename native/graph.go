@@ -23,9 +23,18 @@ type graphView struct {
 	head     string
 	graphW   float64
 	loose    map[string]bool
-	settings shared.AppSettings
+	settings graphPreferences
 	// wip counts the files of the WIP row, when it shows.
 	wip wipTally
+}
+
+type graphPreferences struct {
+	stashes, remotes, tags bool
+	dateFormat             shared.DateFormat
+}
+
+func graphPreferencesOf(st shared.AppSettings) graphPreferences {
+	return graphPreferences{st.GraphShowStashes, st.GraphShowRemotes, st.GraphShowTags, st.DateFormat}
 }
 
 var (
@@ -39,6 +48,10 @@ var (
 
 // graphFor is the graph view of an open repository, nil until its log is read.
 func (a *app) graphFor(path string) *graphView {
+	return a.buildGraphView(path, graphPreferencesOf(a.settings.Get()))
+}
+
+func (a *app) buildGraphView(path string, st graphPreferences) *graphView {
 	commits, ok := a.logs.Get()[path]
 	if !ok {
 		return nil
@@ -47,7 +60,6 @@ func (a *app) graphFor(path string) *graphView {
 	if r, ok := a.refs.Get()[path]; ok {
 		refs = &r
 	}
-	st := a.settings.Get()
 	loose := looseCommits(commits, refs)
 	in := make([]layoutCommit, len(commits))
 	for i, c := range commits {
@@ -59,7 +71,7 @@ func (a *app) graphFor(path string) *graphView {
 		if refs.Head.SHA != nil {
 			head = *refs.Head.SHA
 		}
-		if st.GraphShowStashes {
+		if st.stashes {
 			stashes = refs.Stashes
 		}
 	}
@@ -70,15 +82,38 @@ func (a *app) graphFor(path string) *graphView {
 	// The WIP row shows the working tree's changes, and a merge in progress even without any.
 	showWip := hasWorkingChanges(status) || (status != nil && a.repoState(path) == shared.RepoOperationStateMerge)
 	model := buildDisplayRows(displayInput{Commits: commits, Layout: computeGraph(in, loose), HeadSHA: head, ShowWip: showWip, Stashes: stashes})
-	pills := buildPillMap(refs, pillOptions{Hidden: a.hidden.Get()[path], ShowRemotes: st.GraphShowRemotes, ShowTags: st.GraphShowTags})
+	pills := buildPillMap(refs, pillOptions{Hidden: a.hidden.Get()[path], ShowRemotes: st.remotes, ShowTags: st.tags})
 	return &graphView{model: model, wip: wipCounts(status), pills: pills, head: head, graphW: autoGraphWidth(model.MaxLanes, autoWidth{Available: math.Inf(1)}), loose: loose, settings: st}
+}
+
+// pullBadgeRow locates a rendered badge. Prefer the actual request head when both
+// a local branch and its remote have a badge, otherwise use their order in the graph.
+func pullBadgeRow(v *graphView, index pullIndex, number int) string {
+	best, bestPosition := "", len(v.model.Rows)
+	for sha, pills := range v.pills {
+		i, visible := v.model.Index[sha]
+		if !visible {
+			continue
+		}
+		if pr := pullForPills(index, pills); pr != nil && pr.Number == number {
+			if shared.SameCommit(sha, pr.HeadSha) {
+				return sha
+			}
+			if i < bestPosition {
+				best, bestPosition = sha, i
+			}
+		}
+	}
+	return best
 }
 
 // graph shows the active repository's commit graph.
 func (a *app) graph() {
+	// Appearance settings only repaint the themed colors, not the commit layout.
+	prefs := ui.NewMemo(func() graphPreferences { return graphPreferencesOf(a.settings.Get()) })
 	view := ui.NewMemoFunc(func() *graphView {
 		t, _ := a.activeTab()
-		return a.graphFor(t.Path)
+		return a.buildGraphView(t.Path, prefs.Get())
 	}, func(x, y *graphView) bool { return x == y })
 	search := newGraphSearch()
 	ui.Watch(func() string { return a.active.Get() }, func(_, _ string) {
@@ -118,36 +153,45 @@ func (a *app) graph() {
 				ui.Spinner().Style(s.Width(18), s.Height(18))
 			})
 		}, func() {
-			// The list's own selection (arrows, Home, End, Page Up and Down) is the tab's selection.
-			chosen := ui.NewSignal(ui.Untrack(func() string {
+			// A request keeps its details selection, with a separate graph cursor on its badge.
+			type graphSelection struct {
+				repo, key string
+				sel       selection
+			}
+			projected := ui.NewMemo(func() graphSelection {
 				t, _ := a.activeTab()
-				return selectionKey(a.selected.Get()[t.Path])
-			}))
+				sel := a.selected.Get()[t.Path]
+				key := selectionKey(sel)
+				if sel.Kind == selectPull {
+					if v := view.Get(); v != nil {
+						index, _ := a.pullIndexFor(t.Path)
+						key = pullBadgeRow(v, index, sel.Number)
+					}
+				}
+				return graphSelection{t.Path, key, sel}
+			})
+			chosen := ui.NewSignal(ui.Untrack(projected.Get).key)
 			// Cmd-click and Shift-click pick several commits, for the menu acting on them all.
 			picked := ui.NewSet[string]()
-			ui.Watch(func() string {
-				t, _ := a.activeTab()
-				return selectionKey(a.selected.Get()[t.Path])
-			}, func(key, _ string) {
-				chosen.Set(key)
-				// A row chosen elsewhere (a ref, a search) is the one picked.
-				if key != "" && !picked.PeekHas(key) {
-					picked.Replace(key)
+			ui.Watch(projected.Get, func(next, old graphSelection) {
+				chosen.Set(next.key)
+				if next.key == "" {
+					picked.Clear()
+				} else if next.repo != old.repo || next.sel.Kind == selectPull || !picked.PeekHas(next.key) {
+					picked.Replace(next.key)
 				}
 			})
 			ui.Watch(chosen.Get, func(key, _ string) {
-				t, _ := a.activeTab()
-				v := view.Peek()
-				if v == nil || key == selectionKey(a.selected.Peek()[t.Path]) {
+				current, v := projected.Peek(), view.Peek()
+				if v == nil || key == current.key {
 					return
 				}
 				if i, ok := v.model.Index[key]; ok {
-					a.selectRow(t.Path, rowSelection(v.model.Rows[i]))
+					a.selectRow(current.repo, rowSelection(v.model.Rows[i]))
 				}
 			})
-			ui.Watch(func() string { return a.active.Get() }, func(_, _ string) { picked.Clear() })
-			ui.List(rows, func(r *displayRow) string { return r.Key }, func(r *displayRow, _ ui.ListRow) {
-				a.graphRow(r, view, picked, found, search, cols)
+			list := ui.List(rows, func(r *displayRow) string { return r.Key }, func(r *displayRow, _ ui.ListRow) {
+				a.graphRow(r, view, chosen, picked, found, search, cols)
 			}).SelectMany(picked).Select(chosen).SelectionColor(tk.AccentSoft).SelectionTextColor(tk.Text0).RowHeight(graphRowH).
 				// Scrolling near the end of what is loaded reads the next page.
 				NearEnd(100).EndReached(func(int) {
@@ -156,18 +200,27 @@ func (a *app) graph() {
 			}).
 				OnWidth(cols.room.Set).
 				Label("Commits").Style(s.Grow(1), s.Width(s.Fill))
+			ui.Watch(projected.Get, func(next, _ graphSelection) {
+				if next.sel.Kind == selectPull && next.key != "" {
+					if v := view.Peek(); v != nil {
+						if i, ok := v.model.Index[next.key]; ok {
+							list.ScrollTo(i, 0)
+						}
+					}
+				}
+			})
 		})
 	})
 }
 
 // graphRow is a row of the graph.
-func (a *app) graphRow(r *displayRow, view ui.Reader[*graphView], picked *ui.Set[string], found ui.Reader[map[string]bool], search *graphSearch, cols *graphCols) {
+func (a *app) graphRow(r *displayRow, view ui.Reader[*graphView], chosen ui.Reader[string], picked *ui.Set[string], found ui.Reader[map[string]bool], search *graphSearch, cols *graphCols) {
 	v := ui.Untrack(view.Get)
 	if v == nil {
 		return
 	}
 	t, _ := ui.Untrack(func() openTab { t, _ := a.activeTab(); return t }), false
-	isSelected := func() bool { return selectionKey(a.selected.Get()[t.Path]) == r.Key }
+	isSelected := func() bool { return chosen.Get() == r.Key }
 	pills := []pill(nil)
 	if r.Kind == rowCommit {
 		pills = v.pills[r.Commit.SHA]
@@ -186,22 +239,15 @@ func (a *app) graphRow(r *displayRow, view ui.Reader[*graphView], picked *ui.Set
 		if isSelected() {
 			return s.Of(grRow, s.Background(tk.AccentSoft), s.BorderWidth(1, 0, 1, 0), s.BorderColor(tk.AccentLine), s.Hover(s.Background(tk.Accent.Alpha(0.12))))
 		}
-		if r.Kind == rowWip {
+		// With a pull request in the detail panel, a tinted WIP row looks like a second selection.
+		if r.Kind == rowWip && a.selected.Get()[t.Path].Kind != selectPull {
 			return s.Of(grRow, s.Background(laneColor(r.Color).Alpha(0.07)))
 		}
 		return grRow
 	})).ContextMenu(func(m *ui.Menu) { fillMenu(m, a.rowMenu(t.Path, r, pills, pickedCommits(v.model, picked.PeekKeys()))) }).Children(func() {
 		// Branches and tags.
 		ui.Row().Style(grCell, cols.width(columnRefs), s.NoShrink(true), s.PaddingLeft(6), s.Gap(4)).Children(func() {
-			if len(pills) > 0 {
-				refPill(pills[0], r.Color)
-				a.rowPullChip(t.Path, pills)
-				if len(pills) > 1 {
-					ui.Text("+"+strconv.Itoa(len(pills)-1)).Style(s.NoShrink(true), s.MinWidth(22), s.Height(18), s.Padding(0, 5), s.Radius(9), s.BorderWidth(1), s.BorderColor(tk.BorderStrong), s.Background(tk.Bg3), s.TextColor(tk.Text1), s.FontSize(10), s.FontWeight(s.Bold), s.TextAlign(s.Center))
-				}
-				// A line from the labels to the commit's node, which the graph's connector carries on.
-				ui.Box().Style(s.Grow(1), s.MinWidth(4), s.Height(1), s.Background(laneColor(r.Color).Alpha(0.8)))
-			}
+			a.graphRefLabels(t.Path, pills, r.Color, func() float64 { return cols.widthOf(columnRefs) })
 		})
 		// The lanes.
 		// What a Draw paints is not clipped by its box: lanes past the column's width would cross the message. The
@@ -239,13 +285,13 @@ func (a *app) graphRow(r *displayRow, view ui.Reader[*graphView], picked *ui.Set
 		})
 		cols.cell(columnAuthor, s.Of(s.Gap(7), s.PaddingLeft(8)), func() {
 			if r.Kind == rowCommit {
-				avatar(r.Commit.AuthorName, r.Commit.AuthorEmail, 18)
+				a.commitAvatar(t.Path, r.Commit.AuthorName, r.Commit.AuthorEmail, r.Commit.SHA, 18)
 				ui.Text(r.Commit.AuthorName).Style(s.FontSize(fsSM), s.TextColor(tk.Text2), s.MaxLines(1))
 			}
 		})
 		cols.cell(columnDate, s.Of(), func() {
 			if r.Kind == rowCommit {
-				ui.Text(commitDate(r.Commit.AuthorDate, v.settings.DateFormat)).Style(grMeta, s.TextColor(tk.Text3))
+				ui.Text(commitDate(r.Commit.AuthorDate, v.settings.dateFormat)).Style(grMeta, s.TextColor(tk.Text3))
 			}
 		})
 		cols.cell(columnSHA, s.Of(), func() {
@@ -267,7 +313,7 @@ func commitDate(ts int64, format shared.DateFormat) string {
 // refPill is a ref's label: in its lane's colour, solid for the checked-out branch; tags in bone.
 func refPill(p pill, lane int) {
 	line, ink := laneColor(lane), laneInk(lane)
-	look := s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(4), s.Height(20), s.Padding(0, 7, 0, 6), s.Radius(radiusSM), s.BorderWidth(1), s.FontSize(11.5), s.FontWeight(s.Medium), s.MinWidth(0), s.Shrink(1))
+	look := s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(4), s.Height(20), s.Padding(0, 7, 0, 6), s.Radius(radiusSM), s.BorderWidth(1), refLabelFont, s.MinWidth(0), s.Shrink(1))
 	iconName := "monitor"
 	switch {
 	case p.Kind == pillTag:

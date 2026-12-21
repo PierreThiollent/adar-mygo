@@ -60,6 +60,17 @@ func (a *app) leftPanel() {
 	})
 }
 
+// sidebarBranchColors keeps a branch's identity independent of the window accent.
+// A local branch and its same-named remote use the same palette entry.
+func sidebarBranchColors(ref shared.Ref) (s.Color, s.Color) {
+	name := ref.Name
+	if ref.Type == shared.RefTypeRemote {
+		name = remoteBranchName(ref)
+	}
+	lane := laneForString(name)
+	return laneColor(lane), laneInk(lane)
+}
+
 // sidebarRow is a row of the left panel.
 func (a *app) sidebarRow(r sidebarRow, filter *ui.Signal[string]) {
 	indent := float64(8 + 14*r.depth)
@@ -106,14 +117,15 @@ func (a *app) sidebarRow(r sidebarRow, filter *ui.Signal[string]) {
 		})
 	case sidebarKindRef:
 		ref := *r.node.ref
+		line, ink := sidebarBranchColors(ref)
 		ui.ButtonBase().Label(ref.Name).Tooltip(ref.Name).Style(sbRow, s.PaddingLeft(indent)).OnClick(func() { a.revealRef(ref) }).Children(func() {
 			switch {
 			case ref.Type == shared.RefTypeTag:
 				ui.Icon(icon("tag")).Style(s.Width(13), s.Height(13), s.NoShrink(true), s.TextColor(tk.RefTag))
 			case ref.IsHead:
-				ui.Box().Style(s.Width(9), s.Height(9), s.Radius(5), s.NoShrink(true), s.Background(tk.Accent), s.MarginX(2))
+				ui.Box().Style(s.Width(9), s.Height(9), s.Radius(5), s.NoShrink(true), s.Background(line), s.MarginX(2))
 			default:
-				ui.Box().Style(s.Width(9), s.Height(9), s.Radius(5), s.NoShrink(true), s.BorderWidth(2), s.BorderColor(tk.Lane3), s.MarginX(2))
+				ui.Box().Style(s.Width(9), s.Height(9), s.Radius(5), s.NoShrink(true), s.BorderWidth(2), s.BorderColor(line), s.MarginX(2))
 			}
 			look := s.Of()
 			if ref.IsHead {
@@ -121,10 +133,10 @@ func (a *app) sidebarRow(r sidebarRow, filter *ui.Signal[string]) {
 			}
 			label(r.node.label, look)
 			if ref.Ahead != nil && *ref.Ahead > 0 {
-				ui.Text("↑"+strconv.Itoa(*ref.Ahead)).Style(s.Font(fontMono), s.FontSize(fsXS), s.TextColor(tk.Accent))
+				ui.Text("↑"+strconv.Itoa(*ref.Ahead)).Style(s.Font(fontMono), s.FontSize(fsXS), s.TextColor(ink))
 			}
 			if ref.Behind != nil && *ref.Behind > 0 {
-				ui.Text("↓"+strconv.Itoa(*ref.Behind)).Style(s.Font(fontMono), s.FontSize(fsXS), s.TextColor(tk.Accent))
+				ui.Text("↓"+strconv.Itoa(*ref.Behind)).Style(s.Font(fontMono), s.FontSize(fsXS), s.TextColor(ink))
 			}
 		})
 	case sidebarKindStash:

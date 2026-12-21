@@ -117,15 +117,24 @@ func (a *app) diffPane(repo string, target shared.DiffTarget, header func(diffPa
 		}
 	}
 	mode := ui.NewMemo(func() shared.DiffViewMode { return a.settings.Get().DiffViewMode })
-	// The settings' whole file, whitespace and context.
-	ui.Effect(func() {
+	a.bindLongLineWrap(func(value bool) { state.Wrap = value; state.Refresh() })
+	// A wrapping toggle should not reset the hunks expanded by the user.
+	type diffOptions struct {
+		full, whitespace bool
+		context          int
+	}
+	opts := ui.NewMemo(func() diffOptions {
 		st := a.settings.Get()
-		state.ExpandUnchanged = st.DiffFullFile
-		state.IgnoreWhitespace = st.DiffIgnoreWhitespace
-		state.ContextLines = st.DiffContextLines
+		return diffOptions{st.DiffFullFile, st.DiffIgnoreWhitespace, st.DiffContextLines}
+	})
+	ui.Effect(func() {
+		st := opts.Get()
+		state.ExpandUnchanged = st.full
+		state.IgnoreWhitespace = st.whitespace
+		state.ContextLines = st.context
 		ui.Untrack(func() struct{} {
 			state.Refresh()
-			if st.DiffFullFile {
+			if st.full {
 				state.ExpandAll()
 			} else {
 				state.CollapseAll()

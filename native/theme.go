@@ -64,7 +64,7 @@ func registerFonts() error {
 }
 
 // adarTheme is MyGo's theme in the Basoa palette, dark (Gaua) or light (Eguna).
-func adarTheme(dark bool) *ui.Theme {
+func adarTheme(dark bool, accent string) *ui.Theme {
 	var t ui.Theme
 	if dark {
 		t = *ui.DarkTheme()
@@ -87,15 +87,21 @@ func adarTheme(dark bool) *ui.Theme {
 	t.BorderStrong = pick(tk.BorderStrong)
 	t.Text = pick(tk.Text0)
 	t.TextMuted = pick(tk.Text2)
-	t.Accent = pick(tk.AccentFill)
-	t.AccentHover = pick(tk.AccentHover)
-	t.AccentPressed = pick(tk.AccentHover)
-	t.AccentText = pick(tk.AccentText)
+	a := accentForTheme(dark, accent, pick(tk.Bg3))
+	t.Accent, t.AccentHover, t.AccentPressed, t.AccentText = a.fill, a.hover, a.hover, a.onFill
+	// A custom accent marks selection and focus, while ordinary primary actions stay neutral.
+	if _, ok := shared.NormalizeHexColor(accent); ok {
+		t.Accent, t.AccentHover, t.AccentText = s.Hex("#303a35"), s.Hex("#222b26"), s.Hex("#ffffff")
+		if dark {
+			t.Accent, t.AccentHover, t.AccentText = s.Hex("#d8e0dc"), s.Hex("#edf2ef"), s.Hex("#101713")
+		}
+		t.AccentPressed = t.AccentHover
+	}
 	t.Danger = pick(tk.Danger)
 	t.Warning = pick(tk.Warning)
 	t.Success = pick(tk.Success)
-	t.Selection = pick(tk.AccentSoft)
-	t.Focus = pick(tk.Focus)
+	t.Selection = a.selection
+	t.Focus = a.ink
 	t.Scrollbar = pick(tk.Scrollbar)
 	t.Inverse = pick(tk.Text0)
 	t.InverseText = pick(tk.Bg0)
@@ -106,15 +112,14 @@ func adarTheme(dark bool) *ui.Theme {
 }
 
 // applyTheme follows the theme setting: Gaua, Eguna or the system's choice between them.
-func applyTheme(c *ui.Context, setting shared.ThemeSetting) {
+func applyTheme(c *ui.Context, setting shared.ThemeSetting, accent string) {
 	switch setting {
 	case shared.ThemeLight:
-		c.SetTheme(adarTheme(false))
+		c.SetTheme(adarTheme(false, accent))
 	case shared.ThemeSystem:
-		c.SetTheme(nil)
-		c.SetThemes(adarTheme(false), adarTheme(true))
+		c.SetThemes(adarTheme(false, accent), adarTheme(true, accent))
 	default:
-		c.SetTheme(adarTheme(true))
+		c.SetTheme(adarTheme(true, accent))
 	}
 }
 

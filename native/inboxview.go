@@ -33,6 +33,7 @@ var inboxTones = map[inboxTone][2]s.Color{
 
 // openInbox shows the pull requests of every open repository in the active tab, in place of the graph.
 func (a *app) openInbox(repo string) {
+	a.closeFiles(repo)
 	m := maps.Clone(a.inboxFor.Peek())
 	m[repo] = true
 	a.inboxFor.Set(m)
@@ -73,6 +74,8 @@ func (a *app) inboxView(repo string) {
 	onlyUpdated := ui.NewSignal(false)
 	filter := ui.NewSignal("")
 	showMerged := ui.NewSignal(false)
+	mode := ui.NewSignal(0)
+	history := newInboxHistory()
 	ui.Shortcut(0, ui.KeyEscape, func() { a.closeInbox(repo) })
 	box := ui.NewMemoFunc(a.inbox, func(x, y pullInbox) bool { return false })
 	matches := func(r inboxRow) bool {
@@ -100,25 +103,47 @@ func (a *app) inboxView(repo string) {
 				ui.Text("Pull requests")
 			})
 			ui.Text(func() string { return "Every open repository · " + strconv.Itoa(len(all())) }).Style(s.FontSize(fsSM), s.TextColor(tk.Text2), s.Padding(3, 8), s.Radius(radiusSM), s.Background(tk.Bg3), s.NoShrink(true), s.MaxLines(1))
-			ui.ButtonBase().Label("Updated").Tooltip("Only what waits for you or changed since you looked").
-				Style(s.Dynamic(func() s.Attr {
-					look := s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(6), s.Height(26), s.Padding(0, 10), s.Radius(999), s.BorderWidth(1), s.BorderColor(tk.BorderStrong), s.FontSize(fsSM), s.TextColor(tk.Text1))
-					if onlyUpdated.Get() {
-						look = s.Of(look, s.BorderColor(laneColor(2).Alpha(0.5)), s.Background(laneColor(2).Alpha(0.12)), s.TextColor(laneInk(2)))
-					}
-					return look
-				})).OnClick(func() { onlyUpdated.Set(!onlyUpdated.Peek()) }).Children(func() {
-				ui.Box().Style(s.Width(6), s.Height(6), s.Radius(3), s.Background(laneColor(2)))
-				ui.Text("Updated")
-				ui.Text(func() string {
-					n := 0
-					for _, r := range all() {
-						if r.news.updated || r.news.relation == relationRequested {
-							n++
+			ui.ButtonBase().Label("Pull request state").Tooltip("Filter by pull request state").Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(5), s.Height(26), s.Padding(0, 8), s.NoShrink(true), s.BorderWidth(1), s.BorderColor(tk.BorderStrong), s.Radius(radiusSM)).Menu(func(m *ui.Menu) {
+				items := make([]menuItem, 0, len(pullHistoryFilters))
+				for i, option := range pullHistoryFilters {
+					items = append(items, menuItem{Label: option.label, Checked: mode.Peek() == i, OnClick: func() {
+						if mode.Peek() == i {
+							return
 						}
-					}
-					return strconv.Itoa(n)
-				}).Style(s.TextColor(tk.Text3))
+						mode.Set(i)
+						if i != 0 {
+							a.startInboxHistory(history, repo, option)
+						} else {
+							history.generation++
+						}
+					}})
+				}
+				fillMenu(m, items)
+			}).Children(func() {
+				ui.Text(func() string { return pullHistoryFilters[mode.Get()].label }).Style(s.FontSize(fsSM))
+				ui.Icon(icon("chevron-down")).Style(s.Width(12), s.Height(12))
+			})
+			ui.Show(func() bool { return mode.Get() == 0 }, func() {
+				ui.ButtonBase().Label("Updated").Tooltip("Only what waits for you or changed since you looked").
+					Style(s.Dynamic(func() s.Attr {
+						look := s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(6), s.Height(26), s.Padding(0, 10), s.Radius(999), s.BorderWidth(1), s.BorderColor(tk.BorderStrong), s.FontSize(fsSM), s.TextColor(tk.Text1))
+						if onlyUpdated.Get() {
+							look = s.Of(look, s.BorderColor(laneColor(2).Alpha(0.5)), s.Background(laneColor(2).Alpha(0.12)), s.TextColor(laneInk(2)))
+						}
+						return look
+					})).OnClick(func() { onlyUpdated.Set(!onlyUpdated.Peek()) }).Children(func() {
+					ui.Box().Style(s.Width(6), s.Height(6), s.Radius(3), s.Background(laneColor(2)))
+					ui.Text("Updated")
+					ui.Text(func() string {
+						n := 0
+						for _, r := range all() {
+							if r.news.updated || r.news.relation == relationRequested {
+								n++
+							}
+						}
+						return strconv.Itoa(n)
+					}).Style(s.TextColor(tk.Text3))
+				})
 			})
 			ui.Box().Style(s.Grow(1))
 			ui.Row().Style(s.Align(s.Center), s.Gap(6), s.Width(260), s.Height(28), s.Padding(0, 8), s.Radius(radius), s.BorderWidth(1), s.BorderColor(tk.BorderStrong), s.Background(tk.BgInput), s.TextColor(tk.Text3)).Children(func() {
@@ -138,6 +163,10 @@ func (a *app) inboxView(repo string) {
 				return "Updated " + relativeTime(last.Unix(), a.now.Get().Unix())
 			}).Style(s.FontSize(fsXS), s.TextColor(tk.Text3), s.NoShrink(true), s.MaxLines(1))
 			ui.ButtonBase().Label("Refresh").Tooltip("Refresh").Style(toolIcon).OnClick(func() {
+				if i := mode.Peek(); i != 0 {
+					a.startInboxHistory(history, repo, pullHistoryFilters[i])
+					return
+				}
 				for _, t := range a.tabs.Peek() {
 					a.loadPulls(t.Path, true)
 				}
@@ -146,6 +175,10 @@ func (a *app) inboxView(repo string) {
 		ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 			ui.Column().Style(s.Gap(12), s.Padding(14, 16, 24, 16), s.Width(s.Fill)).Children(func() {
 				ui.Dynamic(func() {
+					if i := mode.Get(); i != 0 {
+						a.inboxHistoryBody(repo, history, pullHistoryFilters[i], filter.Get())
+						return
+					}
 					if !anyPullsOn(a.conns.Get()) {
 						inboxEmpty("inbox", "Pull requests are off", "Turn them on for GitHub, GitLab, Bitbucket or Azure DevOps in Settings → Integrations.")
 						return
@@ -231,9 +264,7 @@ func (a *app) inboxRow(active string, r inboxRow) {
 		pill, action = rowPill(r), rowAction(r, r.data.CanMerge)
 	}
 	show := func() {
-		a.active.Set(r.repo)
-		a.closeInbox(active)
-		a.selectPull(r.repo, pr.Number)
+		a.showInboxPull(active, r.repo, pr.Number)
 		a.markSeen(r.repo, pr)
 	}
 	run := show
@@ -320,7 +351,9 @@ func (a *app) inboxRow(active string, r inboxRow) {
 		}
 		primary := action == "merge" || action == "review" && (r.news.updated || r.news.relation == relationRequested)
 		ui.Row().Style(s.Width(84), s.NoShrink(true), s.Justify(s.End)).Children(func() {
-			if primary {
+			if action == "merge" {
+				ui.PrimaryButton(label).Style(mergeActionLook).OnClick(run)
+			} else if primary {
 				ui.PrimaryButton(label).OnClick(run)
 			} else {
 				ui.Button(label).OnClick(run)

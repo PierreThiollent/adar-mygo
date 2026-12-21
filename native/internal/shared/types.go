@@ -887,6 +887,8 @@ type GraphColumns struct {
 // AppSettings are the user's settings (settings.json).
 type AppSettings struct {
 	Theme ThemeSetting `json:"theme"`
+	// AccentColor is a custom opaque accent in #rrggbb; empty uses Basoa.
+	AccentColor string `json:"accentColor,omitempty"`
 	// AutoFetchMinutes is the auto-fetch interval in minutes; 0 disables it.
 	AutoFetchMinutes int      `json:"autoFetchMinutes"`
 	DefaultPullMode  PullMode `json:"defaultPullMode"`
@@ -897,6 +899,8 @@ type AppSettings struct {
 	ProviderAvatars bool         `json:"providerAvatars"`
 	DateFormat      DateFormat   `json:"dateFormat"`
 	DiffViewMode    DiffViewMode `json:"diffViewMode"`
+	// WrapLongLines wraps text in the editor and diff views without changing the file.
+	WrapLongLines bool `json:"wrapLongLines"`
 	// DiffFullFile shows the whole file instead of only the changed hunks (both layouts).
 	DiffFullFile bool `json:"diffFullFile"`
 	// ImageDiffMode is the way changed images open: the one used last.

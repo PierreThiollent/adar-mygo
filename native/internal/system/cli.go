@@ -1,6 +1,7 @@
 package system
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -76,7 +77,7 @@ func installDirs(source string, dirs []string) []DirState {
 		}
 		p := filepath.Join(dir, "adar")
 		if _, e := os.Lstat(p); e == nil {
-			d.Existing = Existing{Kind: "other", Detail: "another file"}
+			d.Existing = Existing{Kind: "other", Detail: "another program"}
 			if dest, e := os.Readlink(p); e == nil {
 				if !filepath.IsAbs(dest) {
 					dest = filepath.Join(dir, dest)
@@ -129,10 +130,20 @@ func InstallCli(source string, force bool, dirs []string, pathEnv string) (share
 	}
 	plan := PlanInstall(installDirs(source, dirs), force)
 	if plan.Conflict != "" {
-		return st, &shared.AdarError{AdarErrorPayload: shared.AdarErrorPayload{Code: shared.CodeConflict, Message: plan.Conflict}}
+		return st, &shared.AdarError{AdarErrorPayload: shared.AdarErrorPayload{Code: shared.CodeInvalidArgument, Message: "Another adar command already exists: " + plan.Conflict}}
 	}
 	if plan.NeedsAdmin {
 		return st, os.ErrPermission
+	}
+	info, err := os.Stat(source)
+	if err != nil {
+		return st, fmt.Errorf("reading adar script permissions: %w", err)
+	}
+	if mode := info.Mode().Perm(); mode&0o100 == 0 {
+		// Keep existing permissions and make the app owner's script executable before linking it.
+		if err := os.Chmod(source, mode|0o100); err != nil {
+			return st, fmt.Errorf("making adar script executable: %w", err)
+		}
 	}
 	dest := filepath.Join(plan.Dir, "adar")
 	if e := os.Symlink(source, dest); e != nil {

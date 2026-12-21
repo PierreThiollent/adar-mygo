@@ -108,15 +108,12 @@ func (a *app) pullPanel(repo string, number int) {
 	}
 	find := func() (shared.PullRequest, *shared.RepoPullRequests, bool) {
 		st := a.pulls.Get()[repo]
-		if st.Data == nil {
-			return shared.PullRequest{}, nil, false
+		data := st.Data
+		if data == nil {
+			data = st.HistoryData
 		}
-		for _, pr := range st.Data.Pulls {
-			if pr.Number == number {
-				return pr, st.Data, true
-			}
-		}
-		return shared.PullRequest{}, st.Data, false
+		pr, ok := findRepoPull(st, number)
+		return pr, data, ok && data != nil
 	}
 	ui.DynamicOn(func() key {
 		pr, _, ok := find()
@@ -213,9 +210,9 @@ func pullBranches(pr shared.PullRequest) {
 		look := s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(5), s.Height(22), s.Padding(0, 8), s.Radius(999), s.FontSize(11.5), s.FontWeight(s.Semibold), s.BorderWidth(1))
 		switch pr.State {
 		case shared.PullStateOpen:
-			look = s.Of(look, s.Background(tk.AccentSoft), s.BorderColor(tk.AccentLine), s.TextColor(tk.Accent))
+			look = s.Of(look, s.Background(tk.Bg3), s.BorderColor(tk.BorderStrong), s.TextColor(tk.Text1))
 		case shared.PullStateMerged:
-			look = s.Of(look, s.Background(laneColor(3).Alpha(0.14)), s.BorderColor(laneColor(3).Alpha(0.4)), s.TextColor(laneInk(3)))
+			look = s.Of(look, s.Background(tk.Success.Alpha(0.14)), s.BorderColor(tk.Success.Alpha(0.4)), s.TextColor(tk.Success))
 		default:
 			look = s.Of(look, s.BorderColor(tk.BorderStrong), s.TextColor(tk.Text2))
 		}
@@ -447,6 +444,14 @@ func (a *app) pullCommits(repo string, pr shared.PullRequest) {
 	})
 }
 
+// mergeActionLook keeps the merge action recognizably green, regardless of the window accent.
+var mergeActionLook = s.Of(
+	s.Background(s.LightDark(s.Hex("#206546"), s.Hex("#76dba7"))),
+	s.TextColor(s.LightDark(s.Hex("#ffffff"), s.Hex("#10241a"))),
+	s.Hover(s.Background(s.LightDark(s.Hex("#174f36"), s.Hex("#91ebbb")))),
+	s.Pressed(s.Background(s.LightDark(s.Hex("#123f2a"), s.Hex("#a8f3c9")))),
+)
+
 // pullActions are an open pull request's next steps: merge it (in the way chosen), check it out, open it.
 func (a *app) pullActions(repo string, pr shared.PullRequest, data shared.RepoPullRequests) {
 	method := ui.NewSignal(preferredMergeMethod(data))
@@ -473,11 +478,11 @@ func (a *app) pullActions(repo string, pr shared.PullRequest, data shared.RepoPu
 				}
 			}
 			ui.Row().Style(s.Gap(1), s.Width(s.Fill)).Children(func() {
-				ui.PrimaryButton(func() string { return mergeLabels[method.Get()].button }).Style(s.Grow(1)).
+				ui.PrimaryButton(func() string { return mergeLabels[method.Get()].button }).Style(s.Grow(1), mergeActionLook).
 					Disabled(func() bool { return blocker != "" || merging() }).
 					OnClick(func() { a.mergePull(repo, pr, data, method.Peek(), cleanUp.Peek() && local != nil) })
 				if len(data.MergeMethods) > 1 {
-					ui.PrimaryButton("").Label("Other ways to merge").Disabled(func() bool { return blocker != "" || merging() }).
+					ui.PrimaryButton("").Label("Other ways to merge").Style(mergeActionLook).Disabled(func() bool { return blocker != "" || merging() }).
 						Menu(func(m *ui.Menu) {
 							var items []menuItem
 							for i, mm := range data.MergeMethods {

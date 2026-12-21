@@ -51,6 +51,11 @@ func TestTheFilesView(t *testing.T) {
 			t.Fatalf("doc %+v", d)
 		}
 		d.state.Buffer.Edit(editorEdit(len("# Notes\n"), "More.\n"))
+		a.update(map[string]any{"wrapLongLines": true})
+		tt.Frame()
+		if !d.state.SoftWrap || d.state.Buffer.String() != "# Notes\nMore.\n" || !d.state.Buffer.Modified() {
+			t.Fatal("wrapping the editor must preserve unsaved changes")
+		}
 		tt.Advance(400 * time.Millisecond)
 		tt.Frame()
 		shot(t, tt, "files")

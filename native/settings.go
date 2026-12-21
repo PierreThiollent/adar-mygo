@@ -155,6 +155,7 @@ func settingGroup(title string, rows func()) {
 func (a *app) generalSettings() {
 	settingGroup("APPEARANCE", func() {
 		settingRow("Theme", "Gaua and Eguna are Basque for night and day.", true, a.themePicker)
+		settingRow("Accent color", "Selections, focus rings and links. Branch and status colors stay the same.", false, a.accentPicker)
 		settingRow("Zoom", "Interface scale.", false, func() {
 			zoom := ui.NewSignal(max(0, indexOf(zoomChoices, a.settings.Peek().Zoom)))
 			ui.Segmented(zoom, "90%", "100%", "110%", "125%").OnChange(func() { a.update(map[string]any{"zoom": zoomChoices[zoom.Peek()]}) })
@@ -279,6 +280,13 @@ func (a *app) graphSettings() {
 	})
 }
 
+// bindLongLineWrap keeps already open text views in sync with the shared setting.
+func (a *app) bindLongLineWrap(apply func(bool)) {
+	want := ui.NewMemo(func() bool { return a.settings.Get().WrapLongLines })
+	apply(ui.Untrack(want.Get))
+	ui.Watch(want.Get, func(value, _ bool) { apply(value) })
+}
+
 func (a *app) diffSettings() {
 	st := a.settings.Peek()
 	settingGroup("LAYOUT", func() {
@@ -287,6 +295,7 @@ func (a *app) diffSettings() {
 			mode := ui.NewSignal(max(0, indexOf(modes, st.DiffViewMode)))
 			ui.Segmented(mode, "Unified", "Split").OnChange(func() { a.update(map[string]any{"diffViewMode": modes[mode.Peek()]}) })
 		})
+		a.switchRow("Wrap lines", "Wrap text to the available width in diffs, reviews and Files.", "wrapLongLines", st.WrapLongLines)
 		a.switchRow("Show full file by default", "Open diffs with the whole file instead of only the changed hunks. You can still switch per diff.", "diffFullFile", st.DiffFullFile)
 	})
 	settingGroup("CHANGES", func() {

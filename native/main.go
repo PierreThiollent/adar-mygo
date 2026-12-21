@@ -29,6 +29,9 @@ func main() {
 	if !mygo.App.RequestSingleInstanceLock() {
 		return
 	}
+	if err := system.AddDesktopToolPath(); err != nil {
+		log.Printf("could not initialize desktop tool paths: %v", err)
+	}
 	requests := listenForOpens()
 	if err := registerFonts(); err != nil {
 		log.Fatal(err)

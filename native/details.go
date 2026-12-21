@@ -168,7 +168,7 @@ func (a *app) commitPanel(repo, sha string) {
 			ui.Text(c.Body).Style(s.FontSize(fsSM), s.LineHeight(1.5), s.TextColor(tk.Text1), s.MaxLines(8))
 		}
 		ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
-			avatar(c.AuthorName, c.AuthorEmail, 32)
+			a.commitAvatar(repo, c.AuthorName, c.AuthorEmail, sha, 32)
 			ui.Column().Style(s.Gap(2), s.MinWidth(0)).Children(func() {
 				ui.Row().Style(s.Gap(6), s.Align(s.Baseline)).Children(func() {
 					ui.Text(c.AuthorName).Style(s.FontWeight(s.Semibold), s.MaxLines(1))

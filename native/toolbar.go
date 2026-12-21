@@ -138,7 +138,7 @@ func (a *app) toolbar() {
 			ui.Box().Style(toolDivider)
 			unsaved := func() bool { a.docsRev.Get(); return len(a.unsavedDocs(active())) > 0 }
 			ui.ButtonBase().Style(toolButton, s.Dynamic(func() s.Attr {
-				if _, on := a.filesOpen.Get()[active()]; on {
+				if a.showingFiles() {
 					return s.Of(s.Background(tk.Bg4), s.TextColor(tk.Text0))
 				}
 				return s.Of()

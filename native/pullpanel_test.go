@@ -74,6 +74,20 @@ func TestPullRequestsInTheWindow(t *testing.T) {
 		}
 		a.closeInbox(repo)
 		frames(tt, 2)
+		a.runCommand("pull-requests")
+		frames(tt, 2)
+		if err := tt.Click("Pull request state"); err != nil {
+			t.Fatal(err)
+		}
+		if err := tt.ChooseMenuItem("Closed without merging"); err != nil {
+			t.Fatal(err)
+		}
+		frames(tt, 2)
+		if !tt.HasExactText("Closed without merging") {
+			t.Fatalf("no closed filter in %q", tt.Texts())
+		}
+		a.closeInbox(repo)
+		frames(tt, 2)
 		a.StartPullRequest(repo, "main", "")
 		frames(tt, 4)
 		shot(t, tt, "create-pull")

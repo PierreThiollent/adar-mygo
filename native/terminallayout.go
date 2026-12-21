@@ -48,6 +48,21 @@ type terminalTab struct {
 	zoomed  bool
 }
 
+// renameTerminalTab updates a single tab's label. An empty name restores its automatic label.
+func renameTerminalTab(tabs []terminalTab, id, name string) bool {
+	i := slices.IndexFunc(tabs, func(tab terminalTab) bool { return tab.id == id })
+	if i < 0 {
+		return false
+	}
+	chars := []rune(strings.TrimSpace(name))
+	name = string(chars[:min(len(chars), 40)])
+	if tabs[i].name == name {
+		return false
+	}
+	tabs[i].name = name
+	return true
+}
+
 // The ratio a split may take.
 const (
 	minRatio = 0.1
@@ -269,6 +284,38 @@ func moveBefore(tabs []terminalTab, id, before string) []terminalTab {
 		return tabs
 	}
 	return slices.Insert(rest, at, tabs[from])
+}
+
+// dropTerminalTab moves from to the indicated side of over.
+func dropTerminalTab(tabs []terminalTab, from, over string, after bool) []terminalTab {
+	at := slices.IndexFunc(tabs, func(tab terminalTab) bool { return tab.id == over })
+	if at < 0 || from == over {
+		return tabs
+	}
+	if !after {
+		return moveBefore(tabs, from, over)
+	}
+	if at+1 == len(tabs) {
+		return moveBefore(tabs, from, "")
+	}
+	return moveBefore(tabs, from, tabs[at+1].id)
+}
+
+// stepTerminalTabPlace moves a tab one place without changing its sessions.
+func stepTerminalTabPlace(tabs []terminalTab, id string, step int) []terminalTab {
+	i := slices.IndexFunc(tabs, func(tab terminalTab) bool { return tab.id == id })
+	to := i + step
+	if i < 0 || to < 0 || to >= len(tabs) || (step != -1 && step != 1) {
+		return tabs
+	}
+	if step < 0 {
+		return moveBefore(tabs, id, tabs[to].id)
+	}
+	before := ""
+	if to+1 < len(tabs) {
+		before = tabs[to+1].id
+	}
+	return moveBefore(tabs, id, before)
 }
 
 // clampRatio keeps a split's share between its bounds.

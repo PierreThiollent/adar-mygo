@@ -23,9 +23,9 @@ var pullStateIcons = map[shared.PullState]string{
 func pullStateColor(state shared.PullState) s.Color {
 	switch state {
 	case shared.PullStateOpen:
-		return tk.Accent
+		return tk.Text2
 	case shared.PullStateMerged:
-		return laneInk(3)
+		return tk.Success
 	}
 	return tk.Text3
 }
@@ -60,7 +60,7 @@ func pullChipLook(state shared.PullState) s.Attr {
 	case shared.PullStateDraft, shared.PullStateClosed:
 		look = s.Of(look, s.Background(s.Transparent), s.TextColor(tk.Text2))
 	case shared.PullStateMerged:
-		look = s.Of(look, s.BorderColor(laneColor(3).Alpha(0.4)), s.Background(laneColor(3).Alpha(0.14)), s.TextColor(laneInk(3)))
+		look = s.Of(look, s.BorderColor(tk.Success.Alpha(0.4)), s.Background(tk.Success.Alpha(0.14)), s.TextColor(tk.Success))
 	}
 	return look
 }
@@ -105,25 +105,6 @@ func (a *app) chipKey(repo string, pr *shared.PullRequest) pullChipKey {
 	}
 	news, _ := a.newsOf(repo, *pr)
 	return pullChipKey{pr.Number, pr.State, pr.Checks, pr.Title, news.updated, newsCount(news), news.label}
-}
-
-// rowPullChip is the chip of the pull request of a graph row's branches, while there is one.
-func (a *app) rowPullChip(repo string, pills []pill) {
-	find := func() *shared.PullRequest {
-		index, _ := a.pullIndexFor(repo)
-		return pullForPills(index, pills)
-	}
-	ui.DynamicOn(func() pullChipKey { return a.chipKey(repo, find()) }, func(k pullChipKey) {
-		if k.Number == 0 {
-			return
-		}
-		pr := ui.Untrack(find)
-		if pr == nil {
-			return
-		}
-		news, _ := ui.Untrack(func() pullUpdate { n, _ := a.newsOf(repo, *pr); return n }), false
-		pullChip(*pr, false, news, func() { a.selectPull(repo, pr.Number) })
-	})
 }
 
 // selectPull shows a pull request in the right panel.

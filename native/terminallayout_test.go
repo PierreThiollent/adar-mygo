@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -173,4 +174,33 @@ func TestPaneTree(t *testing.T) {
 		eq(t, "fallback", namingPane(terminalTab{tree: removePane(two, "b"), focused: more}, lookup), "a")
 		eq(t, "alone", namingPane(terminalTab{tree: pane(choice), focused: choice}, nil), choice)
 	})
+}
+
+func TestStepTerminalTabPlace(t *testing.T) {
+	tabs := []terminalTab{{id: "a"}, {id: "b", name: "Build"}, {id: "c"}}
+	left := stepTerminalTabPlace(tabs, "b", -1)
+	eq(t, "left", terminalIDs(left), "bac")
+	eq(t, "right", terminalIDs(stepTerminalTabPlace(tabs, "b", 1)), "acb")
+	eq(t, "first", terminalIDs(stepTerminalTabPlace(tabs, "a", -1)), "abc")
+	eq(t, "last", terminalIDs(stepTerminalTabPlace(tabs, "c", 1)), "abc")
+	eq(t, "missing", terminalIDs(stepTerminalTabPlace(tabs, "x", 1)), "abc")
+	eq(t, "unchanged source", terminalIDs(tabs), "abc")
+	eq(t, "preserved name", left[0].name, "Build")
+}
+
+func TestRenameTerminalTab(t *testing.T) {
+	tabs := []terminalTab{{id: "a", name: "Original"}, {id: "b", name: "Other"}}
+	if !renameTerminalTab(tabs, "a", "  Build  ") || tabs[0].name != "Build" || tabs[1].name != "Other" {
+		t.Fatalf("renaming should trim and affect only the targeted tab: %#v", tabs)
+	}
+	if renameTerminalTab(tabs, "missing", "ignored") || renameTerminalTab(tabs, "a", "Build") {
+		t.Fatal("missing or unchanged tab should not report an edit")
+	}
+	if !renameTerminalTab(tabs, "a", "  ") || tabs[0].name != "" {
+		t.Fatal("an empty name should restore the automatic label")
+	}
+	long := strings.Repeat("é", 41)
+	if !renameTerminalTab(tabs, "a", long) || tabs[0].name != strings.Repeat("é", 40) {
+		t.Fatal("long names should be truncated without splitting Unicode")
+	}
 }
