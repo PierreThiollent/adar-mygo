@@ -131,6 +131,9 @@ func (s *Service) providerFor(repo string) (repository, error) {
 	case shared.HostingProviderBitbucketCloud, shared.HostingProviderBitbucketServer:
 		r.provider, err = s.bitbucketFor(r, settings)
 		return r, err
+	case shared.HostingProviderAzure:
+		r.provider, err = s.azureFor(r.HostingRemote, settings.AzureServers)
+		return r, err
 	case "gitlab":
 		r.provider, err = s.gitlabFor(r.HostingRemote, settings.GitlabServers)
 		return r, err
@@ -189,7 +192,10 @@ func (r repository) fetch(from, ref string) error {
 	}
 	if from != r.Remote && !strings.HasPrefix(from, "git@bitbucket.org:") {
 		u, err := url.Parse(from)
-		if err != nil || u.Scheme != "https" || u.Host != "bitbucket.org" || u.User != nil {
+		if err != nil || u.Scheme != "https" || u.User != nil {
+			return invalid("Invalid fork address")
+		}
+		if u.Host != "bitbucket.org" && !azureForkHost(u.Hostname()) {
 			return invalid("Invalid fork address")
 		}
 	}

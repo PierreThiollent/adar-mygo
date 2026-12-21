@@ -82,6 +82,7 @@ type Service struct {
 	pending  []*pendingCode
 	gitlab   gitlabCaches
 	bb       bitbucketCaches
+	azure    azureCaches
 }
 
 // NewService returns a service with what it needs.
@@ -248,23 +249,33 @@ func (s *Service) DisconnectGitlab(url string) (shared.GitlabConnections, error)
 
 // AzureConnections says which Azure DevOps organizations Adar is signed in to.
 func (s *Service) AzureConnections() (shared.AzureConnections, error) {
-	var r0 shared.AzureConnections
-	// not ported
-	return r0, nil
+	s.authMu.Lock()
+	defer s.authMu.Unlock()
+	return s.azureConnections()
 }
 
 // ConnectAzure signs in to an Azure DevOps organization with a personal access token.
 func (s *Service) ConnectAzure(opts shared.AzureConnect) (shared.AzureConnections, error) {
-	var r0 shared.AzureConnections
-	// not ported
-	return r0, nil
+	s.authMu.Lock()
+	defer s.authMu.Unlock()
+	if err := s.connectAzure(opts); err != nil {
+		return shared.AzureConnections{}, err
+	}
+	return s.azureConnections()
 }
 
 // DisconnectAzure signs out of an Azure DevOps organization.
 func (s *Service) DisconnectAzure(url string) (shared.AzureConnections, error) {
-	var r0 shared.AzureConnections
-	// not ported
-	return r0, nil
+	s.authMu.Lock()
+	defer s.authMu.Unlock()
+	s.azure.users.Delete(url)
+	if err := s.serverStore("azure", url).Clear(); err != nil {
+		return shared.AzureConnections{}, err
+	}
+	if err := s.saveOrganization(url, false); err != nil {
+		return shared.AzureConnections{}, err
+	}
+	return s.azureConnections()
 }
 
 // PullRequests returns the pull requests of the repository's hosting remote; nil when it has none or its service is off.
