@@ -52,6 +52,11 @@ type app struct {
 	drafts *ui.Signal[map[string]commitDraft]
 	// center is the diff shown in each repository's tab in place of the graph, nil for the graph.
 	center *ui.Signal[map[string]*shared.DiffTarget]
+	// reflogOpen is the reflog view each repository's tab shows in place of the graph, and what it shows.
+	reflogOpen *ui.Signal[map[string]reflogMode]
+	// lostCommits are the commits no branch reaches any more, and dangling those no reflog remembers either.
+	lostCommits *ui.Signal[map[string]loadable[shared.LostCommits]]
+	dangling    *ui.Signal[map[string]loadable[[]shared.DanglingCommit]]
 	// fileViews are the file histories and blames shown in place of the graph, by repository.
 	fileViews *ui.Signal[map[string]*fileView]
 	// historyWidth is the width of a file history's list of commits, blameWidth that of a blame's gutter.
@@ -206,6 +211,9 @@ func newApp(b *backend.Backend) *app {
 		columns:           ui.NewSignalFunc(defaultWidths, deepEqual[columnWidths]),
 		center:            ui.NewSignalFunc(map[string]*shared.DiffTarget{}, deepEqual[map[string]*shared.DiffTarget]),
 		fileViews:         ui.NewSignalFunc(map[string]*fileView{}, deepEqual[map[string]*fileView]),
+		reflogOpen:        ui.NewSignalFunc(map[string]reflogMode{}, maps.Equal[map[string]reflogMode]),
+		lostCommits:       ui.NewSignalFunc(map[string]loadable[shared.LostCommits]{}, func(x, y map[string]loadable[shared.LostCommits]) bool { return false }),
+		dangling:          ui.NewSignalFunc(map[string]loadable[[]shared.DanglingCommit]{}, func(x, y map[string]loadable[[]shared.DanglingCommit]) bool { return false }),
 		historyWidth:      ui.NewSignal[float32](340),
 		blameWidth:        ui.NewSignal(340.0),
 		drafts:            ui.NewSignalFunc(map[string]commitDraft{}, deepEqual[map[string]commitDraft]),

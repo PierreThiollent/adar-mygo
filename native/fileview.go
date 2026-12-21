@@ -32,6 +32,7 @@ func (a *app) openBlame(repo, file, rev string) {
 // openFileView puts a file's history or blame in the centre, in place of the graph or a diff.
 func (a *app) openFileView(repo string, v fileView) {
 	a.closeDiff(repo)
+	a.closeReflog(repo)
 	m := maps.Clone(a.fileViews.Peek())
 	m[repo] = &v
 	a.fileViews.Set(m)
@@ -49,6 +50,7 @@ func (a *app) closeFileView(repo string) {
 
 // showCommit closes the centre's view and selects a commit in the graph.
 func (a *app) showCommit(repo, sha string) {
+	a.closeReflog(repo)
 	a.closeFileView(repo)
 	a.closeDiff(repo)
 	a.selectRow(repo, selection{Kind: selectCommit, SHA: sha})
@@ -56,6 +58,7 @@ func (a *app) showCommit(repo, sha string) {
 
 // showWorkingTree closes the centre's view and selects the WIP node.
 func (a *app) showWorkingTree(repo string) {
+	a.closeReflog(repo)
 	a.closeFileView(repo)
 	a.closeDiff(repo)
 	a.selectRow(repo, selection{Kind: selectWip})

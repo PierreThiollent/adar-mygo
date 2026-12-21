@@ -129,7 +129,7 @@ func (a *app) OpenWorktree(repo, path string)     { a.later("Worktrees") }
 func (a *app) RemoveWorktreeAt(repo, path string) { a.later("Worktrees") }
 func (a *app) ForgetMissingWorktrees(repo string) { a.later("Worktrees") }
 func (a *app) NewWorktree(repo, branch string)    { a.later("Worktrees") }
-func (a *app) RecoverLostCommits(repo string)     { a.later("Recovering lost commits") }
+func (a *app) RecoverLostCommits(repo string)     { a.openReflog(repo, reflogLost) }
 func (a *app) OpenURL(url string) {
 	if err := a.b.OpenExternal(url); err != nil {
 		a.toastError(err)

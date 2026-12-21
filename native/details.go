@@ -198,6 +198,7 @@ func (a *app) commitPanel(repo, sha string) {
 				ui.Text(relativeTime(c.CommitterDate, time.Now().Unix())).Style(s.TextColor(tk.Text3))
 			})
 		}
+		a.lostNote(repo, sha, c.Subject)
 	})
 	ui.Show(func() bool { _, ok := details(); return ok }, func() {
 		d := ui.Untrack(func() shared.CommitDetails { d, _ := details(); return d })
