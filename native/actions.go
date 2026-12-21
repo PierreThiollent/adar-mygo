@@ -122,17 +122,16 @@ func (a *app) SetSoloRef(repo, ref string) {
 
 // The actions of later features.
 
-func (a *app) StartInteractiveRebase(repo, base string) { a.later("Interactive rebase") }
-func (a *app) StageAll(repo string)                     { a.later("Staging") }
-func (a *app) UnstageAll(repo string)                   { a.later("Unstaging") }
-func (a *app) DiscardAll(repo string)                   { a.later("Discarding changes") }
-func (a *app) OpenWorktree(repo, path string)           { a.later("Worktrees") }
-func (a *app) RemoveWorktreeAt(repo, path string)       { a.later("Worktrees") }
-func (a *app) ForgetMissingWorktrees(repo string)       { a.later("Worktrees") }
-func (a *app) NewWorktree(repo, branch string)          { a.later("Worktrees") }
-func (a *app) RecoverLostCommits(repo string)           { a.later("Recovering lost commits") }
-func (a *app) OpenURL(url string)                       { a.later("Opening links") }
-func (a *app) UpdateSubmodules(repo string)             { a.later("Updating submodules") }
+func (a *app) StageAll(repo string)               { a.later("Staging") }
+func (a *app) UnstageAll(repo string)             { a.later("Unstaging") }
+func (a *app) DiscardAll(repo string)             { a.later("Discarding changes") }
+func (a *app) OpenWorktree(repo, path string)     { a.later("Worktrees") }
+func (a *app) RemoveWorktreeAt(repo, path string) { a.later("Worktrees") }
+func (a *app) ForgetMissingWorktrees(repo string) { a.later("Worktrees") }
+func (a *app) NewWorktree(repo, branch string)    { a.later("Worktrees") }
+func (a *app) RecoverLostCommits(repo string)     { a.later("Recovering lost commits") }
+func (a *app) OpenURL(url string)                 { a.later("Opening links") }
+func (a *app) UpdateSubmodules(repo string)       { a.later("Updating submodules") }
 
 // stageFiles stages files of the working tree, with the sources of their renames.
 func (a *app) stageFiles(repo string, paths []string) {
@@ -242,9 +241,14 @@ func (a *app) CreateBranch(repo, at string) {
 	}
 	q.onConfirm = func(name string) {
 		name = strings.TrimSpace(name)
-		a.act(repo, "Created branch "+name, func() error {
-			return a.b.CreateBranch(repo, name, at, shared.CreateBranchOptions{Checkout: true})
-		})
+		previous := a.headLabel(repo)
+		create := func() error { return a.b.CreateBranch(repo, name, at, shared.CreateBranchOptions{Checkout: true}) }
+		a.actRecorded(repo, "Created branch "+name, create, "Create branch "+name, func() error {
+			if err := a.b.Checkout(repo, previous, shared.ForceOptions{}); err != nil {
+				return err
+			}
+			return a.b.DeleteBranch(repo, name, shared.ForceOptions{Force: true})
+		}, create)
 	}
 	a.ask(q)
 }
@@ -266,7 +270,9 @@ func (a *app) RenameBranch(repo string, ref shared.Ref) {
 		if name = strings.TrimSpace(name); name == ref.Name {
 			return
 		}
-		a.act(repo, "Renamed to "+name, func() error { return a.b.RenameBranch(repo, ref.Name, name) })
+		a.actRecorded(repo, "Renamed to "+name, func() error { return a.b.RenameBranch(repo, ref.Name, name) },
+			"Rename "+ref.Name, func() error { return a.b.RenameBranch(repo, name, ref.Name) },
+			func() error { return a.b.RenameBranch(repo, ref.Name, name) })
 	}
 	a.ask(q)
 }
@@ -284,6 +290,7 @@ func (a *app) DeleteBranch(repo string, ref shared.Ref) {
 			if err == nil {
 				a.toast("Deleted branch " + ref.Name)
 				a.loadRefs(repo)
+				a.recordDelete(repo, ref)
 				return
 			}
 			if !strings.Contains(strings.ToLower(shared.DescribeError(err)+errorDetail(err)), "not fully merged") {
@@ -291,7 +298,8 @@ func (a *app) DeleteBranch(repo string, ref shared.Ref) {
 				return
 			}
 			a.confirmAction(ref.Name+" is not fully merged", "Deleting it may lose commits that are not on any other branch. Delete anyway?", "Force delete", true, func() {
-				a.act(repo, "Deleted branch "+ref.Name, func() error { return a.b.DeleteBranch(repo, ref.Name, shared.ForceOptions{Force: true}) })
+				a.actRecorded(repo, "Deleted branch "+ref.Name, func() error { return a.b.DeleteBranch(repo, ref.Name, shared.ForceOptions{Force: true}) },
+					"Delete branch "+ref.Name, a.restoreBranch(repo, ref), func() error { return a.b.DeleteBranch(repo, ref.Name, shared.ForceOptions{Force: true}) })
 			})
 		})
 	}
@@ -325,6 +333,40 @@ func (a *app) DeleteBranch(repo string, ref shared.Ref) {
 		})
 	}
 	a.ask(q)
+}
+
+// actRecorded runs a change as act does, and records label's undo and redo once it went through.
+func (a *app) actRecorded(repo, success string, change func() error, label string, undo, redo func() error) {
+	var err error
+	a.run(func() { err = change() }, func() {
+		a.refresh(repo)
+		if err != nil {
+			a.toast(shared.DescribeError(err))
+			return
+		}
+		a.toast(success)
+		a.pushHistory(repo, label, undo, redo)
+	})
+}
+
+// restoreBranch makes a deleted branch again at its commit, tracking what it tracked.
+func (a *app) restoreBranch(repo string, ref shared.Ref) func() error {
+	return func() error {
+		if err := a.b.CreateBranch(repo, ref.Name, ref.SHA, shared.CreateBranchOptions{}); err != nil {
+			return err
+		}
+		if ref.Upstream != "" && !ref.UpstreamGone {
+			a.b.SetUpstream(repo, ref.Name, ref.Upstream) // best effort: the branch is back either way
+		}
+		return nil
+	}
+}
+
+// recordDelete lets Undo bring a deleted branch back.
+func (a *app) recordDelete(repo string, ref shared.Ref) {
+	a.pushHistory(repo, "Delete branch "+ref.Name, a.restoreBranch(repo, ref), func() error {
+		return a.b.DeleteBranch(repo, ref.Name, shared.ForceOptions{Force: true})
+	})
 }
 
 // errorDetail is git's own words in an error, "" for other errors.

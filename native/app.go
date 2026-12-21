@@ -70,6 +70,8 @@ type app struct {
 	rewordFor *ui.Signal[*rewordTarget]
 	// conflictOpen is the conflicted file the conflict tool shows, by repository.
 	conflictOpen *ui.Signal[map[string]string]
+	// rebaseOpen is the base of the interactive rebase the editor shows, by repository.
+	rebaseOpen *ui.Signal[map[string]string]
 	// histories are the repositories' undo histories; historyRev changes with each of them.
 	histories map[string]*repoHistory
 	// mergePrefills are the merge messages prefilled in the composer, by repository.
@@ -151,6 +153,7 @@ func newApp(b *backend.Backend) *app {
 		addRemoteFor:      ui.NewSignal(""),
 		rewordFor:         ui.NewSignal[*rewordTarget](nil),
 		conflictOpen:      ui.NewSignalFunc(map[string]string{}, maps.Equal[map[string]string]),
+		rebaseOpen:        ui.NewSignalFunc(map[string]string{}, maps.Equal[map[string]string]),
 		histories:         map[string]*repoHistory{},
 		mergePrefills:     map[string]messageParts{},
 		historyRev:        ui.NewSignal(0),

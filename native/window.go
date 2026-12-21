@@ -86,10 +86,22 @@ func (a *app) centre() {
 		t, _ := a.activeTab()
 		return a.conflictOpen.Get()[t.Path]
 	})
+	rebase := ui.NewMemo(func() string {
+		t, _ := a.activeTab()
+		base, ok := a.rebaseOpen.Get()[t.Path]
+		if !ok {
+			return ""
+		}
+		return base
+	})
 	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill)).Children(func() {
 		ui.Dynamic(func() { a.operationBanner(a.active.Get()) })
-		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Hidden(func() bool { return diff.Get() != nil || conflict.Get() != "" }).Children(a.graph)
+		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Hidden(func() bool { return diff.Get() != nil || conflict.Get() != "" || rebase.Get() != "" }).Children(a.graph)
 		ui.Dynamic(func() {
+			if base := rebase.Get(); base != "" {
+				a.rebaseView(a.active.Peek(), base)
+				return
+			}
 			if file := conflict.Get(); file != "" {
 				a.conflictView(a.active.Peek(), file)
 				return

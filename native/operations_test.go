@@ -154,3 +154,77 @@ func TestOperationsInTheWindow(t *testing.T) {
 		}
 	})
 }
+
+func TestInteractiveRebaseInTheWindow(t *testing.T) {
+	t.Run("squashes, rewords and runs the rebase, then Undo puts the history back", func(t *testing.T) {
+		repo := realTempDir(t)
+		git := func(args ...string) string {
+			t.Helper()
+			out, err := runTestGit(repo, append([]string{"-c", "user.name=T", "-c", "user.email=t@example.com"}, args...)...)
+			if err != nil {
+				t.Fatalf("git %v: %v %s", args, err, out)
+			}
+			return out
+		}
+		git("init", "-q", "-b", "main")
+		for _, n := range []string{"base", "one", "two", "three"} {
+			if err := os.WriteFile(filepath.Join(repo, n+".txt"), []byte(n+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			git("add", n+".txt")
+			git("commit", "-q", "-m", "Add "+n)
+		}
+		base := strings.TrimSpace(git("rev-parse", "HEAD~3"))
+		a, _ := newTestApp(t, map[string]string{
+			"trusted.json":  `{"version":1,"repos":["` + repo + `"]}`,
+			"settings.json": `{"openTabs":["` + repo + `"],"activeTab":"` + repo + `","autoFetchMinutes":0}`,
+		})
+		tt := ui.NewTester(a.view, 1440, 900)
+		frames(tt, 5)
+		a.StartInteractiveRebase(repo, base)
+		frames(tt, 6)
+		shot(t, tt, "rebase-editor")
+		if !tt.HasExactText("Interactive Rebase:") || !tt.HasExactText("3 commits: 3 pick") {
+			t.Fatalf("editor: %q", tt.Texts())
+		}
+		// Squash "Add two" into "Add one", reword "Add three".
+		choose := func(rev, item string) {
+			t.Helper()
+			if err := tt.Click("Action of " + short(strings.TrimSpace(git("rev-parse", rev)))); err != nil {
+				t.Fatal(err)
+			}
+			tt.Frame()
+			if err := tt.ChooseMenuItem(item); err != nil {
+				t.Fatal(err)
+			}
+		}
+		choose("HEAD~1", "Squash — Meld into the previous commit, combining messages")
+		frames(tt, 2)
+		choose("HEAD", "Reword — Keep the commit, edit its message")
+		frames(tt, 2)
+		if err := tt.Focus("Edit new commit message"); err != nil {
+			t.Fatal(err)
+		}
+		tt.KeyPress(ui.Cmd, ui.KeyA)
+		tt.Type("Add three, reworded")
+		frames(tt, 2)
+		shot(t, tt, "rebase-planned")
+		if !tt.HasExactText("3 commits: 1 pick, 1 reword, 1 squash") {
+			t.Errorf("summary: %q", tt.Texts())
+		}
+		if err := tt.Click("Start Rebase"); err != nil {
+			t.Fatal(err)
+		}
+		frames(tt, 8)
+		if got := git("log", "--format=%s", "-3"); got != "Add three, reworded\nAdd one\nAdd base\n" {
+			t.Errorf("log %q", got)
+		}
+		if err := tt.Click("Undo"); err != nil {
+			t.Fatal(err)
+		}
+		frames(tt, 8)
+		if got := git("log", "--format=%s", "-1"); got != "Add three\n" {
+			t.Errorf("after undo %q", got)
+		}
+	})
+}
