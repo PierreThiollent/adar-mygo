@@ -83,7 +83,9 @@ func (a *app) workspace() {
 			ui.Split(right, a.centre, a.rightPanel).Second().Collapsed(a.rightHidden.Get).Reset(380).
 				Limits(ui.SplitLimits{FirstMin: 360, SecondMin: 280, SecondMax: 720}).
 				Style(s.Width(s.Fill), s.Height(s.Fill))
-		}).Collapsed(a.leftHidden.Get).Reset(260).Limits(ui.SplitLimits{FirstMin: 180, FirstMax: 520, SecondMin: 640}).
+		}).Collapsed(func() bool {
+			return a.leftHidden.Get() || a.showingFiles()
+		}).Reset(260).Limits(ui.SplitLimits{FirstMin: 180, FirstMax: 520, SecondMin: 640}).
 			Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
 	}
 	// The terminals of the repository in front: in place of the graph and its panels, or docked under them.
@@ -105,6 +107,15 @@ func (a *app) workspace() {
 			main()
 		}
 	})
+}
+
+// showingFiles follows the priority of the centre views. The file tree
+// replaces the Git panel without changing the user's panel preference.
+func (a *app) showingFiles() bool {
+	repo := a.active.Get()
+	_, open := a.filesOpen.Get()[repo]
+	return open && a.reviewFor.Get()[repo] == nil && !a.inboxFor.Get()[repo] &&
+		a.rebaseOpen.Get()[repo] == "" && a.conflictOpen.Get()[repo] == ""
 }
 
 // centre is the graph, or the diff of a file in its place. The graph stays made under the diff, keeping its

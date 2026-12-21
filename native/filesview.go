@@ -470,8 +470,16 @@ func (a *app) editorPane(key string, onClose func()) {
 				edNotice(false, "file-warning", "", d.readOnly, nil)
 			}
 		})
-		ui.Dynamic(func() {
+		// Dirty marks and save notifications can arrive during a drag.
+		// Only replace the text editor when we leave it.
+		editing := ui.NewMemo(func() bool {
 			rev()
+			return d.phase == docReady && !d.preview
+		})
+		ui.Dynamic(func() {
+			if !editing.Get() {
+				rev()
+			}
 			switch d.phase {
 			case docLoading:
 				ui.Box().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center)).Children(func() { ui.Spinner() })
@@ -524,23 +532,15 @@ func edNotice(warn bool, name, strong, text string, actions func()) {
 
 // editorStatus is the line under the editor: where the caret is.
 func (a *app) editorStatus(d *editorDoc) {
-	at := ui.NewSignal("")
-	c := ui.Current()
-	stopped := false
-	var tick func()
-	tick = func() {
-		if stopped {
-			return
-		}
+	// Track selection in the label alone. Tracking it in the parent Dynamic
+	// remounts the editor on pointer down, losing the matching release.
+	at := func() string {
 		p := d.state.CursorPos()
 		sel := len(d.state.SelectedText())
-		at.Set(positionLabel(p.Line+1, p.Col+1, sel, d.state.Buffer.LineCount()))
-		c.After(200*time.Millisecond, tick)
+		return positionLabel(p.Line+1, p.Col+1, sel, d.state.Buffer.LineCount())
 	}
-	tick()
-	ui.OnCleanup(func() { stopped = true })
 	ui.Row().Style(s.Align(s.Center), s.Gap(16), s.Height(24), s.NoShrink(true), s.Width(s.Fill), s.Padding(0, 14), s.BorderWidth(1, 0, 0, 0), s.BorderColor(tk.Border), s.Background(tk.Bg1), s.FontSize(fsXS), s.TextColor(tk.Text3)).Children(func() {
-		ui.Text(at.Get).Style(s.TextColor(tk.Text2))
+		ui.Text(at).Style(s.TextColor(tk.Text2))
 		ui.Text(func() string {
 			if l := d.state.Buffer.Language(); l != nil {
 				return l.Name

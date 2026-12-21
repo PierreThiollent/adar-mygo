@@ -133,7 +133,13 @@ func (a *app) commands() []command {
 			}
 		})},
 		{id: "show-graph", label: "Show Graph", group: groupView, when: hasRepo, run: withRepo(a.showGraph)},
-		{id: "toggle-left-panel", label: "Toggle Left Panel", group: groupView, shortcut: "Mod+J", run: func() { a.leftHidden.Set(!a.leftHidden.Peek()) }},
+		{id: "toggle-left-panel", label: "Toggle Left Panel", group: groupView, shortcut: "Mod+J", run: func() {
+			hidden := a.leftHidden
+			if a.showingFiles() {
+				hidden = a.treeHidden
+			}
+			hidden.Set(!hidden.Peek())
+		}},
 		{id: "toggle-right-panel", label: "Toggle Right Panel", group: groupView, shortcut: "Mod+K", run: func() { a.rightHidden.Set(!a.rightHidden.Peek()) }},
 		{id: "zoom-in", label: "Zoom In", group: groupView, shortcut: "Mod+=", run: func() { a.zoomStep(1) }},
 		{id: "zoom-out", label: "Zoom Out", group: groupView, shortcut: "Mod+-", run: func() { a.zoomStep(-1) }},
