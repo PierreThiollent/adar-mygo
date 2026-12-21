@@ -5,11 +5,15 @@
 package hosting
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
+	"unicode/utf16"
 
 	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
 	"github.com/PierreThiollent/adar-mygo/native/internal/system"
@@ -71,14 +75,22 @@ type Deps struct {
 
 // Service serves the hosting part of shared.API. Its methods may be called from any goroutine.
 type Service struct {
-	deps Deps
+	deps     Deps
+	authMu   sync.Mutex
+	logins   sync.Map // server URL to githubIdentity
+	deviceMu sync.Mutex
+	pending  []*pendingCode
 }
 
 // NewService returns a service with what it needs.
 func NewService(deps Deps) *Service {
+	if deps.GH == nil {
+		deps.GH = ghCLI{}
+	}
 	return &Service{deps: deps}
 }
 
+var shortSHA = regexp.MustCompile(`^[0-9a-fA-F]{7,40}$`)
 var remoteLine = regexp.MustCompile(`^remote\.(.+)\.url (.+)$`)
 
 // ParseRemoteURLs reads the output of `git config --get-regexp ^remote\..*\.url$`: each remote with its address.
@@ -94,23 +106,41 @@ func ParseRemoteURLs(lines string) []shared.RemoteURL {
 
 // GithubConnection says how Adar is signed in to GitHub and its servers; DetectGh also asks gh who it is signed in as.
 func (s *Service) GithubConnection(opts shared.GithubConnectionOptions) (shared.GithubConnection, error) {
-	var r0 shared.GithubConnection
-	// not ported
-	return r0, nil
+	s.authMu.Lock()
+	defer s.authMu.Unlock()
+	return s.connection(opts)
 }
 
 // ConnectGithub signs in to GitHub (server nil) or a GitHub Enterprise server, with a token (checked, then kept in the keychain) or with gh.
 func (s *Service) ConnectGithub(method shared.GithubAuthMethod, token string, server *shared.GithubServerTarget) (shared.GithubConnection, error) {
-	var r0 shared.GithubConnection
-	// not ported
-	return r0, nil
+	if method != shared.GithubAuthMethodGH && method != shared.GithubAuthMethodToken {
+		return shared.GithubConnection{}, invalid("Unknown sign-in method")
+	}
+	s.authMu.Lock()
+	defer s.authMu.Unlock()
+	return s.signIn(method, token, server)
 }
 
 // DisconnectGithub signs out of GitHub (server "") or of a server, forgetting its token.
 func (s *Service) DisconnectGithub(server string) (shared.GithubConnection, error) {
-	var r0 shared.GithubConnection
-	// not ported
-	return r0, nil
+	s.authMu.Lock()
+	defer s.authMu.Unlock()
+	if server != "" {
+		var ok bool
+		server, ok = system.NormalizeServerURL(server, false)
+		if !ok {
+			return shared.GithubConnection{}, invalid("Invalid server address")
+		}
+	}
+	s.logins.Delete(server)
+	s.deps.GH.Forget(serverHost(server))
+	if err := s.githubStore(server).Clear(); err != nil {
+		return shared.GithubConnection{}, err
+	}
+	if err := s.saveGithub(server, "", ""); err != nil {
+		return shared.GithubConnection{}, err
+	}
+	return s.connection(shared.GithubConnectionOptions{})
 }
 
 // AuthorAvatars returns the authors' pictures (data: URLs by lower-case email) the repository's hosting service keeps, while its pull requests are on.
@@ -122,21 +152,29 @@ func (s *Service) AuthorAvatars(repo string, authors []shared.AuthorAsk) (map[st
 
 // StartGithubSignIn starts signing in from the browser (GitHub's device flow): the code to type on GitHub's page.
 func (s *Service) StartGithubSignIn() (shared.GithubDeviceCode, error) {
-	var r0 shared.GithubDeviceCode
-	// not ported
-	return r0, nil
+	return s.startDevice()
 }
 
 // CheckGithubSignIn asks GitHub whether the code was entered, no more often than it allows: the connection once it was, nil until then.
 func (s *Service) CheckGithubSignIn(id string) (*shared.GithubConnection, error) {
-	var r0 *shared.GithubConnection
-	// not ported
-	return r0, nil
+	token, err := s.pollDevice(id)
+	if err != nil || token == "" {
+		return nil, err
+	}
+	s.authMu.Lock()
+	defer s.authMu.Unlock()
+	conn, err := s.signIn(shared.GithubAuthMethodBrowser, token, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &conn, nil
 }
 
 // CancelGithubSignIn gives up a sign-in from the browser.
 func (s *Service) CancelGithubSignIn(id string) error {
-	// not ported
+	s.deviceMu.Lock()
+	defer s.deviceMu.Unlock()
+	s.forgetCode(id)
 	return nil
 }
 
@@ -205,49 +243,92 @@ func (s *Service) DisconnectAzure(url string) (shared.AzureConnections, error) {
 
 // PullRequests returns the pull requests of the repository's hosting remote; nil when it has none or its service is off.
 func (s *Service) PullRequests(repo string) (*shared.RepoPullRequests, error) {
-	var r0 *shared.RepoPullRequests
-	// not ported
-	return r0, nil
+	r, err := s.providerFor(repo)
+	if err != nil || r.provider == nil {
+		return nil, err
+	}
+	return r.list()
 }
 
 // PullRequestCommits returns the commits of a pull request.
 func (s *Service) PullRequestCommits(repo string, number int) ([]shared.PullCommit, error) {
-	var r0 []shared.PullCommit
-	// not ported
-	return r0, nil
+	r, err := s.forPull(repo, number)
+	if err != nil {
+		return nil, err
+	}
+	return r.commits(number)
 }
 
 // PullRequestMergeChecks says what keeps a pull request from merging, for services that say so (nil for others).
 func (s *Service) PullRequestMergeChecks(repo string, number int) (*shared.MergeChecks, error) {
-	var r0 *shared.MergeChecks
-	// not ported
-	return r0, nil
+	r, err := s.forPull(repo, number)
+	if err != nil {
+		return nil, err
+	}
+	return r.mergeChecks(number)
 }
 
 // ProtectedBranches returns the branches and patterns the hosting service protects (Clean up branches keeps them); known is false when the sign-in may not see them.
 func (s *Service) ProtectedBranches(repo string) (branches []string, known bool, err error) {
-	// not ported
-	return nil, false, nil
+	r, err := s.requireProvider(repo)
+	if err != nil {
+		return nil, false, err
+	}
+	return r.protectedBranches()
 }
 
 // CreatePullRequest opens a pull request, its input checked first.
 func (s *Service) CreatePullRequest(repo string, opts shared.CreatePullOptions) (shared.PullRequest, error) {
-	var r0 shared.PullRequest
-	// not ported
-	return r0, nil
+	var empty shared.PullRequest
+	opts.Title = strings.TrimSpace(opts.Title)
+	switch {
+	case opts.Title == "":
+		return empty, invalid("The pull request needs a title")
+	case len(utf16.Encode([]rune(opts.Title))) > shared.MaxTitle:
+		return empty, invalid(fmt.Sprintf("The title is longer than %d characters", shared.MaxTitle))
+	case len(utf16.Encode([]rune(opts.Body))) > shared.MaxBody*3:
+		return empty, invalid("The description is too long")
+	case !shared.IsSafeBranchName(opts.Head) || !shared.IsSafeBranchName(opts.Base):
+		return empty, invalid("Invalid branch name")
+	case opts.Head == opts.Base:
+		return empty, invalid("Choose two different branches")
+	}
+	r, err := s.requireProvider(repo)
+	if err != nil {
+		return empty, err
+	}
+	return r.create(opts)
 }
 
 // MergePullRequest merges a pull request, only at the commit the user saw (HeadSHA).
 func (s *Service) MergePullRequest(repo string, number int, opts shared.MergePullOptions) error {
-	// not ported
-	return nil
+	switch opts.Method {
+	case shared.MergeMethodMerge, shared.MergeMethodRebase, shared.MergeMethodSquash, shared.MergeMethodFastForward:
+	default:
+		return invalid("Unknown merge method")
+	}
+	if !shortSHA.MatchString(opts.HeadSHA) {
+		return invalid("Invalid commit")
+	}
+	opts.HeadSHA = strings.ToLower(opts.HeadSHA)
+	r, err := s.forPull(repo, number)
+	if err != nil {
+		return err
+	}
+	return r.merge(number, opts)
 }
 
 // PullRequestBranch makes or fast-forwards the local branch of a pull request (its own name, or pr/<n> / mr/<n> for a fork's) and returns it; local commits are never overwritten.
 func (s *Service) PullRequestBranch(repo string, number int) (string, error) {
-	var r0 string
-	// not ported
-	return r0, nil
+	r, err := s.forPull(repo, number)
+	if err != nil {
+		return "", err
+	}
+	src, err := r.source(number)
+	if err != nil {
+		return "", err
+	}
+	return r.makeBranch(number, src)
 }
 
 // PullReview returns what a review of a pull request shows: its files, threads and comments.
@@ -272,6 +353,19 @@ func (s *Service) PreparePullReview(repo string, number int, opts shared.Prepare
 
 // NotifyPullRequest shows a notification about a pull request, cleaned first.
 func (s *Service) NotifyPullRequest(repo string, notice shared.PullNotice) error {
-	// not ported
+	if err := assertRepo(repo); err != nil {
+		return err
+	}
+	b, err := json.Marshal(notice)
+	if err != nil {
+		return err
+	}
+	clean, ok := shared.ParsePullNotice(b)
+	if !ok {
+		return invalid("Invalid notification")
+	}
+	if s.deps.Notify != nil {
+		s.deps.Notify(repo, clean)
+	}
 	return nil
 }

@@ -6,22 +6,14 @@ import (
 	"errors"
 	"regexp"
 	"strings"
-	"sync"
 
 	gitrun "github.com/PierreThiollent/adar-mygo/native/internal/git"
 	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
 )
 
-// repoLocks serialise the commands that change a repository (no index.lock races).
-var repoLocks sync.Map
-
 // exclusive runs fn while no other change runs in repo.
 func exclusive(repo string, fn func() error) error {
-	m, _ := repoLocks.LoadOrStore(repo, &sync.Mutex{})
-	mu := m.(*sync.Mutex)
-	mu.Lock()
-	defer mu.Unlock()
-	return fn()
+	return gitrun.Exclusive(repo, fn)
 }
 
 var dirtyRe = regexp.MustCompile(`(?i)would be overwritten|commit your changes or stash them|please move or remove them|you have unstaged changes|your local changes to the following files|not uptodate\. cannot merge`)
