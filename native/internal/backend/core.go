@@ -481,6 +481,7 @@ func (b *Backend) openRepoAt(p, created string) (shared.RepoInfo, error) {
 	}
 	// Best effort: a recents list that cannot be written does not keep the repository closed.
 	_ = b.store().AddRecentRepo(info.Path)
+	b.watchers.Start(system.WatchTarget{RepoPath: info.Path, GitDir: info.GitDir, IsBare: info.IsBare})
 	return info, nil
 }
 
@@ -500,6 +501,7 @@ func (b *Backend) TrustRepo(path string) error {
 
 // CloseRepo forgets what is kept for an open repository.
 func (b *Backend) CloseRepo(repo string) error {
+	b.watchers.Stop(repo)
 	return nil
 }
 

@@ -1,6 +1,10 @@
 package system
 
 import (
+	"strings"
+)
+
+import (
 	"os"
 	"runtime"
 
@@ -9,14 +13,31 @@ import (
 
 // MergePathLists merges PATH lists: the existing order first, then the login shell's, then extra folders, once each.
 func MergePathLists(current, login string, extra []string, sep string) string {
-	// not ported
-	return ""
+	seen := map[string]bool{}
+	var paths []string
+	for _, list := range [][]string{strings.Split(current, sep), strings.Split(login, sep), extra} {
+		for _, p := range list {
+			if p != "" && !seen[p] {
+				paths = append(paths, p)
+				seen[p] = true
+			}
+		}
+	}
+	return strings.Join(paths, sep)
 }
 
 // ExtractMarkedPath reads the PATH a login shell printed between markers, whatever its rc files printed around it.
 func ExtractMarkedPath(out string) (string, bool) {
-	// not ported
-	return "", false
+	const marker = "__ADAR_PATH_7f3a__"
+	_, s, ok := strings.Cut(out, marker)
+	if !ok {
+		return "", false
+	}
+	v, _, ok := strings.Cut(s, marker)
+	if !ok {
+		return "", false
+	}
+	return v, true
 }
 
 // EnsurePrivateDir makes dir owner-only (0700), tightening loose permissions; a link in its place is refused

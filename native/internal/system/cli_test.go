@@ -263,8 +263,11 @@ func TestAdarScript(t *testing.T) {
 	}
 	opens := func(app, p string) string { return "open -a " + app + " " + p + " --args --open-repo=" + p }
 	spaced := func(t *testing.T, name string) string {
-		d := filepath.Join(realDir(t), name)
-		os.MkdirAll(d, 0o755)
+		// As in mkdtemp(prefix), the space precedes the random suffix.
+		d, err := os.MkdirTemp(realDir(t), name)
+		if err != nil {
+			t.Fatal(err)
+		}
 		return physical(d)
 	}
 

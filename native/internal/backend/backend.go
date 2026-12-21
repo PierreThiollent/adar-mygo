@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log"
 	"path/filepath"
+	"time"
 
 	"github.com/PierreThiollent/adar-mygo/native/internal/hosting"
 	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
@@ -61,6 +62,7 @@ type Options struct {
 
 // Backend serves shared.API.
 type Backend struct {
+	watchers *system.WatcherManager
 	// Service serves the pull requests and the hosting services' sign-ins.
 	*hosting.Service
 	opts Options
@@ -77,6 +79,7 @@ var _ shared.API = (*Backend)(nil)
 // New makes a backend.
 func New(opts Options) *Backend {
 	b := &Backend{opts: opts}
+	b.watchers = system.NewWatcherManager(b.emit, system.WatcherOptions{FSWatch: true, Poll: 2 * time.Second, Grace: time.Second, Debounce: 100 * time.Millisecond, MaxWait: time.Second, SignatureEvery: 4 * time.Second})
 	b.Service = hosting.NewService(hosting.Deps{UserDataDir: opts.UserDataDir, Settings: b.store(), Keychain: opts.Keychain, Notify: opts.NotifyPull, AppVersion: opts.AppVersion})
 	if opts.AskpassExe != "" {
 		b.startAskpass()
@@ -105,6 +108,7 @@ func (b *Backend) emit(ev shared.AdarEvent) {
 
 // Close stops what the backend runs (watchers, terminals) and waits for it.
 func (b *Backend) Close() error {
+	b.watchers.StopAll()
 	if b.askpass != nil {
 		return b.askpass.Close()
 	}
