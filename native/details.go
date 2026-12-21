@@ -81,6 +81,8 @@ func (a *app) rightPanel() {
 				ui.Untrack(func() struct{} { a.commitPanel(t.Path, sel.SHA); return struct{}{} })
 			case selectWip:
 				ui.Untrack(func() struct{} { a.wipPanel(t.Path); return struct{}{} })
+			case selectPull:
+				ui.Untrack(func() struct{} { a.pullPanel(t.Path, sel.Number); return struct{}{} })
 			default:
 				// With nothing chosen, the staging area shows while there is something to commit.
 				if a.wantsWip(t.Path) {

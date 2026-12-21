@@ -195,6 +195,7 @@ func (a *app) graphRow(r *displayRow, view ui.Reader[*graphView], picked *ui.Set
 		ui.Row().Style(grCell, cols.width(columnRefs), s.NoShrink(true), s.PaddingLeft(6), s.Gap(4)).Children(func() {
 			if len(pills) > 0 {
 				refPill(pills[0], r.Color)
+				a.rowPullChip(t.Path, pills)
 				if len(pills) > 1 {
 					ui.Text("+"+strconv.Itoa(len(pills)-1)).Style(s.NoShrink(true), s.MinWidth(22), s.Height(18), s.Padding(0, 5), s.Radius(9), s.BorderWidth(1), s.BorderColor(tk.BorderStrong), s.Background(tk.Bg3), s.TextColor(tk.Text1), s.FontSize(10), s.FontWeight(s.Bold), s.TextAlign(s.Center))
 				}

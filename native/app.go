@@ -102,6 +102,13 @@ type app struct {
 	// ops is the progress of the network operations running, as git reports it; opSeq numbers their ids.
 	ops   *ui.Signal[opsProgress]
 	opSeq atomic.Int64
+	// conns are the hosting services' sign-ins, pulls each repository's pull requests, and pullsLoading the
+	// repositories whose pull requests are being read.
+	conns        *ui.Signal[pullConnections]
+	pulls        *ui.Signal[map[string]repoPulls]
+	pullsLoading map[string]bool
+	// pullCommitCache are pull requests' commits, by repository, number and head.
+	pullCommitCache *ui.Signal[map[string]pullCommitList]
 	// busy are the operations running, by "kind:repo", with what the status bar says of them.
 	busy *ui.Signal[busyOps]
 	// settingsOpen shows the settings.
@@ -142,6 +149,10 @@ func newApp(b *backend.Backend) *app {
 		progress:          ui.NewSignal(""),
 		ops:               ui.NewSignalFunc(opsProgress{}, deepEqual[opsProgress]),
 		busy:              ui.NewSignalFunc(busyOps{}, deepEqual[busyOps]),
+		conns:             ui.NewSignalFunc(pullConnections{}, deepEqual[pullConnections]),
+		pulls:             ui.NewSignalFunc(map[string]repoPulls{}, deepEqual[map[string]repoPulls]),
+		pullsLoading:      map[string]bool{},
+		pullCommitCache:   ui.NewSignalFunc(map[string]pullCommitList{}, func(x, y map[string]pullCommitList) bool { return false }),
 		refs:              ui.NewSignalFunc(map[string]shared.RefsResult{}, deepEqual[map[string]shared.RefsResult]),
 		logs:              ui.NewSignalFunc(map[string][]shared.Commit{}, deepEqual[map[string][]shared.Commit]),
 		selected:          ui.NewSignalFunc(map[string]selection{}, deepEqual[map[string]selection]),

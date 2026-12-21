@@ -31,6 +31,7 @@ func (a *app) view() {
 		}
 	})
 	a.shortcuts()
+	a.syncPulls()
 	ui.Column().Style(appRoot).Children(func() {
 		a.tabBar()
 		ui.Column().Style(appBody).Children(func() {

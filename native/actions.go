@@ -130,8 +130,12 @@ func (a *app) RemoveWorktreeAt(repo, path string) { a.later("Worktrees") }
 func (a *app) ForgetMissingWorktrees(repo string) { a.later("Worktrees") }
 func (a *app) NewWorktree(repo, branch string)    { a.later("Worktrees") }
 func (a *app) RecoverLostCommits(repo string)     { a.later("Recovering lost commits") }
-func (a *app) OpenURL(url string)                 { a.later("Opening links") }
-func (a *app) UpdateSubmodules(repo string)       { a.later("Updating submodules") }
+func (a *app) OpenURL(url string) {
+	if err := a.b.OpenExternal(url); err != nil {
+		a.toastError(err)
+	}
+}
+func (a *app) UpdateSubmodules(repo string) { a.later("Updating submodules") }
 
 // stageFiles stages files of the working tree, with the sources of their renames.
 func (a *app) stageFiles(repo string, paths []string) {

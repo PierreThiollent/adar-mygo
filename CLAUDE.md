@@ -68,7 +68,14 @@ Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
 - [ ] 7. Palette, console git, commandes, menus natifs, raccourcis
 - [ ] 8. Terminaux (plugin `terminal`), agents et activité, rappels
 - [ ] 9. Éditeur de fichiers, brouillons, aperçu Markdown
-- [ ] 10. Pull requests (GitHub, GitLab, Bitbucket Cloud/DC, Azure DevOps), revue, inbox
+- [ ] 10. Pull requests (GitHub, GitLab, Bitbucket Cloud/DC, Azure DevOps), revue, inbox — en cours : fait :
+  `internal/hosting` complet (Pi) et servi par le backend (jetons dans les Secrets de MyGo), état des pull requests
+  (`pullstore.go` : connexions, lecture à l'affichage, après un fetch, toutes les 3 minutes), pastille d'une branche
+  dans le graphe (`pullchip.go`), panneau d'une pull request (`pullpanel.go` : état, checks, revue, conflits,
+  description, commits, merge selon la méthode puis nettoyage, check out, « Bring base in ») ; reste : dialogue de
+  connexion (ConnectDialog, page Comptes des réglages), section Pull requests du panneau gauche, pastille de la
+  barre d'outils, création (CreatePullDialog, après un push), suivi et nouveautés (PullNews), worktree d'une pull
+  request, vue de revue (ReviewView), inbox, notifications
 - [ ] 11. Barre de menus, notifications, commande `adar`, associations de fichiers, mises à jour, WSL
 
 ## Écarts visuels connus (face à Electron)
