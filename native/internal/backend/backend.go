@@ -139,10 +139,6 @@ func (b *Backend) WSLHomeFolder() (string, error) {
 	return r0, errNotPorted
 }
 
-func (b *Backend) OpenExternal(url string) error {
-	return errNotPorted
-}
-
 func (b *Backend) WatchAgents(repos []string) error {
 	if len(repos) > 200 {
 		return invalidArgument("Invalid repository list")

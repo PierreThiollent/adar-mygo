@@ -654,6 +654,17 @@ func (b *Backend) PickDirectory(opts shared.PickDirectoryOptions) (string, error
 }
 
 // ShowInFolder shows a file or folder in the system's file manager.
+// webURL is what OpenExternal hands to the browser: web pages and mail links, never files or app schemes.
+var webURL = regexp.MustCompile(`(?i)^(https?|mailto):`)
+
+// OpenExternal opens a web page or a mail link with the system's default app.
+func (b *Backend) OpenExternal(url string) error {
+	if !webURL.MatchString(url) {
+		return invalidArgument("Refusing to open non-web URL: " + url)
+	}
+	return b.opts.Platform.OpenExternal(url)
+}
+
 func (b *Backend) ShowInFolder(path string) error {
 	if !filepath.IsAbs(path) {
 		return invalidArgument("An absolute path is required")
