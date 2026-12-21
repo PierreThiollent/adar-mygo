@@ -1,12 +1,14 @@
 package backend
 
 import (
+	"github.com/PierreThiollent/adar-mygo/native/internal/system"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
+	"strings"
 )
-
-import "runtime"
 
 // OpenPlan is how a path is opened when no editor command is set: never by running what a repository holds.
 type OpenPlan struct {
@@ -68,4 +70,61 @@ func PlanDefaultOpen(path, goos string, opts PlanOptions) (OpenPlan, error) {
 	return OpenPlan{Kind: "spawn", Command: "xdg-open", Args: []string{real}}, nil
 }
 
-var _ = runtime.GOOS
+func launchTarget(path string) (os.FileInfo, error) {
+	if !filepath.IsAbs(path) {
+		return nil, invalidArgument("An absolute path is required")
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, notFound("Not found: "+path, "")
+	}
+	if !info.IsDir() && !info.Mode().IsRegular() {
+		return nil, invalidArgument("Expected a file or folder")
+	}
+	return info, nil
+}
+
+// OpenInTerminal opens a folder or a file's parent in an external terminal.
+func (b *Backend) OpenInTerminal(path string) error {
+	info, err := launchTarget(path)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		path = filepath.Dir(path)
+	}
+	st, err := b.Settings()
+	if err != nil {
+		return err
+	}
+	return system.OpenTerminal(path, st.TerminalApp)
+}
+
+// OpenInEditor uses the configured editor or a safe platform fallback.
+func (b *Backend) OpenInEditor(path string) error {
+	if _, err := launchTarget(path); err != nil {
+		return err
+	}
+	st, err := b.Settings()
+	if err != nil {
+		return err
+	}
+	if command := strings.TrimSpace(st.EditorCommand); command != "" {
+		return system.OpenEditor(command, path)
+	}
+	plan, err := PlanDefaultOpen(path, runtime.GOOS, PlanOptions{})
+	if err != nil {
+		return err
+	}
+	switch plan.Kind {
+	case "exec":
+		return exec.Command(plan.Command, plan.Args...).Run()
+	case "spawn":
+		return system.StartApp("", plan.Command, plan.Args...)
+	case "reveal":
+		return b.ShowInFolder(plan.Path)
+	case "refuse":
+		return invalidArgument(plan.Message)
+	}
+	return invalidArgument("Unsupported editor action")
+}

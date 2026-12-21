@@ -122,7 +122,7 @@ func (a *app) blameView(repo, file, rev string) {
 			})
 			ui.Box().Style(s.Grow(1), s.MinWidth(4))
 			ghostAction("history", "History", "Show the file's history", false, func() { a.openFileHistory(repo, file) })
-			searchButton("external-link", "Open in editor", func() { a.later("Opening files in your editor") })
+			searchButton("external-link", "Open in editor", func() { a.openInEditor(absPath(repo, file)) })
 			searchButton("x", "Close (Esc)", func() { a.closeFileView(repo) })
 			ui.Shortcut(0, ui.KeyEscape, func() { a.closeFileView(repo) })
 		})

@@ -177,9 +177,13 @@ func (a *app) arrangeTabs() {
 }
 
 // showInFolder shows path in the file manager.
-func (a *app) showInFolder(path string) {
+func (a *app) showInFolder(path string)   { a.launch(path, a.b.ShowInFolder) }
+func (a *app) openInEditor(path string)   { a.launch(path, a.b.OpenInEditor) }
+func (a *app) openInTerminal(path string) { a.launch(path, a.b.OpenInTerminal) }
+
+func (a *app) launch(path string, open func(string) error) {
 	var err error
-	a.run(func() { err = a.b.ShowInFolder(path) }, func() {
+	a.run(func() { err = open(path) }, func() {
 		if err != nil {
 			a.toastError(err)
 		}

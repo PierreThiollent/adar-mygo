@@ -294,7 +294,7 @@ func (a *app) worktreeMenu(repo string, wt shared.Worktree, merged *shared.PullR
 		{Kind: menuHeader, Label: wt.Name},
 		{Label: open, Icon: "external-link", Disabled: here || wt.Missing, OnClick: func() { a.OpenWorktree(repo, wt.Path) }},
 		{Label: revealLabel(), Icon: "folder-open", Disabled: wt.Missing, OnClick: func() { a.showInFolder(wt.Path) }},
-		{Label: "Open in external terminal", Icon: "square-terminal", Disabled: wt.Missing, OnClick: func() { a.later("Opening a terminal") }},
+		{Label: "Open in external terminal", Icon: "square-terminal", Disabled: wt.Missing, OnClick: func() { a.openInTerminal(wt.Path) }},
 		{Label: "Review its work", Icon: "scan-eye", Disabled: wt.Missing, OnClick: func() { a.later("Reviewing a worktree's work") }},
 		sep,
 		{Label: "Copy path", Icon: "copy", OnClick: func() { a.CopyText(wt.Path, "Copied the worktree path") }},

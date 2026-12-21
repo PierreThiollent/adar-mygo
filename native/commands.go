@@ -138,6 +138,8 @@ func (a *app) commands() []command {
 		{id: "zoom-in", label: "Zoom In", group: groupView, shortcut: "Mod+=", run: func() { a.zoomStep(1) }},
 		{id: "zoom-out", label: "Zoom Out", group: groupView, shortcut: "Mod+-", run: func() { a.zoomStep(-1) }},
 		{id: "zoom-reset", label: "Actual Size", group: groupView, shortcut: "Mod+0", run: func() { a.setZoom(1) }},
+		{id: "open-in-terminal", label: "Open in External Terminal", group: groupRepository, shortcut: "Mod+Alt+T", when: hasRepo, run: withRepo(a.openInTerminal)},
+		{id: "open-in-editor", label: "Open in Editor", group: groupRepository, when: hasRepo, run: withRepo(a.openInEditor)},
 		{id: "open-in-finder", label: revealLabel(), group: groupRepository, shortcut: "Mod+Alt+R", when: hasRepo, run: withRepo(a.showInFolder)},
 		{id: "git-console", label: "Git Console", group: groupRepository, shortcut: "Ctrl+`", when: hasRepo, run: func() { a.consoleOpen.Set(!a.consoleOpen.Peek()) }},
 		{id: "identity", label: "Set Author Identity…", group: groupRepository, when: hasRepo, run: withRepo(func(r string) { a.identityOpen.Set(&r) })},

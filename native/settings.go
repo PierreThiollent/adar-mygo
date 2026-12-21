@@ -194,6 +194,18 @@ func (a *app) generalSettings() {
 				a.update(map[string]any{"defaultPullMode": pullModes[max(0, indexOf(pullModeLabels, current.Peek()))]})
 			})
 		})
+		settingRow("Editor", "Command used by “Open in editor”. Leave empty to use the system text editor; apps and scripts are never launched.", true, func() {
+			command := ui.NewSignal(a.settings.Peek().EditorCommand)
+			save := func() { a.update(map[string]any{"editorCommand": command.Peek()}) }
+			ui.Column().Style(s.Gap(6)).Children(func() {
+				ui.TextInput(command).Placeholder("system default").OnChange(save).Label("Editor").Style(s.Width(380), s.Font(fontMono))
+				ui.Row().Style(s.Gap(6)).Children(func() {
+					for _, editor := range []struct{ label, cmd string }{{"VS Code", "code"}, {"Cursor", "cursor"}, {"Zed", "zed"}, {"Sublime Text", "subl"}} {
+						ui.Button(editor.label).OnClick(func() { command.Set(editor.cmd); save() })
+					}
+				})
+			})
+		})
 		switchRow := a.switchRow
 		st := a.settings.Peek()
 		if runtime.GOOS == "darwin" {

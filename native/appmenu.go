@@ -74,6 +74,8 @@ func appMenuSections(goos string) []menuSection {
 			{},
 			{"Pull Requests", "pull-requests", "Mod+Shift+R"},
 			{},
+			{"Open in External Terminal", "open-in-terminal", "Mod+Alt+T"},
+			{"Open in Editor", "open-in-editor", ""},
 			{reveal, "open-in-finder", "Mod+Alt+R"},
 			{"Git Console", "git-console", "Ctrl+`"},
 		}},

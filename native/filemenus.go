@@ -47,7 +47,7 @@ func (a *app) readOnlyFileMenu(repo string, f shared.FileChange, target shared.D
 		{Label: "Blame", Icon: "scan-text", OnClick: func() { a.openBlame(repo, f.Path, blameRevOf(target, f.Status)) }},
 		sep,
 		{Label: "Edit", Icon: "square-pen", Disabled: f.Status == shared.FileStatusDeleted, OnClick: func() { a.editFile(repo, f.Path) }},
-		{Label: "Open in your editor", Icon: "external-link", OnClick: func() { a.later("Opening files in your editor") }},
+		{Label: "Open in your editor", Icon: "external-link", OnClick: func() { a.openInEditor(absPath(repo, f.Path)) }},
 		{Label: "Show in folder", Icon: "folder-open", OnClick: func() { a.showInFolder(absPath(repo, f.Path)) }},
 		sep,
 	}
@@ -80,7 +80,7 @@ func (a *app) wipFileMenu(repo string, kind shared.DiffTargetKind, f shared.File
 	}
 	items = append(items, sep,
 		menuItem{Label: "Edit", Icon: "square-pen", Disabled: deleted, OnClick: func() { a.editFile(repo, f.Path) }},
-		menuItem{Label: "Open in your editor", Icon: "external-link", Disabled: deleted, OnClick: func() { a.later("Opening files in your editor") }},
+		menuItem{Label: "Open in your editor", Icon: "external-link", Disabled: deleted, OnClick: func() { a.openInEditor(absPath(repo, f.Path)) }},
 		menuItem{Label: "Show in folder", Icon: "folder-open", OnClick: func() { a.showInFolder(absPath(repo, f.Path)) }},
 		sep,
 		menuItem{Label: "File history", Icon: "rotate-ccw-clock", Disabled: !tracked, OnClick: func() { a.openFileHistory(repo, f.Path) }},
@@ -95,7 +95,7 @@ func (a *app) conflictMenu(repo, path string) []menuItem {
 		{Label: "Resolve conflict…", Icon: "triangle-alert", OnClick: func() { a.OpenConflict(repo, path) }},
 		{Label: "Mark as resolved", Icon: "circle-check", OnClick: func() { a.stageFiles(repo, []string{path}) }},
 		sep,
-		{Label: "Open in your editor", Icon: "external-link", OnClick: func() { a.later("Opening files in your editor") }},
+		{Label: "Open in your editor", Icon: "external-link", OnClick: func() { a.openInEditor(absPath(repo, path)) }},
 		{Label: "Show in folder", Icon: "folder-open", OnClick: func() { a.showInFolder(absPath(repo, path)) }},
 		{Label: "File history", Icon: "rotate-ccw-clock", OnClick: func() { a.openFileHistory(repo, path) }},
 		sep,
