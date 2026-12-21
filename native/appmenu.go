@@ -43,6 +43,7 @@ func appMenuSections(goos string) []menuSection {
 		}},
 		{"View", []menuEntry{
 			{"Refresh", "refresh", "Mod+R"},
+			{"Edit Files", "show-files", "Mod+Shift+E"},
 			{},
 			{"Toggle Left Panel", "toggle-left-panel", "Mod+J"},
 			{"Toggle Right Panel", "toggle-right-panel", "Mod+K"},

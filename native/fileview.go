@@ -32,6 +32,7 @@ func (a *app) openBlame(repo, file, rev string) {
 // openFileView puts a file's history or blame in the centre, in place of the graph or a diff.
 func (a *app) openFileView(repo string, v fileView) {
 	a.closeDiff(repo)
+	a.closeFiles(repo)
 	a.closeReflog(repo)
 	m := maps.Clone(a.fileViews.Peek())
 	m[repo] = &v

@@ -114,6 +114,7 @@ func (a *app) commands() []command {
 			a.refresh(r)
 			a.loadStatus(r)
 		})},
+		{id: "show-files", label: "Edit Files", group: groupView, shortcut: "Mod+Shift+E", when: hasRepo, run: withRepo(a.toggleFiles)},
 		{id: "show-graph", label: "Show Graph", group: groupView, when: hasRepo, run: withRepo(a.showGraph)},
 		{id: "toggle-left-panel", label: "Toggle Left Panel", group: groupView, shortcut: "Mod+J", run: func() { a.leftHidden.Set(!a.leftHidden.Peek()) }},
 		{id: "toggle-right-panel", label: "Toggle Right Panel", group: groupView, shortcut: "Mod+K", run: func() { a.rightHidden.Set(!a.rightHidden.Peek()) }},
@@ -149,6 +150,7 @@ func (a *app) runCommand(id string) {
 
 // showGraph puts the graph back in a repository's tab, closing what shows in its place.
 func (a *app) showGraph(repo string) {
+	a.closeFiles(repo)
 	a.closeDiff(repo)
 	a.closeFileView(repo)
 	a.closeReflog(repo)

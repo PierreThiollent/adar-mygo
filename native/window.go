@@ -105,6 +105,13 @@ func (a *app) centre() {
 		t, _ := a.activeTab()
 		return a.fileViews.Get()[t.Path]
 	}, func(x, y *fileView) bool { return x == y || x != nil && y != nil && *x == *y })
+	files := ui.NewMemo(func() *string {
+		t, _ := a.activeTab()
+		if f, ok := a.filesOpen.Get()[t.Path]; ok {
+			return &f
+		}
+		return nil
+	})
 	reflog := ui.NewMemo(func() reflogMode {
 		t, _ := a.activeTab()
 		return a.reflogOpen.Get()[t.Path]
@@ -119,7 +126,7 @@ func (a *app) centre() {
 			return 0
 		})
 		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Hidden(func() bool {
-			return diff.Get() != nil || view.Get() != nil || reflog.Get() != "" || conflict.Get() != "" || rebase.Get() != "" || inbox.Get() || review.Get() != 0
+			return diff.Get() != nil || view.Get() != nil || reflog.Get() != "" || files.Get() != nil || conflict.Get() != "" || rebase.Get() != "" || inbox.Get() || review.Get() != 0
 		}).Children(a.graph)
 		ui.Dynamic(func() {
 			if n := review.Get(); n != 0 {
@@ -136,6 +143,10 @@ func (a *app) centre() {
 			}
 			if file := conflict.Get(); file != "" {
 				a.conflictView(a.active.Peek(), file)
+				return
+			}
+			if f := files.Get(); f != nil {
+				a.filesView(a.active.Peek(), *f)
 				return
 			}
 			if mode := reflog.Get(); mode != "" {

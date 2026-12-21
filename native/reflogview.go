@@ -37,6 +37,7 @@ type loadable[T any] struct {
 // OpenReflog shows the reflog in place of the graph: its lost commits, or every move.
 func (a *app) openReflog(repo string, mode reflogMode) {
 	a.closeDiff(repo)
+	a.closeFiles(repo)
 	a.closeFileView(repo)
 	m := maps.Clone(a.reflogOpen.Peek())
 	m[repo] = mode

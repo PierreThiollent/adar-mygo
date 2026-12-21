@@ -27,6 +27,7 @@ type loadedDiff struct {
 // openDiff shows a file's diff in the centre of a repository's tab.
 func (a *app) openDiff(repo string, target shared.DiffTarget) {
 	a.closeFileView(repo)
+	a.closeFiles(repo)
 	m := maps.Clone(a.center.Peek())
 	m[repo] = &target
 	a.center.Set(m)

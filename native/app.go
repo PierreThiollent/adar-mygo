@@ -70,6 +70,16 @@ type app struct {
 	store paletteStorage
 	// nativeMenu says the app's menu bar holds the commands, and takes their shortcuts.
 	nativeMenu bool
+	// docs are the files open to edit, by full path; docsRev changes with them.
+	docs    map[string]*editorDoc
+	docsRev *ui.Signal[int]
+	// filesOpen is the file each repository's Files view shows ("" for none yet), while it shows; lastFile the one
+	// it was on when it closed.
+	filesOpen *ui.Signal[map[string]string]
+	lastFile  map[string]string
+	// treeWidth is the width of the Files view's tree, treeHidden hides it.
+	treeWidth  *ui.Signal[float32]
+	treeHidden *ui.Signal[bool]
 	// fileViews are the file histories and blames shown in place of the graph, by repository.
 	fileViews *ui.Signal[map[string]*fileView]
 	// historyWidth is the width of a file history's list of commits, blameWidth that of a blame's gutter.
@@ -227,6 +237,12 @@ func newApp(b *backend.Backend) *app {
 		fileViews:         ui.NewSignalFunc(map[string]*fileView{}, deepEqual[map[string]*fileView]),
 		store:             &fileStorage{},
 		paletteOpen:       ui.NewSignal(false),
+		docs:              map[string]*editorDoc{},
+		docsRev:           ui.NewSignal(0),
+		filesOpen:         ui.NewSignalFunc(map[string]string{}, maps.Equal[map[string]string]),
+		lastFile:          map[string]string{},
+		treeWidth:         ui.NewSignal[float32](250),
+		treeHidden:        ui.NewSignal(false),
 		consoleOpen:       ui.NewSignal(false),
 		leftHidden:        ui.NewSignal(false),
 		rightHidden:       ui.NewSignal(false),

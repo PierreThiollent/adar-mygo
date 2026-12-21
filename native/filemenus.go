@@ -46,7 +46,7 @@ func (a *app) readOnlyFileMenu(repo string, f shared.FileChange, target shared.D
 		{Label: "File history", Icon: "rotate-ccw-clock", OnClick: func() { a.openFileHistory(repo, f.Path) }},
 		{Label: "Blame", Icon: "scan-text", OnClick: func() { a.openBlame(repo, f.Path, blameRevOf(target, f.Status)) }},
 		sep,
-		{Label: "Edit", Icon: "square-pen", OnClick: func() { a.later("Editing files") }},
+		{Label: "Edit", Icon: "square-pen", Disabled: f.Status == shared.FileStatusDeleted, OnClick: func() { a.editFile(repo, f.Path) }},
 		{Label: "Open in your editor", Icon: "external-link", OnClick: func() { a.later("Opening files in your editor") }},
 		{Label: "Show in folder", Icon: "folder-open", OnClick: func() { a.showInFolder(absPath(repo, f.Path)) }},
 		sep,
@@ -79,7 +79,7 @@ func (a *app) wipFileMenu(repo string, kind shared.DiffTargetKind, f shared.File
 		}
 	}
 	items = append(items, sep,
-		menuItem{Label: "Edit", Icon: "square-pen", Disabled: deleted, OnClick: func() { a.later("Editing files") }},
+		menuItem{Label: "Edit", Icon: "square-pen", Disabled: deleted, OnClick: func() { a.editFile(repo, f.Path) }},
 		menuItem{Label: "Open in your editor", Icon: "external-link", Disabled: deleted, OnClick: func() { a.later("Opening files in your editor") }},
 		menuItem{Label: "Show in folder", Icon: "folder-open", OnClick: func() { a.showInFolder(absPath(repo, f.Path)) }},
 		sep,
