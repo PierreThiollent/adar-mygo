@@ -15,6 +15,9 @@ import (
 // pullsStale is how long a repository's pull requests are kept before they are asked for again.
 const pullsStale = time.Minute
 
+// pullsRetry is how long after a failed reading the pull requests are asked for again, unless asked for by the user.
+const pullsRetry = 3 * time.Minute
+
 // pullsBackgroundTicks is how many of the clock's minutes go by between two readings of every open repository's
 // pull requests (Electron's BACKGROUND_MS).
 const pullsBackgroundTicks = 3
@@ -151,7 +154,12 @@ func (a *app) loadPulls(repo string, force bool) {
 		return
 	}
 	prev, had := a.pulls.Peek()[repo]
-	if !force && had && prev.Error == "" && time.Since(prev.At) < pullsStale {
+	// A failed reading is not tried again at once either: a service that said "rate limit" is let be a moment.
+	wait := pullsStale
+	if prev.Error != "" {
+		wait = pullsRetry
+	}
+	if !force && had && time.Since(prev.At) < wait {
 		return
 	}
 	patch := func(f func(*repoPulls)) {

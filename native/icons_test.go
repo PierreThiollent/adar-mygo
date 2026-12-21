@@ -29,3 +29,15 @@ func TestEveryIconUsedIsEmbedded(t *testing.T) {
 		}
 	}
 }
+
+func TestThePalettesIconsAreEmbedded(t *testing.T) {
+	names := []string{"arrow-left-right", "folder-clock", "file-warning", "file-diff", "git-branch", "cloud"}
+	for _, name := range paletteGroupIcons {
+		names = append(names, name)
+	}
+	for _, name := range names {
+		if _, err := iconFiles.Open("resources/icons/" + name + ".svg"); err != nil {
+			t.Errorf("the palette shows the icon %q, which is not in resources/icons", name)
+		}
+	}
+}

@@ -127,12 +127,18 @@ func (a *app) githubConnect(t connectTarget, open *ui.Signal[bool]) {
 	checking := ui.NewSignal(true)
 	conn := ui.NewSignal[*shared.GithubConnection](nil)
 	// Whether gh is signed in is asked only here, while the user chooses how to sign in.
+	// What the backend says is put in the signals back on the window's thread: MyGo refuses a signal set elsewhere.
+	var gh *shared.GithubConnection
 	a.run(func() {
-		c, err := a.b.GithubConnection(shared.GithubConnectionOptions{DetectGh: true, Server: t.Server})
-		if err == nil {
-			conn.Set(&c)
+		if c, err := a.b.GithubConnection(shared.GithubConnectionOptions{DetectGh: true, Server: t.Server}); err == nil {
+			gh = &c
 		}
-	}, func() { checking.Set(false) })
+	}, func() {
+		if gh != nil {
+			conn.Set(gh)
+		}
+		checking.Set(false)
+	})
 	host := func() string {
 		if !enterprise {
 			return "github.com"
@@ -524,15 +530,20 @@ func (a *app) gitlabConnect(t connectTarget, open *ui.Signal[bool]) {
 	found := ui.NewSignal(shared.GitlabConnectionsFound{})
 	canStore := ui.NewSignal(true)
 	// What glab and git's credential helper have for this GitLab is asked only here.
+	var gl *shared.GitlabConnections
 	a.run(func() {
-		c, err := a.b.GitlabConnections(shared.GitlabConnectionsOptions{Detect: server})
-		if err == nil {
-			if c.Found != nil {
-				found.Set(*c.Found)
-			}
-			canStore.Set(c.CanStoreToken)
+		if c, err := a.b.GitlabConnections(shared.GitlabConnectionsOptions{Detect: server}); err == nil {
+			gl = &c
 		}
-	}, func() { checking.Set(false) })
+	}, func() {
+		if gl != nil {
+			if gl.Found != nil {
+				found.Set(*gl.Found)
+			}
+			canStore.Set(gl.CanStoreToken)
+		}
+		checking.Set(false)
+	})
 	host := func() string { return hostOf(addr.Get()) }
 	chosen := func() shared.ServerAuth {
 		switch m := method.Get(); {
