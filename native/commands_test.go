@@ -1,6 +1,10 @@
 package main
 
 import (
+	"fmt"
+	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -56,6 +60,43 @@ func TestCommands(t *testing.T) {
 }
 
 func TestCommandPalette(t *testing.T) {
+	t.Run("finds a file and opens it in Files", func(t *testing.T) {
+		repo := actionRepo(t)
+		if err := os.WriteFile(filepath.Join(repo, "notes.txt"), []byte("Notes"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		a := actionApp(t, repo)
+		tt := ui.NewTester(a.view, 1440, 900)
+		tt.Frame()
+		tt.KeyPress(ui.Cmd, ui.KeyP)
+		tt.Frame()
+		tt.Type("notes.tx")
+		tt.Frame()
+		if !tt.HasText("notes.txt") {
+			t.Fatalf("missing file: %q", tt.Texts())
+		}
+		tt.KeyPress(0, ui.KeyEnter)
+		tt.Frame()
+		if a.filesOpen.Peek()[repo] != "notes.txt" || a.paletteOpen.Peek() {
+			t.Fatal("file not opened")
+		}
+	})
+	t.Run("puts five prefixes before commands unless searching by path", func(t *testing.T) {
+		a := new(app)
+		listing := &shared.FileListing{}
+		for i := range 25 {
+			listing.Files = append(listing.Files, fmt.Sprintf("src/push%d.ts", i))
+		}
+		entries := []paletteEntry{{label: "Push", id: "cmd:push"}, {label: "src/push", id: "cmd:path"}}
+		hits := a.paletteResults(entries, "push", "repo", listing)
+		if len(hits) != 22 || hits[5].item.id != "cmd:push" {
+			t.Fatalf("prefix order: %v", hits)
+		}
+		hits = a.paletteResults(entries, "src/push", "repo", listing)
+		if len(hits) != 21 || hits[20].item.id != "cmd:path" || hits[0].item.detail != "src" {
+			t.Fatalf("path order: %v", hits)
+		}
+	})
 	t.Run("opens with Mod+P, finds a command by its name and runs it", func(t *testing.T) {
 		repo := realTempDir(t)
 		for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"-c", "user.name=A", "-c", "user.email=a@x", "commit", "-q", "--allow-empty", "-m", "first"}, {"branch", "feature"}} {

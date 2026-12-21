@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/PierreThiollent/adar-mygo/native/internal/shared"
 	s "github.com/egoist/mygo/style"
@@ -17,9 +18,11 @@ import (
 
 // Limits of the palette, as Electron's.
 const (
-	paletteMax       = 50
-	paletteRecentKey = "adar.palette.recent"
-	paletteRecentMax = 8
+	paletteMax        = 50
+	paletteMaxFiles   = 20
+	paletteFilesFirst = 5
+	paletteRecentKey  = "adar.palette.recent"
+	paletteRecentMax  = 8
 )
 
 // paletteEntry is something the palette runs.
@@ -176,13 +179,37 @@ func (a *app) paletteEntries() []paletteEntry {
 }
 
 // paletteResults are the entries a query finds, best first; while nothing is typed, those with an idle section.
-func paletteResults(entries []paletteEntry, query string) []fuzzyResult[paletteEntry] {
+func (a *app) paletteResults(entries []paletteEntry, query, repo string, listing *shared.FileListing) []fuzzyResult[paletteEntry] {
 	q := strings.TrimSpace(query)
 	pool := entries
 	if q == "" {
 		pool = slices.DeleteFunc(slices.Clone(entries), func(e paletteEntry) bool { return e.idle == "" })
 	}
-	return fuzzyFilter(pool, q, func(e paletteEntry) string { return e.label }, paletteMax)
+	commands := fuzzyFilter(pool, q, func(e paletteEntry) string { return e.label }, paletteMax)
+	if q == "" || listing == nil || repo == "" {
+		return commands
+	}
+	lower := strings.ToLower(q)
+	var strong, others []fuzzyResult[paletteEntry]
+	for _, file := range findFiles(*listing, q, paletteMaxFiles) {
+		cut := strings.LastIndexByte(file.path, '/') + 1
+		name := file.path[cut:]
+		entry := paletteEntry{id: "file:" + file.path, label: name, group: "File", detail: strings.TrimSuffix(file.path[:cut], "/"), detailIsPath: true, icon: "file-code-2", run: func() { a.editFile(repo, file.path) }}
+		if file.ignored {
+			entry.group = "Ignored file"
+		}
+		hit := fuzzyResult[paletteEntry]{item: entry, fuzzyHit: fuzzyHit{score: file.score, indexes: shiftIndexes(file.indexes, utf8.RuneCountInString(file.path[:cut]))}}
+		if strings.HasPrefix(strings.ToLower(name), lower) {
+			strong = append(strong, hit)
+		} else {
+			others = append(others, hit)
+		}
+	}
+	if strings.ContainsAny(q, "./") {
+		return slices.Concat(strong, others, commands)
+	}
+	n := min(len(strong), paletteFilesFirst)
+	return slices.Concat(strong[:n], commands, strong[n:], others)
 }
 
 // paletteRow is a row of the palette's list: a section's title, or an entry.
@@ -221,9 +248,26 @@ func (a *app) palette() {
 		backdrop.Style(s.Justify(s.Start), s.Align(s.Center), s.PaddingTop(80))
 		panel.Label("Command palette").Style(s.Width(620), s.MaxHeight(560), s.Direction(s.Vertical), s.Overflow(s.Clip), s.Background(tk.Bg2), s.BorderWidth(1), s.BorderColor(tk.BorderStrong), s.Radius(12), s.Shadow(s.BoxShadow{Y: 12, Blur: 40, Color: s.RGBA(0, 0, 0, 0.45)}))
 		entries := ui.Untrack(a.paletteEntries)
+		repo := a.active.Peek()
+		listing := ui.NewSignal(a.paletteFiles[repo])
+		if repo != "" {
+			if a.paletteFiles == nil {
+				a.paletteFiles = make(map[string]*shared.FileListing)
+			}
+			a.paletteLoad++
+			load := a.paletteLoad
+			var files shared.FileListing
+			var err error
+			a.run(func() { files, err = a.b.ListFiles(repo) }, func() {
+				if err == nil && load == a.paletteLoad {
+					a.paletteFiles[repo] = &files
+					listing.Set(&files)
+				}
+			})
+		}
 		query := ui.NewSignal("")
 		active := ui.NewSignal(0)
-		results := ui.NewMemoFunc(func() []fuzzyResult[paletteEntry] { return paletteResults(entries, query.Get()) }, func(x, y []fuzzyResult[paletteEntry]) bool { return false })
+		results := ui.NewMemoFunc(func() []fuzzyResult[paletteEntry] { return a.paletteResults(entries, query.Get(), repo, listing.Get()) }, func(x, y []fuzzyResult[paletteEntry]) bool { return false })
 		ui.Watch(query.Get, func(string, string) { active.Set(0) })
 		runEntry := func(i int) {
 			list := results.Peek()

@@ -62,6 +62,8 @@ type app struct {
 	newWorktreeFor *ui.Signal[*newWorktreeRequest]
 	// paletteOpen shows the command palette, consoleOpen the Git console.
 	paletteOpen, consoleOpen *ui.Signal[bool]
+	paletteFiles             map[string]*shared.FileListing
+	paletteLoad              uint64
 	// leftHidden and rightHidden hide the left and right panels.
 	leftHidden, rightHidden *ui.Signal[bool]
 	// console is the Git console's lines, made on first use.
