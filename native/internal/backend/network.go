@@ -27,7 +27,9 @@ var (
 // on, but with the askpass helper, which asks the window; it reports git's progress as events of opID (when set).
 // A command whose credential prompt the user dismissed fails with CodeCancelled, even with opts.AllowFailure.
 func (b *Backend) gitNetwork(repo string, args []string, opID string, opts gitrun.RunOptions) (gitrun.Result, error) {
-	opts.Timeout = -1
+	if opts.Timeout == 0 {
+		opts.Timeout = -1
+	}
 	env := map[string]string{"GIT_TERMINAL_PROMPT": "0"}
 	for k, v := range b.askpassEnv {
 		env[k] = v

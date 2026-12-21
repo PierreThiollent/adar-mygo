@@ -454,6 +454,9 @@ func (b *Backend) continueSequencer(repo, cmd, message string) (shared.Operation
 // ContinueOperation goes on with the operation in progress once its conflicts are resolved; message replaces the
 // message of the commit it makes.
 func (b *Backend) ContinueOperation(repo string, opts shared.ContinueOptions) (shared.OperationResult, error) {
+	if _, err := b.assertRepo(repo); err != nil {
+		return shared.OperationResult{}, err
+	}
 	message := ""
 	if strings.TrimSpace(opts.Message) != "" {
 		message = opts.Message
@@ -505,6 +508,9 @@ func (b *Backend) ContinueOperation(repo string, opts shared.ContinueOptions) (s
 
 // AbortOperation puts the repository back as it was before the operation in progress.
 func (b *Backend) AbortOperation(repo string) error {
+	if _, err := b.assertRepo(repo); err != nil {
+		return err
+	}
 	return exclusive(repo, func() error {
 		var args []string
 		switch state := b.repoState(repo); state {
@@ -531,6 +537,9 @@ func (b *Backend) AbortOperation(repo string) error {
 
 // SkipOperation drops the commit a rebase, cherry-pick, revert or patch application stopped at, and goes on.
 func (b *Backend) SkipOperation(repo string) (shared.OperationResult, error) {
+	if _, err := b.assertRepo(repo); err != nil {
+		return shared.OperationResult{}, err
+	}
 	var out shared.OperationResult
 	err := exclusive(repo, func() error {
 		state := b.repoState(repo)

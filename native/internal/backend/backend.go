@@ -274,8 +274,3 @@ func (b *Backend) TerminalImage(path string) (*shared.TerminalImage, error) {
 func (b *Backend) TerminalOpenFile(path string) error {
 	return errNotPorted
 }
-
-func (b *Backend) RunGit(repo string, args []string) (shared.GitCommandResult, error) {
-	var r0 shared.GitCommandResult
-	return r0, errNotPorted
-}
