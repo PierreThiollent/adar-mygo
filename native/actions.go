@@ -5,6 +5,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -283,7 +284,16 @@ func (a *app) DeleteBranch(repo string, ref shared.Ref) {
 	}
 	remove := func() {
 		var err error
-		a.run(func() { err = a.b.DeleteBranch(repo, ref.Name, shared.ForceOptions{}) }, func() {
+		var own int
+		var countErr error
+		a.run(func() {
+			err = a.b.DeleteBranch(repo, ref.Name, shared.ForceOptions{})
+			if err != nil && strings.Contains(strings.ToLower(shared.DescribeError(err)+errorDetail(err)), "not fully merged") {
+				own, countErr = a.b.BranchOwnCommits(repo, ref.Name)
+			} else if err != nil {
+				countErr = err
+			}
+		}, func() {
 			if err == nil {
 				a.toastSuccess("Deleted branch " + ref.Name)
 				a.loadRefs(repo)
@@ -294,10 +304,33 @@ func (a *app) DeleteBranch(repo string, ref shared.Ref) {
 				a.toastError(err)
 				return
 			}
-			a.confirmAction(ref.Name+" is not fully merged", "Deleting it may lose commits that are not on any other branch. Delete anyway?", "Force delete", true, func() {
-				a.actRecorded(repo, "Deleted branch "+ref.Name, func() error { return a.b.DeleteBranch(repo, ref.Name, shared.ForceOptions{Force: true}) },
-					"Delete branch "+ref.Name, a.restoreBranch(repo, ref), func() error { return a.b.DeleteBranch(repo, ref.Name, shared.ForceOptions{Force: true}) })
-			})
+			b := shared.LocalCleanupBranch{}
+			b.Name, b.SHA = ref.Name, ref.SHA
+			if ref.Upstream != "" {
+				b.Upstream = &ref.Upstream
+			}
+			pr := mergedPullOf(a.pulls.Peek()[repo].Data, b)
+			force := func() {
+				a.run(func() { err = a.b.DeleteBranch(repo, ref.Name, shared.ForceOptions{Force: true}) }, func() {
+					if err != nil {
+						a.toastError(err)
+						return
+					}
+					detail := ""
+					if pr != nil {
+						detail = "Its " + pullNoun(pr.Provider, false) + " " + pullRef(*pr) + " was merged"
+					}
+					a.notify(toastSuccess, "Deleted branch "+ref.Name, toastOpts{detail: detail})
+					a.loadRefs(repo)
+					a.recordDelete(repo, ref)
+				})
+			}
+			if pr != nil || countErr == nil && own == 0 {
+				force()
+				return
+			}
+			msg := branchLossMessage(own, countErr != nil)
+			a.confirmAction(ref.Name+" is not fully merged", msg, "Force delete", true, force)
 		})
 	}
 	if !ref.IsHead {
@@ -326,10 +359,23 @@ func (a *app) DeleteBranch(repo string, ref shared.Ref) {
 				a.toastError(err)
 				return
 			}
+			a.refresh(repo)
 			remove()
 		})
 	}
 	a.ask(q)
+}
+
+func branchLossMessage(own int, unknown bool) string {
+	msg := "Deleting it may lose commits that are not on any other branch. Delete anyway?"
+	if !unknown {
+		verb, obj := "are", "them"
+		if own == 1 {
+			verb, obj = "is", "it"
+		}
+		msg = fmt.Sprintf("It has %d commit%s that %s in no other branch, here or on a remote. After deleting, only Undo brings %s back. Delete anyway?", own, plural(own), verb, obj)
+	}
+	return msg
 }
 
 // actRecorded runs a change as act does, and records label's undo and redo once it went through.

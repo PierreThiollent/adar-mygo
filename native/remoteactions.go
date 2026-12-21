@@ -174,6 +174,7 @@ func (a *app) Push(repo, branch string) {
 	a.push(repo, branch, opts, ref.Upstream)
 }
 
+var pushRejectedRe = regexp.MustCompile(`(?i)rejected|non-fast-forward|fetch first|stale info`)
 var leaseRefusedRe = regexp.MustCompile(`(?i)force push refused|stale info|remote ref updated since checkout`)
 
 // push runs a push, offering to overwrite what someone else pushed when the lease refuses.
@@ -186,7 +187,9 @@ func (a *app) push(repo, branch string, opts shared.PushOptions, dest string) {
 		switch {
 		case err == nil:
 			msg := "Pushed " + branch + " to " + dest
-			if a.shouldOfferPullRequest(repo, branch) {
+			if opts.Force == shared.ForcePushWithLease || opts.Force == shared.ForcePushForce {
+				a.toastSuccess("Force pushed " + branch)
+			} else if a.shouldOfferPullRequest(repo, branch) {
 				noun := "pull request"
 				if d := a.pulls.Peek()[repo].Data; d != nil {
 					noun = pullNoun(d.Provider, false)
@@ -196,6 +199,11 @@ func (a *app) push(repo, branch string, opts shared.PushOptions, dest string) {
 				a.toastSuccess(msg)
 			}
 			a.loadPulls(repo, true)
+		case opts.Force == "" && pushRejectedRe.MatchString(shared.DescribeError(err)+errorDetail(err)):
+			a.confirmAction("Push rejected", dest+" has commits that "+branch+" does not have. Force pushing replaces "+dest+" with your local "+branch+" and removes them from the remote for everyone.", "Force push", true, func() {
+				opts.Force = shared.ForcePushWithLease
+				a.push(repo, branch, opts, dest)
+			})
 		case opts.Force == shared.ForcePushWithLease && leaseRefusedRe.MatchString(shared.DescribeError(err)+errorDetail(err)):
 			a.confirmAction("Someone else pushed to this branch", "The remote has commits that your local "+branch+" never contained. Overwriting removes them from the remote for everyone. Pull and review them first unless you are sure.", "Overwrite remote commits", true, func() {
 				opts.Force = shared.ForcePushForce

@@ -672,5 +672,8 @@ func (a *app) forcePush(repo, branch string) {
 			upstream = b.Upstream
 		}
 	}
-	a.push(repo, branch, shared.PushOptions{Branch: branch, Force: shared.ForcePushWithLease}, cmpOr(upstream, branch))
+	dest := cmpOr(upstream, branch)
+	a.confirmAction("Force push "+branch+"?", "Force pushing replaces "+dest+" with your local "+branch+" and may remove commits from the remote for everyone.", "Force push", true, func() {
+		a.push(repo, branch, shared.PushOptions{Branch: branch, Force: shared.ForcePushWithLease}, dest)
+	})
 }
