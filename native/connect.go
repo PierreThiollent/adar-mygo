@@ -82,6 +82,8 @@ func (a *app) connectDialog() {
 		switch t.Provider {
 		case shared.HostingProviderGithub:
 			a.githubConnect(*t, open)
+		case shared.HostingProviderGitlab:
+			a.gitlabConnect(*t, open)
 		default:
 			a.tokenConnect(*t, open)
 		}
@@ -478,5 +480,141 @@ func connectPrivacyNote(text string) {
 	ui.Row().Style(connectPrivacy).Children(func() {
 		ui.Icon(icon("shield-check")).Style(s.Width(15), s.Height(15), s.NoShrink(true), s.TextColor(tk.Accent))
 		ui.Text(text).Style(s.Grow(1), s.MinWidth(0), s.LineHeight(1.4))
+	})
+}
+
+// connectChoice is a way of signing in the dialog offers: chosen while on says so, greyed while it is not available.
+func connectChoice(on, available func() bool, iconName, title string, desc func() string, found func() bool, choose func()) {
+	ui.ButtonBase().Label(title).Disabled(func() bool { return !available() }).
+		Style(s.Dynamic(func() s.Attr {
+			if on() {
+				return connectOptionOn
+			}
+			return connectOption
+		}), s.Disabled(s.Opacity(0.55))).
+		OnClick(choose).Children(func() {
+		ui.Icon(icon(iconName)).Style(s.Width(15), s.Height(15), s.NoShrink(true), s.MarginTop(2))
+		ui.Column().Style(s.Gap(3), s.Grow(1), s.MinWidth(0)).Children(func() {
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				ui.Text(title).Style(s.FontWeight(s.Semibold))
+				if found != nil {
+					ui.Show(found, func() {
+						ui.Text("Found on this computer").Style(s.FontSize(fsXS), s.Padding(1, 6), s.Radius(999), s.Background(tk.AccentSoft), s.TextColor(tk.Accent))
+					})
+				}
+			})
+			ui.Text(desc).Style(connectDesc)
+		})
+	})
+}
+
+// gitlabConnect is the GitLab part of the dialog: glab's sign-in or the token git keeps when they are there (nothing
+// typed), else a personal access token.
+func (a *app) gitlabConnect(t connectTarget, open *ui.Signal[bool]) {
+	server := t.Server
+	if server == "" {
+		server = shared.GitlabCom
+	}
+	com := server == shared.GitlabCom
+	addr := ui.NewSignal(server)
+	token := ui.NewSignal("")
+	method := ui.NewSignal[shared.ServerAuth]("")
+	busy, checking := ui.NewSignal(false), ui.NewSignal(true)
+	errText := ui.NewSignal("")
+	found := ui.NewSignal(shared.GitlabConnectionsFound{})
+	canStore := ui.NewSignal(true)
+	// What glab and git's credential helper have for this GitLab is asked only here.
+	a.run(func() {
+		c, err := a.b.GitlabConnections(shared.GitlabConnectionsOptions{Detect: server})
+		if err == nil {
+			if c.Found != nil {
+				found.Set(*c.Found)
+			}
+			canStore.Set(c.CanStoreToken)
+		}
+	}, func() { checking.Set(false) })
+	host := func() string { return hostOf(addr.Get()) }
+	chosen := func() shared.ServerAuth {
+		switch m := method.Get(); {
+		case m != "":
+			return m
+		case checking.Get():
+			return ""
+		case found.Get().Glab:
+			return shared.ServerAuthGlab
+		case found.Get().Git:
+			return shared.ServerAuthGit
+		case canStore.Get():
+			return shared.ServerAuthToken
+		}
+		return ""
+	}
+	ready := func() bool {
+		m := chosen()
+		return host() != "" && m != "" && (m != shared.ServerAuthToken || strings.TrimSpace(token.Get()) != "" && canStore.Get())
+	}
+	turnOn := func() {
+		if !ui.Untrack(ready) || busy.Peek() {
+			return
+		}
+		busy.Set(true)
+		errText.Set("")
+		opts := shared.GitlabConnect{URL: strings.TrimRight(strings.TrimSpace(addr.Peek()), "/"), Method: ui.Untrack(chosen), RemoteHost: t.RemoteHost}
+		if opts.Method == shared.ServerAuthToken {
+			opts.Token = strings.TrimSpace(token.Peek())
+		}
+		var err error
+		a.run(func() { _, err = a.b.ConnectGitlab(opts) }, func() {
+			busy.Set(false)
+			if err != nil {
+				errText.Set(shared.DescribeError(err))
+				return
+			}
+			a.connected(t, open, true)
+		})
+	}
+	lead := "your repositories"
+	if name := a.repoLabel(shared.HostingProviderGitlab); name != "" {
+		lead = name
+	}
+	where := "GitLab"
+	if !com {
+		where = "your GitLab"
+	}
+	ui.Text("Adar shows the merge requests of "+lead+" on "+where+" on their branches, and creates, checks out and merges them for you. It asks GitLab with your own sign-in.").Style(s.TextColor(tk.Text1), s.LineHeight(1.45))
+	if !com {
+		connectField("GitLab address", addr, false, "From the remote. Change it if GitLab's web address is a different one.", turnOn)
+	}
+	ui.Text("SIGN IN WITH").Style(detLabel)
+	is := func(m shared.ServerAuth) func() bool { return func() bool { return chosen() == m } }
+	connectChoice(is(shared.ServerAuthGlab), func() bool { return found.Get().Glab }, "square-terminal", "GitLab CLI", func() string {
+		switch {
+		case checking.Get():
+			return "Looking for the GitLab CLI…"
+		case found.Get().Glab:
+			return "Signed in to " + host() + ". Adar asks glab for the token each time and keeps no copy."
+		case com:
+			return "Not signed in to gitlab.com. Run glab auth login, then open this again."
+		}
+		return "Not signed in to " + host() + ". Run glab auth login --hostname " + host() + ", then open this again."
+	}, func() bool { return found.Get().Glab }, func() { method.Set(shared.ServerAuthGlab) })
+	connectChoice(is(shared.ServerAuthGit), func() bool { return found.Get().Git }, "key-round", "The token git uses", func() string {
+		if found.Get().Git {
+			return "Git's credential helper keeps a token for " + host() + ". Adar asks it each time and keeps no copy."
+		}
+		return "Git's credential helper has no token for " + host() + "."
+	}, func() bool { return found.Get().Git }, func() { method.Set(shared.ServerAuthGit) })
+	connectChoice(is(shared.ServerAuthToken), canStore.Get, "key-round", "Personal access token", func() string {
+		if !canStore.Get() {
+			return "This computer offers no protected storage for a token."
+		}
+		return "A token with the api scope (User settings → Access tokens). Kept encrypted on this computer."
+	}, nil, func() { method.Set(shared.ServerAuthToken) })
+	ui.Show(func() bool { return chosen() == shared.ServerAuthToken }, func() { connectSecret("Token", token, turnOn) })
+	ui.Show(func() bool { return errText.Get() != "" }, func() { ui.Text(errText.Get).Style(connectError) })
+	connectPrivacyNote("Adar only talks to " + ui.Untrack(host) + ", only for its repositories, and only while this is on. Turn it off in Settings → Integrations.")
+	ui.Row().Style(s.Gap(8), s.Justify(s.End), s.Width(s.Fill)).Children(func() {
+		ui.Button("Not now").OnClick(func() { open.Set(false) })
+		ui.PrimaryButton("Turn on").Disabled(func() bool { return busy.Get() || !ready() }).OnClick(turnOn)
 	})
 }

@@ -36,6 +36,7 @@ func (a *app) toolbar() {
 				Children(func() { a.picker("REPOSITORY", func() string { t, _ := a.activeTab(); return t.Info.Name }, false) })
 			ui.Text("/").Style(s.FontSize(16), s.TextColor(tk.Text3))
 			a.branchPicker()
+			a.toolbarPullChip()
 		})
 		ui.Row().Style(s.NoShrink(true), s.Align(s.Center), s.Gap(2)).Children(func() {
 			active := func() string { t, _ := a.activeTab(); return t.Path }
@@ -395,4 +396,54 @@ func (a *app) branchRow(r branchPickerRow, choose func(branchPickerRow)) {
 			}
 		}
 	})
+}
+
+// toolbarPullChip is the checked-out branch's pull request, next to the branch picker.
+func (a *app) toolbarPullChip() {
+	find := func() *shared.PullRequest {
+		t, ok := a.activeTab()
+		if !ok {
+			return nil
+		}
+		refs := a.refs.Get()[t.Path]
+		cur := currentBranch(&refs)
+		if cur == nil {
+			return nil
+		}
+		index, _ := a.pullIndexFor(t.Path)
+		return pullForRef(index, *cur)
+	}
+	ui.DynamicOn(func() pullChipKey {
+		if pr := find(); pr != nil {
+			return pullChipKey{pr.Number, pr.State, pr.Checks, pr.Title}
+		}
+		return pullChipKey{}
+	}, func(k pullChipKey) {
+		if k.Number == 0 {
+			return
+		}
+		pr := ui.Untrack(find)
+		if pr == nil {
+			return
+		}
+		t, _ := ui.Untrack(func() openTab { t, _ := a.activeTab(); return t }), false
+		ui.Row().Style(s.Height(24), s.MarginLeft(2), s.Align(s.Center)).Children(func() {
+			pullChip(*pr, true, func() { a.selectPull(t.Path, pr.Number) })
+		})
+	})
+}
+
+// shouldOfferPullRequest reports whether pushing branch should offer to create a pull request: they are on and
+// none is open for it yet.
+func (a *app) shouldOfferPullRequest(repo, branch string) bool {
+	if !ui.Untrack(func() bool { return a.pullsOnFor(repo) }) {
+		return false
+	}
+	data := a.pulls.Peek()[repo].Data
+	if data == nil || branch == data.DefaultBranch {
+		return false
+	}
+	refs := a.refs.Peek()[repo]
+	pr, ok := indexPulls(data, &refs).byLocal[branch]
+	return !ok || pr.State != shared.PullStateOpen && pr.State != shared.PullStateDraft
 }

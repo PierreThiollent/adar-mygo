@@ -35,7 +35,24 @@ func TestConnectDialog(t *testing.T) {
 		a.connectFor.Set(&connectTarget{Provider: shared.HostingProviderGitlab, Server: "https://gitlab.example.com"})
 		frames(tt, 3)
 		shot(t, tt, "connect-gitlab")
-		for _, want := range []string{"GitLab address", "Personal access token", "Turn on"} {
+		for _, want := range []string{"GitLab address", "GitLab CLI", "The token git uses", "Personal access token", "Turn on"} {
+			if !tt.HasExactText(want) {
+				t.Errorf("no %q in %q", want, tt.Texts())
+			}
+		}
+	})
+	t.Run("lists the services in Settings → Integrations", func(t *testing.T) {
+		a, _ := newTestApp(t, nil)
+		tt := ui.NewTester(a.view, 1440, 900)
+		frames(tt, 2)
+		a.settingsOpen.Set(true)
+		frames(tt, 2)
+		if err := tt.Click("Integrations"); err != nil {
+			t.Fatal(err)
+		}
+		frames(tt, 3)
+		shot(t, tt, "integrations")
+		for _, want := range []string{"PULL REQUESTS", "GitHub", "GitLab", "Bitbucket Cloud"} {
 			if !tt.HasExactText(want) {
 				t.Errorf("no %q in %q", want, tt.Texts())
 			}

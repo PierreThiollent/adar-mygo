@@ -185,7 +185,17 @@ func (a *app) push(repo, branch string, opts shared.PushOptions, dest string) {
 		a.loadRefs(repo)
 		switch {
 		case err == nil:
-			a.toastSuccess("Pushed " + branch + " to " + dest)
+			msg := "Pushed " + branch + " to " + dest
+			if a.shouldOfferPullRequest(repo, branch) {
+				noun := "pull request"
+				if d := a.pulls.Peek()[repo].Data; d != nil {
+					noun = pullNoun(d.Provider, false)
+				}
+				a.notify(toastSuccess, msg, toastOpts{action: "Create " + noun, onAction: func() { a.StartPullRequest(repo, branch, "") }})
+			} else {
+				a.toastSuccess(msg)
+			}
+			a.loadPulls(repo, true)
 		case opts.Force == shared.ForcePushWithLease && leaseRefusedRe.MatchString(shared.DescribeError(err)+errorDetail(err)):
 			a.confirmAction("Someone else pushed to this branch", "The remote has commits that your local "+branch+" never contained. Overwriting removes them from the remote for everyone. Pull and review them first unless you are sure.", "Overwrite remote commits", true, func() {
 				opts.Force = shared.ForcePushForce

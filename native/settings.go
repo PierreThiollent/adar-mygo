@@ -23,7 +23,7 @@ var settingsSections = []settingsSection{
 	{"graph", "Graph", "git-graph", 2},
 	{"diff", "Diff", "file-diff", 3},
 	{"terminal", "Terminal", "square-terminal", 8},
-	{"integrations", "Integrations", "plug", 10},
+	{"integrations", "Integrations", "plug", 0},
 	{"git", "Git", "git-branch", 4},
 }
 
@@ -100,7 +100,14 @@ func (a *app) settingsDialog(open *ui.Signal[bool]) {
 								return
 							}
 						}
-						ui.Untrack(func() struct{} { a.generalSettings(); return struct{}{} })
+						ui.Untrack(func() struct{} {
+							if id == "integrations" {
+								a.integrationSettings(open)
+							} else {
+								a.generalSettings()
+							}
+							return struct{}{}
+						})
 					})
 				})
 			})
