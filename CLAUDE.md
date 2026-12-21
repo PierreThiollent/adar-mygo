@@ -68,7 +68,7 @@ Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
 - [ ] 7. Palette, console git, commandes, menus natifs, raccourcis
 - [ ] 8. Terminaux (plugin `terminal`), agents et activité, rappels
 - [ ] 9. Éditeur de fichiers, brouillons, aperçu Markdown
-- [ ] 10. Pull requests (GitHub, GitLab, Bitbucket Cloud/DC, Azure DevOps), revue, inbox — en cours : fait :
+- [x] 10. Pull requests (GitHub, GitLab, Bitbucket Cloud/DC, Azure DevOps), revue, inbox :
   `internal/hosting` complet (Pi) et servi par le backend (jetons dans les Secrets de MyGo), état des pull requests
   (`pullstore.go` : connexions, lecture à l'affichage, après un fetch, toutes les 3 minutes), pastille d'une branche
   dans le graphe (`pullchip.go`), panneau d'une pull request (`pullpanel.go` : état, checks, revue, conflits,
@@ -80,7 +80,7 @@ Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
   request) ; inbox (`inboxview.go`, bouton Reviews), vue de revue (`reviewview.go` : fichiers avec Viewed,
   depuis la dernière revue, diff avec fils de commentaires et réponses, commentaires gardés pour la revue ou
   envoyés tout de suite, conversation, commits ; panneau de la revue : verdict, résumé, relecteurs, checks) ;
-  reste : worktree d'une pull request et revue du travail d'un agent (avec les fonctionnalités 6 et 8), portée « ce
+  viennent plus tard : worktree d'une pull request et revue du travail d'un agent (avec les fonctionnalités 6 et 8), portée « ce
   groupe » de l'inbox (avec les groupes d'onglets), raccourcis V/N/P de la revue, suggestions de code
 - [ ] 11. Barre de menus, notifications, commande `adar`, associations de fichiers, mises à jour, WSL
 
