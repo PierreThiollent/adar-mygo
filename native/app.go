@@ -66,6 +66,10 @@ type app struct {
 	paletteLoad              uint64
 	// leftHidden and rightHidden hide the left and right panels.
 	leftHidden, rightHidden *ui.Signal[bool]
+	// terms are the terminals' tabs and panes, by owner; termRev changes with them; termObjs the terminals drawn.
+	terms    *terminalSplits
+	termRev  *ui.Signal[int]
+	termObjs map[string]*termEntry
 	// console is the Git console's lines, made on first use.
 	console *gitConsole
 	// store keeps the palette's recent commands and the console's history.
@@ -244,6 +248,8 @@ func newApp(b *backend.Backend) *app {
 		fileViews:         ui.NewSignalFunc(map[string]*fileView{}, deepEqual[map[string]*fileView]),
 		store:             &fileStorage{},
 		paletteOpen:       ui.NewSignal(false),
+		termRev:           ui.NewSignal(0),
+		termObjs:          map[string]*termEntry{},
 		fileDrafts:        editorDrafts{backend: b, repos: map[string][]shared.DraftInfo{}, pending: map[string]*draftLoad{}, tidied: map[string]bool{}},
 		docs:              map[string]*editorDoc{},
 		docsRev:           ui.NewSignal(0),
@@ -273,6 +279,7 @@ func newApp(b *backend.Backend) *app {
 		loadingMore:       map[string]bool{},
 		untrusted:         ui.NewSignal[*untrustedRepo](nil),
 		run:               func(work func(), done func()) { work(); done() },
+		terms:             &terminalSplits{backend: b, infos: map[string]shared.TerminalInfo{}, workspaces: map[string]terminalWorkspace{}, choices: map[string]terminalChoice{}},
 	}
 }
 
@@ -533,6 +540,8 @@ func (a *app) onEvent(ev shared.AdarEvent) {
 		a.ops.Set(a.ops.Peek().with(ev))
 	case shared.EventCredentialRequest:
 		a.onCredentialRequest(ev)
+	default:
+		a.onTerminalEvent(ev)
 	}
 }
 

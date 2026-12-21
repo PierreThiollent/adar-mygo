@@ -57,6 +57,10 @@ func (a *app) commands() []command {
 		t, ok := a.activeTab()
 		return ok && t.Info.State != "" && t.Info.State != shared.RepoOperationStateNone
 	}
+	terminalShowing := func() bool {
+		r := a.active.Get()
+		return r != "" && a.terminalView(r) != shared.TerminalViewModeGraph && activeTermTab(a.terms.workspaces[r]) != nil
+	}
 	hosting := func() bool {
 		t, ok := a.activeTab()
 		if !ok {
@@ -115,6 +119,19 @@ func (a *app) commands() []command {
 			a.loadStatus(r)
 		})},
 		{id: "show-files", label: "Edit Files", group: groupView, shortcut: "Mod+Shift+E", when: hasRepo, run: withRepo(a.toggleFiles)},
+		{id: "toggle-terminal", label: "Switch Between Graph and Terminal", group: groupView, shortcut: "Mod+E", when: hasRepo, run: withRepo(a.toggleTerminal)},
+		{id: "view-graph", label: "Show the Graph Only", group: groupView, when: hasRepo, run: withRepo(func(r string) { a.setTerminalView(r, shared.TerminalViewModeGraph) })},
+		{id: "view-both", label: "Show the Graph and the Terminal", group: groupView, when: hasRepo, run: withRepo(func(r string) { a.setTerminalView(r, shared.TerminalViewModeBoth) })},
+		{id: "view-terminal", label: "Show the Terminal Only", group: groupView, when: hasRepo, run: withRepo(func(r string) { a.setTerminalView(r, shared.TerminalViewModeTerminal) })},
+		{id: "terminal-new", label: "New Terminal", group: groupTerminal, shortcut: termSpec("T", false), when: hasRepo, run: withRepo(func(r string) { a.newTerminal(r, shared.ShellLauncher) })},
+		{id: "terminal-split-right", label: "Split Terminal Right", group: groupTerminal, shortcut: termSpec("D", false), when: terminalShowing, run: withRepo(func(r string) { a.splitTerminal(r, r, paneAxisRow) })},
+		{id: "terminal-split-down", label: "Split Terminal Down", group: groupTerminal, shortcut: termSplitDown(), when: terminalShowing, run: withRepo(func(r string) { a.splitTerminal(r, r, paneAxisColumn) })},
+		{id: "terminal-zoom", label: "Zoom Terminal Pane", group: groupTerminal, shortcut: termSpec("Enter", true), when: terminalShowing, run: withRepo(a.toggleTermZoom)},
+		{id: "terminal-close", label: "Close Terminal Pane", group: groupTerminal, when: terminalShowing, run: withRepo(func(r string) {
+			if id := a.terms.currentTerminal(r); id != "" {
+				a.closeTerminal(id)
+			}
+		})},
 		{id: "show-graph", label: "Show Graph", group: groupView, when: hasRepo, run: withRepo(a.showGraph)},
 		{id: "toggle-left-panel", label: "Toggle Left Panel", group: groupView, shortcut: "Mod+J", run: func() { a.leftHidden.Set(!a.leftHidden.Peek()) }},
 		{id: "toggle-right-panel", label: "Toggle Right Panel", group: groupView, shortcut: "Mod+K", run: func() { a.rightHidden.Set(!a.rightHidden.Peek()) }},
@@ -261,4 +278,24 @@ func (a *app) withShortcut(text, id string) string {
 		return text + " (" + shortcutLabel(c.shortcut) + ")"
 	}
 	return text
+}
+
+// termSpec is a terminal command's shortcut: Mod on macOS, as other terminals have it; Ctrl+Shift elsewhere, where Ctrl
+// is the shell's.
+func termSpec(key string, shift bool) string {
+	if runtime.GOOS == "darwin" {
+		if shift {
+			return "Mod+Shift+" + key
+		}
+		return "Mod+" + key
+	}
+	return "Ctrl+Shift+" + key
+}
+
+// termSplitDown is Split Down's shortcut: macOS only, Ctrl+Shift+D being Split Right elsewhere.
+func termSplitDown() string {
+	if runtime.GOOS == "darwin" {
+		return "Mod+Shift+D"
+	}
+	return ""
 }

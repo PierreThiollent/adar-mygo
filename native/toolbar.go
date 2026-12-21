@@ -161,7 +161,7 @@ func (a *app) toolbar() {
 			ui.ButtonBase().Style(toolIcon).Label("Search commits").Tooltip(a.withShortcut("Find commit", "search-commits")).OnClick(func() { a.runCommand("search-commits") }).Children(func() {
 				ui.Icon(icon("search")).Style(s.Width(17), s.Height(17))
 			})
-			toolTool("square-terminal", "Terminal")
+			a.viewSwitch(a.active.Get)
 			ui.ButtonBase().Style(toolIcon, s.Dynamic(func() s.Attr {
 				if a.consoleOpen.Get() {
 					return s.Of(s.Background(tk.AccentSoft), s.TextColor(tk.Accent))
@@ -533,4 +533,49 @@ func (a *app) shouldOfferPullRequest(repo, branch string) bool {
 	refs := a.refs.Peek()[repo]
 	pr, ok := indexPulls(data, &refs).byLocal[branch]
 	return !ok || pr.State != shared.PullStateOpen && pr.State != shared.PullStateDraft
+}
+
+// viewSwitch is what the tab shows: the graph, the graph with the terminal under it, or the terminal alone.
+func (a *app) viewSwitch(repo func() string) {
+	ui.Row().Style(s.Align(s.Center), s.Height(28), s.Padding(2), s.Gap(2), s.Radius(radius), s.Background(tk.Bg2), s.BorderWidth(1), s.BorderColor(tk.Border), s.MarginEnd(6)).Label("What this tab shows").Children(func() {
+		seg := func(to shared.TerminalViewMode, label, name string, title func() string, extra func()) {
+			ui.ButtonBase().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(5), s.Height(22), s.Padding(0, 8), s.Radius(5), s.FontSize(fsSM), s.Cursor(s.CursorPointer), s.Dynamic(func() s.Attr {
+				if a.terminalView(repo()) == to {
+					return s.Of(s.Background(tk.Bg4), s.TextColor(tk.Text0))
+				}
+				return s.Of(s.TextColor(tk.Text2), s.Hover(s.TextColor(tk.Text0)))
+			})).Label(label).Tooltip(title).OnClick(func() { a.setTerminalView(repo(), to) }).Children(func() {
+				ui.Icon(icon(name)).Style(s.Width(14), s.Height(14))
+				ui.Text(label)
+				if extra != nil {
+					extra()
+				}
+			})
+		}
+		seg(shared.TerminalViewModeGraph, "Graph", "git-graph", func() string { return "The commit graph" }, nil)
+		seg(shared.TerminalViewModeBoth, "Both", "panel-bottom", func() string { return "The graph, with the terminal under it" }, nil)
+		seg(shared.TerminalViewModeTerminal, "Terminal", "square-terminal", func() string {
+			a.termRev.Get()
+			n := ownerCount(a.terms.infos, repo())
+			running := "A terminal in this repository"
+			if n > 0 {
+				running = pluralize(n, "terminal", "terminals") + " running"
+			}
+			return a.withShortcut(running, "toggle-terminal")
+		}, func() {
+			// While the terminal is out of sight, what runs there shows here.
+			ui.Dynamic(func() {
+				a.termRev.Get()
+				r := repo()
+				n := ownerCount(a.terms.infos, r)
+				if a.terminalView(r) != shared.TerminalViewModeGraph || n == 0 {
+					return
+				}
+				if st := ownerState(a.terms.infos, r); st != nil {
+					stateDot(*st)
+				}
+				ui.Text(strconv.Itoa(n)).Style(s.Font(fontMono), s.FontSize(fsXS), s.TextColor(tk.Text2))
+			})
+		})
+	})
 }

@@ -125,7 +125,9 @@ func TestWindow(t *testing.T) {
 			t.Error("the tab bar does not move the window")
 		}
 		push, _ := tt.Find("Push")
-		if !tt.DragRegionAt(ui.Point{X: 1100, Y: push.Y + push.H/2}) {
+		// The empty room between the Files button and the view switch.
+		files, _ := tt.Find("Files")
+		if !tt.DragRegionAt(ui.Point{X: files.X + files.W + 40, Y: push.Y + push.H/2}) {
 			t.Error("the toolbar does not move the window")
 		}
 		if tt.DragRegionAt(ui.Point{X: push.X + push.W/2, Y: push.Y + push.H/2}) || tt.DragRegionAt(ui.Point{X: plus.X + plus.W/2, Y: plus.Y + plus.H/2}) {

@@ -19,7 +19,6 @@ func (a *app) shortcuts() {
 	c := ui.Current()
 	ui.Effect(func() { c.SetZoom(float32(a.settings.Get().Zoom)) })
 	a.commandShortcuts()
-	ui.Shortcut(ui.Cmd, ui.KeyT, func() { a.active.Set("") })
 	for i, key := range []ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5, ui.Key6, ui.Key7, ui.Key8, ui.Key9} {
 		ui.Shortcut(ui.Cmd, key, func() { a.showTabAt(i) })
 	}

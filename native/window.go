@@ -76,12 +76,35 @@ func (a *app) workspace() {
 	}
 	ui.Watch(left.Get, func(w, _ float32) { saveLater("leftPanelWidth", w) })
 	ui.Watch(right.Get, func(w, _ float32) { saveLater("rightPanelWidth", w) })
-	ui.Split(left, a.leftPanel, func() {
-		ui.Split(right, a.centre, a.rightPanel).Second().Collapsed(a.rightHidden.Get).Reset(380).
-			Limits(ui.SplitLimits{FirstMin: 360, SecondMin: 280, SecondMax: 720}).
-			Style(s.Width(s.Fill), s.Height(s.Fill))
-	}).Collapsed(a.leftHidden.Get).Reset(260).Limits(ui.SplitLimits{FirstMin: 180, FirstMax: 520, SecondMin: 640}).
-		Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
+	dock := ui.NewSignal(float32(max(140, st.TerminalDockHeight)))
+	ui.Watch(dock.Get, func(h, _ float32) { saveLater("terminalDockHeight", h) })
+	main := func() {
+		ui.Split(left, a.leftPanel, func() {
+			ui.Split(right, a.centre, a.rightPanel).Second().Collapsed(a.rightHidden.Get).Reset(380).
+				Limits(ui.SplitLimits{FirstMin: 360, SecondMin: 280, SecondMax: 720}).
+				Style(s.Width(s.Fill), s.Height(s.Fill))
+		}).Collapsed(a.leftHidden.Get).Reset(260).Limits(ui.SplitLimits{FirstMin: 180, FirstMax: 520, SecondMin: 640}).
+			Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
+	}
+	// The terminals of the repository in front: in place of the graph and its panels, or docked under them.
+	terminals := func() {
+		ui.Dynamic(func() {
+			repo := a.active.Get()
+			a.terminalWorkspace(repo, repo)
+		})
+	}
+	mode := ui.NewMemo(func() shared.TerminalViewMode { return a.terminalView(a.active.Get()) })
+	ui.Dynamic(func() {
+		switch mode.Get() {
+		case shared.TerminalViewModeTerminal:
+			ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(terminals)
+		case shared.TerminalViewModeBoth:
+			ui.SplitVertical(dock, main, terminals).Second().Limits(ui.SplitLimits{FirstMin: 280, SecondMin: 140}).
+				Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
+		default:
+			main()
+		}
+	})
 }
 
 // centre is the graph, or the diff of a file in its place. The graph stays made under the diff, keeping its
