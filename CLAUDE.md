@@ -158,7 +158,7 @@ Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
   infobulles (`withShortcut`)~~, ~~le bouton des revues~~.
 
 ## Commandes
-Tout passe par `make` :
+Tout passe par `make` (seul, il affiche l'aide, lue dans les `##` du `Makefile`) :
 ```sh
 make build    # go build ./...
 make test     # CGO_ENABLED=0 go test ./...
