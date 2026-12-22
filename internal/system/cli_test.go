@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -187,6 +188,27 @@ func TestInstallUninstall(t *testing.T) {
 		UninstallCli(source, []string{bin}, bin)
 		if _, err := os.Stat(filepath.Join(bin, "adar")); err != nil {
 			t.Error("removed")
+		}
+	})
+
+	t.Run("asks for an administrator where only one may write", func(t *testing.T) {
+		source, bin := setup(t)
+		real := runAsAdmin
+		t.Cleanup(func() { runAsAdmin = real })
+		var asked []string
+		runAsAdmin = func(_ string, args ...string) error {
+			asked = args
+			return nil
+		}
+		if err := os.Chmod(bin, 0o555); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.Chmod(bin, 0o755) })
+		if _, err := InstallCli(source, false, []string{bin}, bin); err != nil {
+			t.Fatal(err)
+		}
+		if want := []string{bin, source, filepath.Join(bin, "adar")}; !slices.Equal(asked, want) {
+			t.Errorf("asked for %q, want %q", asked, want)
 		}
 	})
 

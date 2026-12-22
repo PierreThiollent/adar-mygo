@@ -18,20 +18,6 @@ type CliStatus struct {
 	Conflict *string `json:"conflict"`
 }
 
-// CliMethod is the name of a method of CliAPI on the invoke channel.
-type CliMethod string
-
-// The adar command's methods on the invoke channel.
-const (
-	CliMethodTakeOpenRequests CliMethod = "cliTakeOpenRequests"
-	CliMethodStatus           CliMethod = "cliStatus"
-	CliMethodInstall          CliMethod = "cliInstall"
-	CliMethodUninstall        CliMethod = "cliUninstall"
-)
-
-// CliMethods lists CliAPI's methods.
-var CliMethods = []CliMethod{CliMethodTakeOpenRequests, CliMethodStatus, CliMethodInstall, CliMethodUninstall}
-
 // CliInstallOptions tunes CliAPI.CliInstall.
 type CliInstallOptions struct {
 	// Force replaces an unrelated adar that is in the way.

@@ -545,6 +545,10 @@ func NewSettingsStore(dir string) *SettingsStore {
 func (s *SettingsStore) file(name string) string { return filepath.Join(s.dir, name) }
 
 // load reads the files once; s.mu is held.
+// unrecordedVersion is settings.lastRunVersion of settings saved by an Adar that did not record it (0.7.0 and
+// older): older than any release.
+const unrecordedVersion = "0"
+
 func (s *SettingsStore) load() {
 	if s.loaded {
 		return
@@ -558,7 +562,7 @@ func (s *SettingsStore) load() {
 		_, hasLast := m["lastRunVersion"]
 		_, hasSkipped := m["skippedUpdateVersion"]
 		if !hasLast && hasSkipped {
-			s.settings.LastRunVersion = shared.UnrecordedVersion
+			s.settings.LastRunVersion = unrecordedVersion
 		}
 	}
 	r, _, _ := readJSON(s.file("recents.json"))

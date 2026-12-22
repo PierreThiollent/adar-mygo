@@ -26,6 +26,8 @@ type openTab struct {
 // app is Adar's window state.
 type app struct {
 	b *backend.Backend
+	// updates checks for new versions of Adar; nil in tests.
+	updates updateChecker
 
 	settings         *ui.Signal[shared.AppSettings]
 	commitAvatars    commitAvatarQueue

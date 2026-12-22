@@ -1,6 +1,6 @@
 ---
 name: effective-go
-description: Write idiomatic Go following Effective Go (https://go.dev/doc/effective_go). Use whenever writing, porting or reviewing Go code in native/ — especially when translating TypeScript from src/ into Go, so the result reads as Go and not as TypeScript in Go syntax.
+description: Write idiomatic Go following Effective Go (https://go.dev/doc/effective_go). Use whenever writing, porting or reviewing Go code — especially when translating the TypeScript of main:src/ into Go, so the result reads as Go and not as TypeScript in Go syntax.
 ---
 
 # Effective Go

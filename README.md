@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="build/icon.png" width="128" height="128" alt="Adar logo">
+  <img src="resources/icon.png" width="128" height="128" alt="Adar logo">
 </p>
 
 <h1 align="center">Adar</h1>
@@ -10,14 +10,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/mikelgarciaurbina/adar/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/mikelgarciaurbina/adar?label=download"></a>
-  <a href="https://github.com/mikelgarciaurbina/adar/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/mikelgarciaurbina/adar/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/PierreThiollent/adar-mygo/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/PierreThiollent/adar-mygo?label=download"></a>
+  <a href="https://github.com/PierreThiollent/adar-mygo/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/PierreThiollent/adar-mygo/actions/workflows/ci.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue"></a>
 </p>
-
-<p align="center"><a href="https://adargit.com">adargit.com</a> · <a href="https://adargit.com/roadmap">Roadmap</a> · <a href="README.es.md">Leer en castellano</a></p>
-
-[Features](https://adargit.com/features) · [Pricing](https://adargit.com/pricing) · [Security and privacy](https://adargit.com/security) · [About Adar](https://adargit.com/about)
 
 > *Adar* means **branch** — and **antler** — in Basque (euskara). The logo is both: antlers drawn with git lanes.
 
@@ -29,14 +25,17 @@ proxy servers, no restrictions on which repositories you can open. When git need
 passphrase, Adar asks for it in a dialog and git stores it with your usual credential helper.
 
 Adar is an independent, clean-room project inspired by GitKraken's UX. It contains no GitKraken code, assets or
-branding and is not affiliated with GitKraken or Axosoft. [Compare Adar and GitKraken Desktop](https://adargit.com/gitkraken-alternative).
+branding and is not affiliated with GitKraken or Axosoft.
+
+This is the native version of [Adar](https://github.com/mikelgarciaurbina/adar) by Mikel García, ported from Electron
+and React to Go with [MyGo](https://github.com/egoist/mygo): its interface is drawn on the GPU, with no web view.
 
 ## Work on parallel branches
 
-- [Create a Git worktree](https://adargit.com/git-worktrees) to fix a bug in another tab while your unfinished edits stay in place.
-- [Run Claude Code or Codex](https://adargit.com/claude-code-and-codex) in the built-in terminal and see when a session needs your input.
-- [Review an agent's changes](https://adargit.com/agents) before a pull request, copy line comments into the chat, then review only what changed.
-- [Recover lost commits](https://adargit.com/recover-lost-commits) after a reset or branch deletion by creating a branch from the reflog.
+- Create a Git worktree to fix a bug in another tab while your unfinished edits stay in place.
+- Run Claude Code or Codex in the built-in terminal and see when a session needs your input.
+- Review an agent's changes before a pull request, copy line comments into the chat, then review only what changed.
+- Recover lost commits after a reset or branch deletion by creating a branch from the reflog.
 
 ## Features
 
@@ -82,45 +81,17 @@ branding and is not affiliated with GitKraken or Axosoft. [Compare Adar and GitK
 
 ## Download
 
-Grab the build for your system from the [Releases page](https://github.com/mikelgarciaurbina/adar/releases/latest)
-(or [adargit.com](https://adargit.com/#download)). The macOS app is signed and notarized by Apple; the Windows installer
-is not signed yet, so on Windows the first launch takes one extra step.
+Grab the build for your system from the [Releases page](https://github.com/PierreThiollent/adar-mygo/releases/latest).
+Every platform needs Git 2.26 or newer.
 
-### macOS
+- **macOS 13 or later**: `adar-<version>-arm64.dmg` (Apple Silicon) or `adar-<version>-amd64.dmg` (Intel). The app is
+  not notarized yet: the first time, right-click it and choose **Open**.
+- **Windows 10 and 11**: `adar-setup-<version>-<arch>.exe`. The installer is not signed yet, so SmartScreen may warn:
+  **More info**, then **Run anyway**.
+- **Linux**: the `.deb`, the `.rpm`, or `install.sh` with the `.tar.gz`.
 
-`Adar-<version>-arm64.dmg` (or `.zip`), built for **Apple Silicon Macs** (M1 and newer); Intel Macs are not supported.
-
-Open the `.dmg` and drag **Adar** to **Applications**. Adar is signed with an Apple Developer ID and notarized, so the
-first time macOS only asks whether to open an app downloaded from the Internet: click **Open**. After that, Adar keeps
-itself up to date (*Adar → Check for Updates…*).
-
-Adar requires a Mac with Apple Silicon, **macOS 13 Ventura or later** and Git 2.26+.
-Install Git with `xcode-select --install` or `brew install git`.
-
-### Windows
-
-`Adar-<version>-win-x64.exe`, for 64-bit Windows 10 and 11. Run it: it installs Adar for your user (no administrator
-rights needed) and adds it to the Start menu. The installer is not signed yet, so SmartScreen may say "Windows
-protected your PC" the first time; click **More info**, then **Run anyway**.
-
-Requirements: Git for Windows 2.26+ ([git-scm.com](https://git-scm.com/downloads/win) or `winget install Git.Git`).
-
-### Linux
-
-`Adar-<version>-linux-x86_64.AppImage` for most distributions, or `Adar-<version>-linux-amd64.deb` for Debian, Ubuntu
-and their derivatives (x64 only). From the folder you downloaded it to:
-
-```bash
-chmod +x Adar-<version>-linux-x86_64.AppImage && ./Adar-<version>-linux-x86_64.AppImage
-# or
-sudo apt install ./Adar-<version>-linux-amd64.deb
-```
-
-Requirements: Git 2.26+ from your package manager (`sudo apt install git`…); the AppImage also needs FUSE 2
-(`libfuse2`).
-
-On Windows and Linux, Adar tells you when a new version is out, and its **Download** button opens the release page:
-run the new installer, replace the AppImage or install the new `.deb`.
+Adar then keeps itself up to date (*Adar → Check for Updates…*). Updates are signed with Ed25519 and with ML-DSA-65, a
+post-quantum signature, and Adar installs one only when both are right.
 
 ## Command line
 
@@ -159,34 +130,30 @@ already running the repository opens in a new tab. You can also drop a folder on
 ## Development
 
 ```bash
-git clone https://github.com/mikelgarciaurbina/adar.git
-cd adar
-npm install
-npm run dev        # desktop app with hot reload
-npm run web        # same UI in a browser: open the http://127.0.0.1:5898/#t=… URL it prints
-npm run typecheck
-npm run test:changed # tests affected by working tree and staged changes since HEAD
-npm run test:related -- src/main/git/write/stash.ts  # tests affected by specific source files
-npm run test:watch   # run the suite once, then rerun affected tests on save
-npm test           # unit + integration tests against temporary git repositories
-npm run dist       # build release/Adar-<version>-arm64.dmg and .zip
-npm run dist:win   # Windows x64 installer (release/Adar-<version>-win-x64.exe)
-npm run dist:linux # Linux x64 AppImage and .deb
+git clone https://github.com/PierreThiollent/adar-mygo.git
+cd adar-mygo
+make dev     # the app, rebuilt when a file changes
+make test    # unit and integration tests, against temporary git repositories
+make check   # build, gofmt, go vet for macOS, Linux and Windows, mygo vet and the tests
+make app     # the app as released, in dist/
 ```
 
-Stack: Electron, React 19, TypeScript, zustand and Vite (electron-vite). The architecture, conventions and testing tools
-(including scripted end-to-end runs of the real app) are documented in [AGENTS.md](AGENTS.md) — read it before sending
-a pull request. See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow.
+It takes Go 1.27 and git, no cgo. What Adar does and its security rules are in [AGENTS.md](AGENTS.md); see
+[CONTRIBUTING.md](CONTRIBUTING.md) for the workflow.
 
 ### Releasing
 
-Pushing a `v*` tag builds the macOS, Windows and Linux apps on GitHub Actions and publishes a release; installed copies
-pick it up through the in-app updater:
+Set `version` in `mygo.json`, write its section in `CHANGELOG.md`, then push the tag:
 
 ```bash
-npm version 0.4.0   # bumps package.json and creates the v0.4.0 tag
-git push origin main --tags
+git tag v1.0.0
+git push origin v1.0.0
 ```
+
+GitHub Actions builds the apps of every platform and uploads them, with their signed updates, to a draft release.
+Installed copies update once the draft is published. The workflow signs with two repository secrets, the keys that
+`go tool mygo keygen` made: `MYGO_UPDATER_PRIVATE_KEY` and `MYGO_UPDATER_PRIVATE_KEY_ML_DSA_65`. Losing either strands
+the copies already installed.
 
 ## Roadmap
 

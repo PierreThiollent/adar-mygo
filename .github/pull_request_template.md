@@ -6,8 +6,7 @@ Closes #
 
 ## How was it tested?
 
-- [ ] `npm run typecheck`
-- [ ] `npm test`
-- [ ] Tried it in the app (`npm run dev`); screenshots below for UI changes (dark and light theme)
+- [ ] `make check`
+- [ ] Tried it in the app (`make dev`); screenshots below for UI changes (dark and light theme)
 
 ## Screenshots

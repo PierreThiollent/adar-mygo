@@ -6,11 +6,12 @@ dessinée par MyGo sur le GPU, sans webview). Objectif : **les mêmes fonctionna
 code Go.
 
 ## Où et avec quoi
-- Le code Go vit dans `native/` (module `github.com/PierreThiollent/adar-mygo/native`), Go 1.27+, MyGo épinglé
+- Le code Go vit à la racine (module `github.com/PierreThiollent/adar-mygo`), Go 1.27+, MyGo épinglé
   (`v1.0.0-beta.14`). Guides MyGo pour agents : `go tool mygo skills` puis `go tool mygo skills get <nom>`.
 - Le Go suit Effective Go : skill `effective-go` (`.claude/skills/effective-go`), à charger avant d'écrire ou de
   relire du Go, surtout en traduisant du TS.
-- Le code Electron (`src/`) reste en place comme **référence** jusqu'à la parité : on le lit, on ne le modifie plus.
+- Le code Electron n'est plus sur cette branche (retiré le 2026-12-22, avec le site) : la **référence** se lit sur
+  `main` (`git show main:src/renderer/src/…`, `git grep … main -- src`).
 - Règles MyGo : pas de cgo, git via `os/exec` avec des tableaux d'arguments (jamais un shell), état en signaux,
   styles par attributs `style` avec les couleurs du thème. Le thème Basoa (`theme.css`), les polices Geist et les
   icônes lucide sont repris tels quels.
@@ -32,9 +33,9 @@ métier git, l'hébergement, les règles de sécurité d'AGENTS.md). À relire a
   instance unique, `document`), ouverture à la connexion, documents récents, préférences (plugin `preferences`),
   état des fenêtres. Les réglages restent dans le fichier JSON d'Adar (compatibilité avec la version Electron).
 
-## Organisation cible du Go
+## Organisation du Go
 Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
-- `go.mod` à la racine une fois Electron retiré ; l'app (package `main`) en fichiers plats par sujet à la racine
+- `go.mod` à la racine ; l'app (package `main`) en fichiers plats par sujet à la racine
   (`app.go`, `window.go`, `menu.go`, `theme.go`, `icons.go`, `sidebar.go`, `graph.go`, `palette.go`…), chaque
   fichier avec son `_test.go` à côté.
 - Le métier dans `internal/<domaine>/`, des packages courts d'un mot : `git`, `diff`, `github`, `gitlab`,
@@ -58,7 +59,7 @@ Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
 3. On ne passe à la suivante qu'une fois la précédente finie ; on coche ici.
 
 ## Ordre des fonctionnalités
-- [x] 0. Tests portés (squelettes + tests rouges, sans panique) : `src/shared` (16/16, `internal/shared`), parseurs git (`internal/git/parse*`), runner (`internal/git/runner*`), git read et write (`internal/backend`, qui sert `shared.API`) , et de `src/main` : system (settings, askpass, watcher, cli, admin, open requests), files, markdown, notices, menubar, activity, WSL ; `terminal/manager` ; `hosting/*` (`internal/hosting`) ; `updater` remplacé par le plugin `updater` de MyGo ; les modèles purs du renderer dans le package `main` à la racine de `native/` (fichiers `<dossier><module>.go` ; menus en données `menuItem` de `menu.go`, que le dessin passe à `ui.Menu` ; dépendances injectées, faux dans les tests ; `repoTab` de `tab.go` grandit avec le store). Pas portés car fournis par MyGo : `api/client` (pas de pont web), `diff/wordDiff` et `diff/highlight` (`ui/editor`, `ui/syntax`), `editor/cm` (`ui/editor`), `markdown/parse` (`ui/markdown`) ; les cas de plein écran et de mise à jour restent en `t.Skip`. Se portent avec leur fonctionnalité, une fois l'état de l'app en signaux : les tests liés au store (`actions/git`, `actions/groups`, `commands`, `conflicts/resolveFlow`) et les `*.test.tsx` de rendu (sur `ui.NewTester`). À savoir : importer `ui/editor` demande `golang.org/x/image`, que le proxy Go refuse ici (403) ; à régler avant la fonctionnalité 3
+- [x] 0. Tests portés (squelettes + tests rouges, sans panique) : `src/shared` (16/16, `internal/shared`), parseurs git (`internal/git/parse*`), runner (`internal/git/runner*`), git read et write (`internal/backend`, qui sert `shared.API`) , et de `src/main` : system (settings, askpass, watcher, cli, admin, open requests), files, markdown, notices, menubar, activity, WSL ; `terminal/manager` ; `hosting/*` (`internal/hosting`) ; `updater` remplacé par le plugin `updater` de MyGo ; les modèles purs du renderer dans le package `main` à la racine (fichiers `<dossier><module>.go` ; menus en données `menuItem` de `menu.go`, que le dessin passe à `ui.Menu` ; dépendances injectées, faux dans les tests ; `repoTab` de `tab.go` grandit avec le store). Pas portés car fournis par MyGo : `api/client` (pas de pont web), `diff/wordDiff` et `diff/highlight` (`ui/editor`, `ui/syntax`), `editor/cm` (`ui/editor`), `markdown/parse` (`ui/markdown`) ; les cas de plein écran et de mise à jour restent en `t.Skip`. Se portent avec leur fonctionnalité, une fois l'état de l'app en signaux : les tests liés au store (`actions/git`, `actions/groups`, `commands`, `conflicts/resolveFlow`) et les `*.test.tsx` de rendu (sur `ui.NewTester`). À savoir : importer `ui/editor` demande `golang.org/x/image`, que le proxy Go refuse ici (403) ; à régler avant la fonctionnalité 3
 - [ ] 1. Fenêtre, onglets, groupes, thème, barre d'outils, barre d'état, accueil, ouvrir un dépôt (confiance) — en cours : fait : runner git, réglages/récents/confiance, ouverture d'un dépôt (barrière de confiance), refs, checkout, clone et init, thème Basoa (tokens générés de `theme.css`), polices Geist, icônes lucide 1.59, écran d'accueil, onglets et groupes (menu, glisser-déposer, repli), barre d'outils (sélecteurs de dépôt et de branche ; actions désactivées jusqu'à leurs fonctionnalités), barre d'état, réglages (page Général : thème, zoom…), raccourcis d'onglets et zoom ; reste : vérifier les raccourcis contre `commands.ts`, l'état « fetch » réel (fonctionnalité 4), les autres pages des réglages avec leurs fonctionnalités, essayer l'app sur un vrai bureau (macOS : feux tricolores, glisser la fenêtre, zoom, menus) : le terminal de l'agent n'a ni l'enregistrement de l'écran ni l'accessibilité, c'est à l'utilisateur de le faire ; dans `ui.NewTester` (barre de titre simulée par `SetTitleBar`), la place des feux tricolores, le glissé par la barre d'onglets et la barre d'outils (`DragRegionAt`) et le zoom sont vérifiés
 - [x] 2. Graphe des commits, détails d'un commit : graphe (ui.List + Draw), sélection au clavier et multi-sélection, pagination (`EndReached`), recherche (Cmd+F), menus contextuels du graphe et du panneau gauche (les actions des fonctionnalités suivantes le disent par un toast), masquer et isoler une ref, panneaux et colonnes redimensionnables (`ui.Split`, `Scrub`), panneau gauche, détails d'un commit, ligne WIP. Les panneaux du stash et de la WIP viennent avec les fonctionnalités 5 et 3 ; les largeurs de colonnes ne sont pas encore gardées d'une session à l'autre
 - [x] 3. Diff (texte, mots, images), staging partiel, composer un commit : diff au centre (`editor.DiffView` : unifié ou côte à côte, mots changés, fichier entier, espaces, contexte), diffs d'images (côte à côte, swipe, onion skin, différence), zone de staging (liste ou arbre ; un fichier, une sélection, un dossier ou tout ; le diff suit le fichier), staging par lignes (`shared.BuildPartialPatch`), composer (amend, Stage all & commit, Cmd+Entrée), menus des fichiers (Ignore…), identité (dialogue), WIP par défaut quand il y a des changements. Les actions des fonctionnalités suivantes (historique, blame, édition, stash) le disent par un toast ; le choix liste/arbre n'est pas encore gardé d'une session à l'autre
@@ -115,10 +116,18 @@ Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
   - [x] Panneau de détails GitLab : le lien « 1 more commit on GitLab » affichait « Not Ported » : `Backend.OpenExternal`
     n'était pas porté (tous les liens externes) ; porté avec la règle d'Electron (http, https, mailto seulement).
 - [ ] 11. Barre de menus, notifications, commande `adar`, associations de fichiers, mises à jour, WSL — en cours :
-  instance unique et ce qu'on donne à Adar (`openrequests.go`), icône de la barre de menus (`tray.go`). À décider
-  avec l'utilisateur : les mises à jour par le plugin `updater` demandent une clé de signature (`mygo keygen`, la
-  clé publique dans `mygo.json`) et un `name` dans `mygo.json`, qui pourrait changer où MyGo garde l'état et les
-  secrets de l'app (le commit de Pi « Updates through MyGo's updater » est gardé sur pi-worker, pas intégré)
+  instance unique et ce qu'on donne à Adar (`openrequests.go`), icône de la barre de menus (`tray.go`), identité de
+  l'app (`mygo.json` : Adar, `com.pierrethiollent.adar`), associations de fichiers, commande `adar` et Markdown par
+  défaut (`clicommand.go`, `internal/backend/cli.go`), mises à jour (`updates.go`, plugin `updater` de MyGo). Reste :
+  WSL, notifications des agents et des commits reçus
+
+## Mises à jour et versions
+- Signées deux fois, Ed25519 et **ML-DSA-65** (post-quantique) : `updates.publicKey` et `updates.publicKeys` de
+  `mygo.json`. Une copie installée refuse une mise à jour à laquelle manque l'une des deux : ne jamais retirer une clé.
+- Clés secrètes hors du dépôt : `~/Library/Application Support/mygo/adar-update-keys/` (à sauvegarder), et sur
+  GitHub les secrets `MYGO_UPDATER_PRIVATE_KEY` et `MYGO_UPDATER_PRIVATE_KEY_ML_DSA_65`. `make app` les lit.
+- Publier : `version` dans `mygo.json`, sa section dans `CHANGELOG.md`, puis le tag `v…` ; `release.yml` remplit un
+  brouillon de release, que l'on publie à la main. Ne pas changer `identifier` : cela arrêterait les mises à jour.
 
 ## Review
 
@@ -237,11 +246,12 @@ dans Files).
   infobulles (`withShortcut`)~~, ~~le bouton des revues~~.
 
 ## Commandes
-Tout passe par `make` (le `Makefile` de `native/`) :
+Tout passe par `make` :
 ```sh
 make build    # go build ./...
 make test     # CGO_ENABLED=0 go test ./...
 make vet      # gofmt, go vet sur darwin, linux, windows, et go tool mygo vet
 make dev      # go tool mygo dev (l'app avec rechargement)
 make check    # build + vet + test, avant de cocher une fonctionnalité
+make app      # l'app de production dans dist/, avec sa mise à jour signée
 ```

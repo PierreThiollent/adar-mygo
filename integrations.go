@@ -208,6 +208,7 @@ func (a *app) integrationSettings(settings *ui.Signal[bool]) {
 			}
 		})
 	})
+	a.cliSettings()
 }
 
 // fingerprint is what the Integrations page shows of the sign-ins, to draw it again when that changes.

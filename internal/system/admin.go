@@ -1,9 +1,11 @@
 package system
 
 import (
-	"github.com/PierreThiollent/adar-mygo/internal/shared"
+	"os/exec"
 	"regexp"
 	"strings"
+
+	"github.com/PierreThiollent/adar-mygo/internal/shared"
 )
 
 // Administrator rights on macOS through osascript (the system's own password dialog), for replacing Adar's bundle
@@ -37,6 +39,15 @@ func AdminCommand(script string, args []string, opts AdminOptions, privileged bo
 		mode = "background"
 	}
 	return append(append(out, script, mode, opts.Prompt), args...)
+}
+
+// runAsAdmin runs a sh snippet with args once the user gave an administrator's password; tests replace it.
+var runAsAdmin = func(script string, args ...string) error {
+	out, err := exec.Command("/usr/bin/osascript", AdminCommand(script, args, AdminOptions{}, true)...).CombinedOutput()
+	if err != nil {
+		return AdminError(string(out), err, "Could not get administrator rights to install the command")
+	}
+	return nil
 }
 
 // AdminError tells a cancelled dialog (CodeCancelled) from a failure, keeping the reason after what.

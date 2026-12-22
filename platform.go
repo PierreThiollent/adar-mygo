@@ -3,6 +3,8 @@ package main
 // What the backend asks of the system, through MyGo: dialogs, links and the file manager.
 
 import (
+	"path/filepath"
+
 	"github.com/PierreThiollent/adar-mygo/internal/backend"
 	"github.com/PierreThiollent/adar-mygo/internal/shared"
 	"github.com/egoist/mygo"
@@ -12,6 +14,23 @@ import (
 type platform struct{}
 
 var _ backend.Platform = (*platform)(nil)
+
+// BundleID is the installed app's bundle identifier; "" for a development build, which no file should open with.
+func (*platform) BundleID() string {
+	if !mygo.App.IsPackaged() {
+		return ""
+	}
+	return appIdentifier
+}
+
+// CliScript is the adar script shipped with the app.
+func (*platform) CliScript() string {
+	dir, err := mygo.App.Path(mygo.PathResources)
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(dir, "bin", "adar")
+}
 
 // PickDirectory asks for a folder; "" when cancelled.
 func (*platform) PickDirectory(opts shared.PickDirectoryOptions) (string, error) {

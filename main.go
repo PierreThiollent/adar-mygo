@@ -15,11 +15,12 @@ import (
 	"github.com/PierreThiollent/adar-mygo/internal/shared"
 	"github.com/PierreThiollent/adar-mygo/internal/system"
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/updater"
 	"github.com/egoist/mygo/ui"
 )
 
-// version is Adar's version, set by the build.
-var version = "0.0.0-dev"
+// appIdentifier is the app's bundle identifier, as mygo.json has it.
+const appIdentifier = "com.pierrethiollent.adar"
 
 func main() {
 	// git and ssh run Adar itself for credentials (internal/system's askpass helper).
@@ -29,6 +30,7 @@ func main() {
 	if !mygo.App.RequestSingleInstanceLock() {
 		return
 	}
+	mygo.Use(updater.Plugin)
 	if err := system.AddDesktopToolPath(); err != nil {
 		log.Printf("could not initialize desktop tool paths: %v", err)
 	}
@@ -56,9 +58,10 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	b := backend.New(backend.Options{UserDataDir: dir, AppVersion: version, Platform: &platform{}, Emit: emit, AskpassExe: exe, Keychain: keychain{}, NotifyPull: showPullNotice})
+	b := backend.New(backend.Options{UserDataDir: dir, AppVersion: mygo.App.Version(), Platform: &platform{}, Emit: emit, AskpassExe: exe, Keychain: keychain{}, NotifyPull: showPullNotice})
 	defer b.Close()
 	a = newApp(b)
+	a.updates = pluginUpdates{}
 	a.store = &fileStorage{path: filepath.Join(dir, "palette.json")}
 	// A pull request notification brings its repository up, on the pull request (main thread, so through Post).
 	mygo.App.OnNotificationClick(func(id string) {
@@ -101,6 +104,7 @@ func main() {
 					}()
 				}
 				a.view()
+				a.followUpdateChoice()
 				a.takeOpens(requests, c.Post)
 				a.installTray(c.Post)
 			}),

@@ -1,0 +1,151 @@
+{
+  "name": "Adar",
+  "identifier": "com.pierrethiollent.adar",
+  "version": "1.0.0",
+  "copyright": "© 2026 Mikel García, Pierre Thiollent",
+  "publisher": "Pierre Thiollent",
+  "license": "MIT",
+  "icon": "resources/icon.png",
+  "resourcesExclude": [
+    "fonts/*.ttf",
+    "icons",
+    "tray"
+  ],
+  "fileAssociations": [
+    {
+      "ext": [
+        "md",
+        "markdown",
+        "mdown",
+        "mkd",
+        "mkdn"
+      ],
+      "name": "Markdown document",
+      "mimeType": "text/markdown",
+      "role": "Viewer"
+    }
+  ],
+  "updates": {
+    "publicKey": "Wslc4Qfu13qxRa9KLosJYF37n+zx7UKMjArMhBAuf6Q=",
+    "publicKeys": {
+      "ml-dsa-65": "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"
+    },
+    "github": "PierreThiollent/adar-mygo"
+  },
+  "macos": {
+    "infoPlist": {
+      "LSApplicationCategoryType": "public.app-category.developer-tools",
+      "CFBundleDocumentTypes": [
+        {
+          "CFBundleTypeName": "Folder",
+          "CFBundleTypeRole": "Viewer",
+          "LSHandlerRank": "Alternate",
+          "LSItemContentTypes": [
+            "public.folder"
+          ]
+        },
+        {
+          "CFBundleTypeName": "Markdown document",
+          "CFBundleTypeRole": "Viewer",
+          "LSHandlerRank": "Alternate",
+          "LSItemContentTypes": [
+            "net.daringfireball.markdown"
+          ]
+        },
+        {
+          "CFBundleTypeName": "Text document",
+          "CFBundleTypeRole": "Editor",
+          "LSHandlerRank": "Alternate",
+          "LSItemContentTypes": [
+            "public.text",
+            "public.plain-text",
+            "public.source-code",
+            "public.script",
+            "public.shell-script",
+            "public.json",
+            "public.xml",
+            "public.yaml",
+            "public.css",
+            "public.html",
+            "public.comma-separated-values-text",
+            "com.netscape.javascript-source"
+          ]
+        },
+        {
+          "CFBundleTypeName": "Source file",
+          "CFBundleTypeRole": "Editor",
+          "LSHandlerRank": "Alternate",
+          "CFBundleTypeExtensions": [
+            "ts",
+            "tsx",
+            "mts",
+            "cts",
+            "jsx",
+            "mjs",
+            "cjs",
+            "jsonc",
+            "json5",
+            "vue",
+            "svelte",
+            "astro",
+            "toml",
+            "ini",
+            "cfg",
+            "conf",
+            "env",
+            "properties",
+            "lock",
+            "sql",
+            "graphql",
+            "gql",
+            "proto",
+            "kt",
+            "kts",
+            "rs",
+            "go",
+            "tf",
+            "hcl",
+            "gradle",
+            "dart",
+            "lua",
+            "scala",
+            "ex",
+            "exs",
+            "scss",
+            "sass",
+            "less",
+            "log",
+            "patch",
+            "diff"
+          ]
+        }
+      ],
+      "UTImportedTypeDeclarations": [
+        {
+          "UTTypeIdentifier": "net.daringfireball.markdown",
+          "UTTypeDescription": "Markdown document",
+          "UTTypeConformsTo": [
+            "public.plain-text"
+          ],
+          "UTTypeTagSpecification": {
+            "public.filename-extension": [
+              "md",
+              "markdown",
+              "mdown",
+              "mkd",
+              "mkdn"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "linux": {
+    "comment": "Fast, visual Git client",
+    "categories": [
+      "Development"
+    ],
+    "webview": false,
+    "command": "adar"
+  }
+}

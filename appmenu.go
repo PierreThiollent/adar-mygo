@@ -7,6 +7,7 @@ import (
 	"runtime"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/updater"
 )
 
 // menuEntry is an item of the menu bar: a command, or a separator when id is "".
@@ -97,8 +98,11 @@ func (a *app) installAppMenu(run func(id string)) {
 	if runtime.GOOS == "darwin" {
 		bar = append(bar, &mygo.MenuItem{Label: "Adar", Submenu: []*mygo.MenuItem{
 			{Role: mygo.RoleAbout},
+			updater.MenuItem(),
 			mygo.Separator(),
 			item(menuEntry{"Settings…", "settings", "Mod+,"}),
+			item(menuEntry{"Install Command Line Tool…", "install-cli", ""}),
+			item(menuEntry{"Open Markdown Files with Adar by Default…", "markdown-default-app", ""}),
 			mygo.Separator(),
 			{Role: mygo.RoleServices},
 			mygo.Separator(),
@@ -120,7 +124,7 @@ func (a *app) installAppMenu(run func(id string)) {
 			items = append(items, item(e))
 		}
 		if sec.label == "File" && runtime.GOOS != "darwin" {
-			items = append(items, mygo.Separator(), item(menuEntry{"Settings…", "settings", "Ctrl+,"}), &mygo.MenuItem{Role: mygo.RoleQuit})
+			items = append(items, mygo.Separator(), item(menuEntry{"Settings…", "settings", "Ctrl+,"}), updater.MenuItem(), &mygo.MenuItem{Role: mygo.RoleQuit})
 		}
 		if sec.label == "View" {
 			items = append(items, mygo.Separator(), &mygo.MenuItem{Role: mygo.RoleToggleFullScreen})

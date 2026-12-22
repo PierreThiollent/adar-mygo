@@ -148,27 +148,6 @@ func TestDistinctParents(t *testing.T) {
 	})
 }
 
-func TestIsFullscreenWindow(t *testing.T) {
-	// Electron guessed full screen from the viewport and screen sizes; a MyGo window knows its own state (window
-	// state), read at feature 1.
-	for _, name := range []string{
-		"detects native full screen (viewport exactly covers the screen)",
-		"is false for normal and maximised windows (menu bar stays visible)",
-		"accounts for the UI zoom (viewport in CSS px, rounded down)",
-		"honours the HTML fullscreen API and ignores missing metrics",
-	} {
-		t.Run(name, func(t *testing.T) { t.Skip("MyGo's window reports full screen itself") })
-	}
-}
-
-func TestPendingUpdateVersion(t *testing.T) {
-	// Updates go through MyGo's updater plugin, which shows its own window: the status bar's pending version is
-	// read from it at feature 11.
-	for _, name := range []string{"is the new version while available or downloaded", "is null otherwise"} {
-		t.Run(name, func(t *testing.T) { t.Skip("updates are MyGo's updater plugin") })
-	}
-}
-
 func TestTabHints(t *testing.T) {
 	t.Run("drops the folder hint inside a group unless two tabs of that group share a name", func(t *testing.T) {
 		tabs := []namedPath{{"/w/OBS/api", "api"}, {"/w/Other/api", "api"}, {"/w/OBS/app", "app"}, {"/x/a/app", "app"}}

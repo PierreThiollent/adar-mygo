@@ -7,9 +7,9 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-)
 
-import "github.com/PierreThiollent/adar-mygo/internal/shared"
+	"github.com/PierreThiollent/adar-mygo/internal/shared"
+)
 
 // The adar command (macOS): a link, in a folder on the user's PATH, to the script inside Adar's bundle
 // (Contents/Resources/bin/adar), which opens a folder or a file with Adar.
@@ -126,14 +126,11 @@ func InstallCli(source string, force bool, dirs []string, pathEnv string) (share
 		return st, e
 	}
 	if !st.Available || !filepath.IsAbs(source) || strings.HasPrefix(source, "/Volumes/") || strings.Contains(source, "/AppTranslocation/") {
-		return st, &shared.AdarError{AdarErrorPayload: shared.AdarErrorPayload{Code: shared.CodeInvalidArgument, Message: "Install Adar in Applications first"}}
+		return st, &shared.AdarError{AdarErrorPayload: shared.AdarErrorPayload{Code: shared.CodeInvalidArgument, Message: "Move Adar to your Applications folder and open it from there before installing the adar command."}}
 	}
 	plan := PlanInstall(installDirs(source, dirs), force)
 	if plan.Conflict != "" {
-		return st, &shared.AdarError{AdarErrorPayload: shared.AdarErrorPayload{Code: shared.CodeInvalidArgument, Message: "Another adar command already exists: " + plan.Conflict}}
-	}
-	if plan.NeedsAdmin {
-		return st, os.ErrPermission
+		return st, &shared.AdarError{AdarErrorPayload: shared.AdarErrorPayload{Code: shared.CodeInvalidArgument, Message: "Another \"adar\" command already exists: " + plan.Conflict, Details: []string{plan.Conflict}}}
 	}
 	info, err := os.Stat(source)
 	if err != nil {
@@ -146,6 +143,12 @@ func InstallCli(source string, force bool, dirs []string, pathEnv string) (share
 		}
 	}
 	dest := filepath.Join(plan.Dir, "adar")
+	if plan.NeedsAdmin {
+		if err := runAsAdmin(`mkdir -p "$1" && ln -sfn "$2" "$3"`, plan.Dir, source, dest); err != nil {
+			return st, err
+		}
+		return CliStatus(source, dirs, pathEnv)
+	}
 	if e := os.Symlink(source, dest); e != nil {
 		if !os.IsExist(e) {
 			return st, e
@@ -173,8 +176,13 @@ func InstallCli(source string, force bool, dirs []string, pathEnv string) (share
 func UninstallCli(source string, dirs []string, pathEnv string) (shared.CliStatus, error) {
 	for _, d := range installDirs(source, dirs) {
 		if d.Existing.Kind == "ours" {
-			if e := os.Remove(filepath.Join(d.Dir, "adar")); e != nil {
-				return shared.CliStatus{}, e
+			link := filepath.Join(d.Dir, "adar")
+			if d.Writable {
+				if err := os.Remove(link); err != nil {
+					return shared.CliStatus{}, err
+				}
+			} else if err := runAsAdmin(`rm -f "$1"`, link); err != nil {
+				return shared.CliStatus{}, err
 			}
 		}
 	}

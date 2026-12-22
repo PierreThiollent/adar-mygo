@@ -52,7 +52,6 @@ func (a *app) commands() []command {
 			}
 		}
 	}
-	never := func() bool { return false }
 	operating := func() bool {
 		t, ok := a.activeTab()
 		return ok && t.Info.State != "" && t.Info.State != shared.RepoOperationStateNone
@@ -80,7 +79,9 @@ func (a *app) commands() []command {
 		{id: "next-tab", label: "Next Tab", group: groupApp, shortcut: "Ctrl+Tab", run: func() { a.stepTab(1) }},
 		{id: "prev-tab", label: "Previous Tab", group: groupApp, shortcut: "Ctrl+Shift+Tab", run: func() { a.stepTab(-1) }},
 		{id: "settings", label: "Settings…", group: groupApp, shortcut: "Mod+,", run: func() { a.settingsOpen.Set(true) }},
-		{id: "check-for-updates", label: "Check for Updates…", group: groupApp, when: never, run: func() {}},
+		{id: "check-for-updates", label: "Check for Updates…", group: groupApp, run: a.checkForUpdates},
+		{id: "install-cli", label: "Install Command Line Tool…", group: groupApp, when: onMac, run: func() { a.installCli(false, nil) }},
+		{id: "markdown-default-app", label: "Open Markdown Files with Adar by Default…", group: groupApp, when: onMac, run: a.openMarkdownWithAdar},
 		{id: "command-palette", label: "Command Palette", group: groupApp, shortcut: "Mod+P", run: func() { a.paletteOpen.Set(true) }},
 		{id: "find", label: "Find…", group: groupView, shortcut: "Mod+F", when: func() bool { return hasRepo() || a.sheet.Get() != "" }, run: a.findInCurrentView},
 		{id: "search-commits", label: "Find Commit…", group: groupView, when: hasRepo, run: withRepo(func(r string) {

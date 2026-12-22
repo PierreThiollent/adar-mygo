@@ -1167,8 +1167,6 @@ const (
 	EventCredentialRequest AdarEventType = "credential-request"
 	// EventMenu is a native menu item clicked; the command ids are listed in MenuCommands.
 	EventMenu AdarEventType = "menu"
-	// EventUpdateStatus is a change of the in-app updater's state (see update.go).
-	EventUpdateStatus AdarEventType = "update-status"
 	// EventOpenRepoRequest opens a folder in a tab (from the adar command, the Dock or a second instance).
 	EventOpenRepoRequest AdarEventType = "open-repo-request"
 	// EventSettingsChanged: the main process changed settings (e.g. from the menu bar panel's menu).
@@ -1247,8 +1245,6 @@ type AdarEvent struct {
 	Secret bool           `json:"secret,omitempty"`
 	// Command is for EventMenu.
 	Command MenuCommand `json:"command,omitempty"`
-	// Status is for EventUpdateStatus.
-	Status *UpdateStatus `json:"status,omitempty"`
 	// Path is the folder to open (EventOpenRepoRequest) or the folder or worktree (EventOpenAgent).
 	Path string `json:"path,omitempty"`
 	// Patch (EventSettingsChanged) is a partial AppSettings to merge into the UI's copy.

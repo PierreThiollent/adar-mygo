@@ -430,7 +430,7 @@ func TestSettings(t *testing.T) {
 			return s.LastRunVersion
 		}
 		// Adar writes every setting; 0.7.0 and older did not know lastRunVersion.
-		if v := lastRun(`{"theme":"light","checkForUpdates":true,"skippedUpdateVersion":""}`); v != shared.UnrecordedVersion {
+		if v := lastRun(`{"theme":"light","checkForUpdates":true,"skippedUpdateVersion":""}`); v != unrecordedVersion {
 			t.Errorf("old Adar %q", v)
 		}
 		if v := lastRun(`{"skippedUpdateVersion":"","lastRunVersion":"0.7.0"}`); v != "0.7.0" {

@@ -216,12 +216,13 @@ func (a *app) generalSettings() {
 		switchRow("Gravatar avatars", "Load author pictures from gravatar.com (sends a hash of the email). Initials are used otherwise.", "gravatar", st.Gravatar)
 		switchRow("Pictures from GitHub, GitLab and Bitbucket", "For repositories whose pull requests are on: authors' pictures from their accounts there, when Gravatar has none.", "providerAvatars", st.ProviderAvatars)
 	})
+	a.updateSettings()
 }
 
 func (a *app) switchRow(label, description, key string, value bool) {
 	settingRow(label, description, false, func() {
 		on := ui.NewSignal(value)
-		ui.Switch(on, label).OnChange(func() {
+		ui.Switch(on, "").Label(label).OnChange(func() {
 			a.update(map[string]any{key: on.Peek()})
 			if key == "graphShowRemotes" {
 				a.reloadGraphs()

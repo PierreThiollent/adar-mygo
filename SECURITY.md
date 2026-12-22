@@ -21,6 +21,5 @@ unless you prefer otherwise.
 ## Scope
 
 Examples of issues we want to hear about: command or argument injection into git, path traversal when writing files,
-leaking credentials (askpass, logs, toasts), the renderer escaping its sandbox, the dev HTTP bridge
-(`npm run web`) being reachable by other sites or hosts, or the updater installing something that is not an official
-release.
+leaking credentials (askpass, logs, toasts), an answer of a hosting
+service or a file of a repository running something, or the updater installing something that both keys did not sign.

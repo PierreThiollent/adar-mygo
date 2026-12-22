@@ -1,5 +1,9 @@
 # Adar — visual Git client (GitKraken-style) for any repository
 
+> **This branch is the native version, in Go with MyGo.** What this guide says Adar does, and its security rules, hold
+> here as they are; the files it names (`src/…`) are the Electron version's, kept on the `main` branch
+> (`git show main:src/…`). How the Go code is laid out is in [CLAUDE.md](CLAUDE.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+
 Guide for contributors and coding agents. "Adar" means "branch" in Basque (the app was briefly called "Rama";
 settings migrate from `~/Library/Application Support/Rama`).
 
