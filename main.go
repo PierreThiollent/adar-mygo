@@ -4,11 +4,13 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"log"
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"github.com/PierreThiollent/adar-mygo/internal/backend"
 	"github.com/PierreThiollent/adar-mygo/internal/hosting"
@@ -34,6 +36,13 @@ func main() {
 	if err := system.AddDesktopToolPath(); err != nil {
 		log.Printf("could not initialize desktop tool paths: %v", err)
 	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := system.AddLoginShellPath(ctx); err != nil {
+			log.Print(err)
+		}
+	}()
 	requests := listenForOpens()
 	if err := registerFonts(); err != nil {
 		log.Fatal(err)

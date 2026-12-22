@@ -1,10 +1,14 @@
 package system
 
 import (
+	"context"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/PierreThiollent/adar-mygo/internal/shared"
 )
@@ -42,14 +46,38 @@ func AddDesktopToolPath() error {
 	return os.Setenv("PATH", DesktopToolPath(os.Getenv("PATH"), home))
 }
 
+// pathMarker is printed around the PATH, whatever the shell's start-up files print themselves.
+const pathMarker = "__ADAR_PATH_7f3a__"
+
+// AddLoginShellPath adds the PATH of the user's login shell to Adar's: an app opened from the Finder has only the
+// system's, and git's hooks need what nvm, rbenv and the like add. A shell that takes longer than ctx allows changes
+// nothing.
+func AddLoginShellPath(ctx context.Context) error {
+	shell := os.Getenv("SHELL")
+	if runtime.GOOS == "windows" || !filepath.IsAbs(shell) {
+		return nil
+	}
+	cmd := exec.CommandContext(ctx, shell, "-ilc", `printf '%s%s%s' "$0" "$PATH" "$0"`, pathMarker)
+	// A start-up file that waits for something in the background does not hold Adar.
+	cmd.WaitDelay = time.Second
+	out, err := cmd.Output()
+	if err != nil {
+		return fmt.Errorf("reading the PATH of %s: %w", shell, err)
+	}
+	login, ok := ExtractMarkedPath(string(out))
+	if !ok {
+		return fmt.Errorf("%s printed no PATH", shell)
+	}
+	return os.Setenv("PATH", MergePathLists(os.Getenv("PATH"), login, nil, ":"))
+}
+
 // ExtractMarkedPath reads the PATH a login shell printed between markers, whatever its rc files printed around it.
 func ExtractMarkedPath(out string) (string, bool) {
-	const marker = "__ADAR_PATH_7f3a__"
-	_, s, ok := strings.Cut(out, marker)
+	_, s, ok := strings.Cut(out, pathMarker)
 	if !ok {
 		return "", false
 	}
-	v, _, ok := strings.Cut(s, marker)
+	v, _, ok := strings.Cut(s, pathMarker)
 	if !ok {
 		return "", false
 	}

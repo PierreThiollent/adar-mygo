@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/PierreThiollent/adar-mygo/internal/shared"
 	"github.com/egoist/mygo/ui"
@@ -225,6 +226,29 @@ func TestInteractiveRebaseInTheWindow(t *testing.T) {
 		frames(tt, 8)
 		if got := git("log", "--format=%s", "-1"); got != "Add three\n" {
 			t.Errorf("after undo %q", got)
+		}
+
+		// Drag the newest commit below the oldest one, once the toast of the undo is gone.
+		tt.Advance(30 * time.Second)
+		a.StartInteractiveRebase(repo, base)
+		frames(tt, 6)
+		handle := func(rev string) ui.Rect {
+			t.Helper()
+			b, ok := tt.Find("Action of " + short(strings.TrimSpace(git("rev-parse", rev))))
+			if !ok {
+				t.Fatalf("no row for %s", rev)
+			}
+			return b
+		}
+		from, to := handle("HEAD"), handle("HEAD~2")
+		tt.Drag(ui.Point{X: from.X + 300, Y: from.Center().Y}, ui.Point{X: to.X + 300, Y: to.Y + to.H})
+		frames(tt, 2)
+		if err := tt.Click("Start Rebase"); err != nil {
+			t.Fatal(err)
+		}
+		frames(tt, 8)
+		if got := git("log", "--format=%s", "-3"); got != "Add two\nAdd one\nAdd three\n" {
+			t.Errorf("after the drag %q", got)
 		}
 	})
 }

@@ -51,8 +51,6 @@ type Options struct {
 	Platform   Platform
 	// Emit sends an event to the window.
 	Emit func(shared.AdarEvent)
-	// FixShellPath reads PATH from the user's login shell (off in tests).
-	FixShellPath bool
 	// AskpassExe is the binary git and ssh run for credentials: Adar itself, which plays the askpass helper when
 	// started with system.AskpassEnv set. Empty leaves network commands without prompts.
 	AskpassExe string

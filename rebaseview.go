@@ -153,6 +153,19 @@ func (a *app) rebaseEditor(repo, base string, l rebaseLoad) {
 			entries.Set(moveEntry(entries.Peek(), i, i+by))
 		}
 	}
+	drop := func(sha, over string, below bool) {
+		from, to := indexOf(sha), indexOf(over)
+		if from < 0 || to < 0 || from == to {
+			return
+		}
+		list := entries.Peek()
+		before := toDisplayIndex(len(list), to)
+		if below {
+			before++
+		}
+		entries.Set(moveEntry(list, from, dropTargetTodoIndex(len(list), from, before)))
+		selected.Set(sha)
+	}
 	issues := func() []rebaseIssue { return validateRebase(entries.Get()) }
 	blocked := func() string {
 		switch {
@@ -260,7 +273,7 @@ func (a *app) rebaseEditor(repo, base string, l rebaseLoad) {
 					return out
 				}, func(x, y []string) bool { return strings.Join(x, " ") == strings.Join(y, " ") })
 				ui.For(order, func(sha string) string { return sha }, func(sha string) {
-					a.rebaseRow(sha, entries, selected, move)
+					a.rebaseRow(sha, entries, selected, move, drop)
 				})
 			})
 		})
@@ -299,9 +312,12 @@ func rebaseMergeMessage(n int) string {
 	return these + ". An interactive rebase replays only the regular commits listed here: the history becomes linear and any change made in the merge itself (conflict resolutions, fixes added while merging) is lost."
 }
 
+// draggedRebaseRow is a commit dragged in the editor.
+type draggedRebaseRow struct{ sha string }
+
 // rebaseRow is a commit of the editor: its action, its commit, its message (edited in place for a reword, or for
-// a squash group on its head), and its author.
-func (a *app) rebaseRow(sha string, entries *ui.Signal[[]rebaseEntry], selected *ui.Signal[string], move func(string, int)) {
+// a squash group on its head), and its author. It is dragged above or below another one.
+func (a *app) rebaseRow(sha string, entries *ui.Signal[[]rebaseEntry], selected *ui.Signal[string], move func(string, int), drop func(sha, over string, below bool)) {
 	index := func() int {
 		for i, e := range entries.Get() {
 			if e.commit.SHA == sha {
@@ -326,12 +342,50 @@ func (a *app) rebaseRow(sha string, entries *ui.Signal[[]rebaseEntry], selected 
 			entries.Set(setAction(entries.Peek(), i, act))
 		}
 	}
-	ui.Column().Style(s.Width(s.Fill), s.BorderWidth(0, 0, 1, 0), s.BorderColor(tk.Border), s.Dynamic(func() s.Attr {
+	var row ui.Element
+	// edge is the side a dragged commit would land on: above (-1), below (1), or 0 for none.
+	edge := ui.NewSignal(0)
+	sideOf := func(at ui.Point) int {
+		_, y, ok := row.WindowToLocal(at.X, at.Y)
+		switch {
+		case !ok:
+			return 0
+		case y > row.Bounds().H/2:
+			return 1
+		}
+		return -1
+	}
+	ui.Column().Ref(&row).Style(s.Width(s.Fill), s.BorderWidth(0, 0, 1, 0), s.BorderColor(tk.Border), s.Dynamic(func() s.Attr {
 		if selected.Get() == sha {
 			return s.Background(tk.AccentSoft)
 		}
 		return s.Of()
-	})).OnClick(func() { selected.Set(sha) }).Children(func() {
+	})).OnClick(func() { selected.Set(sha) }).
+		Drag(draggedRebaseRow{sha}).
+		OnDragOver(func(_ draggedRebaseRow, over bool) {
+			if !over {
+				edge.Set(0)
+			}
+		}).
+		OnDragMove(func(from draggedRebaseRow, at ui.Point) {
+			if from.sha != sha {
+				edge.Set(sideOf(at))
+			}
+		}).
+		OnDrop(func(from draggedRebaseRow, at ui.Point) {
+			edge.Set(0)
+			if side := sideOf(at); side != 0 {
+				drop(from.sha, sha, side > 0)
+			}
+		}).Children(func() {
+		ui.Show(func() bool { return edge.Get() != 0 }, func() {
+			ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Height(2), s.Background(tk.Accent), s.Dynamic(func() s.Attr {
+				if edge.Get() < 0 {
+					return s.Top(0)
+				}
+				return s.Bottom(0)
+			}))
+		})
 		ui.Row().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8), s.Height(34), s.Padding(0, 12), s.Width(s.Fill), s.FontSize(fsSM)).Children(func() {
 			ui.Column().Style(s.NoShrink(true)).Children(func() {
 				for _, d := range []struct {
