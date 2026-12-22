@@ -311,7 +311,7 @@ func commitDate(ts int64, format shared.DateFormat) string {
 }
 
 // refPill is a ref's label: in its lane's colour, solid for the checked-out branch; tags in bone.
-func refPill(p pill, lane int) {
+func refPill(p pill, lane int) ui.Element {
 	line, ink := laneColor(lane), laneInk(lane)
 	look := s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(4), s.Height(20), s.Padding(0, 7, 0, 6), s.Radius(radiusSM), s.BorderWidth(1), refLabelFont, s.MinWidth(0), s.Shrink(1))
 	iconName := "monitor"
@@ -331,7 +331,7 @@ func refPill(p pill, lane int) {
 	default:
 		look = s.Of(look, s.BorderColor(line.Alpha(0.4)), s.Background(line.Alpha(0.14)), s.TextColor(ink))
 	}
-	ui.Row().Style(look).Tooltip(pillTitle(p)).Children(func() {
+	return ui.Row().Style(look).Tooltip(pillTitle(p)).Children(func() {
 		ui.Icon(icon(iconName)).Style(s.Width(12), s.Height(12), s.NoShrink(true))
 		if len(p.Remotes) > 0 {
 			ui.Icon(icon("cloud")).Style(s.Width(12), s.Height(12), s.NoShrink(true))

@@ -36,6 +36,8 @@ type app struct {
 	changed map[string]bool
 	// picture is the one a terminal's link shows large.
 	picture *ui.Signal[*terminalPicture]
+	// refDrop is the menu of a ref dropped on another.
+	refDrop *ui.Signal[*refDropMenu]
 	// quitting: the user agreed to lose what is open.
 	quitting bool
 
@@ -214,6 +216,7 @@ func newApp(b *backend.Backend) *app {
 		b:                 b,
 		changed:           map[string]bool{},
 		picture:           ui.NewSignal[*terminalPicture](nil),
+		refDrop:           ui.NewSignal[*refDropMenu](nil),
 		settings:          ui.NewSignalFunc(shared.DefaultSettings, deepEqual[shared.AppSettings]),
 		recent:            ui.NewSignalFunc([]shared.RecentRepo(nil), deepEqual[[]shared.RecentRepo]),
 		info:              ui.NewSignalFunc(shared.AppInfo{}, deepEqual[shared.AppInfo]),

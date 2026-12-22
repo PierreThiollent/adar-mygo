@@ -118,7 +118,9 @@ func (a *app) sidebarRow(r sidebarRow, filter *ui.Signal[string]) {
 	case sidebarKindRef:
 		ref := *r.node.ref
 		line, ink := sidebarBranchColors(ref)
-		ui.ButtonBase().Label(ref.Name).Tooltip(ref.Name).Style(sbRow, s.PaddingLeft(indent)).OnClick(func() { a.revealRef(ref) }).Children(func() {
+		row := ui.ButtonBase().Label(ref.Name).Tooltip(ref.Name).Style(sbRow, s.PaddingLeft(indent)).OnClick(func() { a.revealRef(ref) })
+		a.refDragging(row, a.active.Peek(), ref)
+		row.Children(func() {
 			switch {
 			case ref.Type == shared.RefTypeTag:
 				ui.Icon(icon("tag")).Style(s.Width(13), s.Height(13), s.NoShrink(true), s.TextColor(tk.RefTag))

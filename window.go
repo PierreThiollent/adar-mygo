@@ -55,6 +55,7 @@ func (a *app) view() {
 	})
 	a.toastViewport()
 	a.pictureDialog()
+	a.refDropPopover()
 	a.trustDialog()
 	a.settingsDialog(a.settingsOpen)
 	a.initDialog()

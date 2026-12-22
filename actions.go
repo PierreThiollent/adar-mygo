@@ -129,7 +129,19 @@ func (a *app) OpenURL(url string) {
 		a.toastError(err)
 	}
 }
-func (a *app) UpdateSubmodules(repo string) { a.later("Updating submodules") }
+func (a *app) UpdateSubmodules(repo string) {
+	var err error
+	a.runBusy("submodules", repo, "Updating submodules…", func() {
+		err = a.b.UpdateSubmodules(repo, shared.SubmoduleOptions{Init: true, Recursive: true})
+	}, func() {
+		a.refresh(repo)
+		if err != nil {
+			a.toastError(err)
+			return
+		}
+		a.toastSuccess("Submodules updated")
+	})
+}
 
 // stageFiles stages files of the working tree, with the sources of their renames.
 func (a *app) stageFiles(repo string, paths []string) {

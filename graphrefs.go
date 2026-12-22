@@ -74,7 +74,7 @@ func (a *app) graphRefLabels(repo string, pills []pill, lane int, width func() f
 		return labelsKey{fittedRefs(len(pills), available, refWidth, moreWidth), chip}
 	}, func(k labelsKey) {
 		for _, p := range pills[:k.shown] {
-			refPill(p, lane)
+			a.refDragging(refPill(p, lane), repo, p.Ref)
 		}
 		if hidden := pills[k.shown:]; len(hidden) > 0 {
 			refOverflow(hidden, lane)

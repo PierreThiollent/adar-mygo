@@ -248,8 +248,9 @@ func (a *app) Stash(repo string, ask bool) {
 	a.ask(q)
 }
 
-func (a *app) stash(repo, message string) {
-	opts := shared.StashSaveOptions{Message: message, IncludeUntracked: true}
+// stash stashes the changes to paths, or every one.
+func (a *app) stash(repo, message string, paths ...string) {
+	opts := shared.StashSaveOptions{Message: message, IncludeUntracked: true, Paths: paths}
 	var (
 		err      error
 		stashSHA string

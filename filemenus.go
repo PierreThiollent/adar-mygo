@@ -68,7 +68,7 @@ func (a *app) wipFileMenu(repo string, kind shared.DiffTargetKind, f shared.File
 	} else {
 		items = append(items, menuItem{Label: filesLabel(n, "Unstage file", "Unstage {n} files"), Icon: "minus", OnClick: func() { a.unstageFiles(repo, paths) }})
 	}
-	items = append(items, menuItem{Label: filesLabel(n, "Stash this file", "Stash {n} files"), Icon: "archive-restore", OnClick: func() { a.later("Stashing") }})
+	items = append(items, menuItem{Label: filesLabel(n, "Stash this file", "Stash {n} files"), Icon: "archive-restore", OnClick: func() { a.stash(repo, "", paths...) }})
 	if kind == shared.DiffUnstaged && n == 1 {
 		if opts := ignoreOptions(f.Path); len(opts) > 0 {
 			var sub []menuItem
