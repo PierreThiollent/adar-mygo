@@ -180,7 +180,7 @@ func (a *app) changeIndex(repo string, change func() error) {
 		if err != nil {
 			a.toastError(err)
 		}
-		a.loadStatus(repo, func() { a.followDiff(repo) })
+		a.loadStatus(repo)
 	})
 }
 
@@ -569,7 +569,7 @@ func (a *app) DiscardAll(repo string) {
 	a.confirmAction("Discard all unstaged changes?", "All unstaged modifications are reverted and untracked files are deleted. This cannot be undone.", "Discard all", true, func() {
 		var err error
 		a.run(func() { err = a.b.DiscardAll(repo) }, func() {
-			a.loadStatus(repo, func() { a.followDiff(repo) })
+			a.loadStatus(repo)
 			if err != nil {
 				a.toastError(err)
 				return

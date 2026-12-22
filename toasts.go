@@ -82,7 +82,8 @@ var toastIcons = map[toastKind]string{toastSuccess: "circle-check", toastInfo: "
 // toastViewport draws the toasts above the status bar, in the middle, as Electron's.
 func (a *app) toastViewport() {
 	ui.ToastViewportBase(func(v ui.Element) {
-		v.Style(s.Position(s.Absolute), s.Bottom(statusbarH+12), s.Left(0), s.Right(0), s.Align(s.Center), s.Gap(8), s.Width(s.Fill))
+		// It is as wide as the window: around the toasts, clicks are for what is under it.
+		v.Style(s.Position(s.Absolute), s.Bottom(statusbarH+12), s.Left(0), s.Right(0), s.Align(s.Center), s.Gap(8), s.Width(s.Fill)).PassThrough(true)
 	}, func(t ui.ToastParts) {
 		kind := toastKind(t.Type)
 		color, ok := toastColors[kind]
@@ -102,6 +103,6 @@ func (a *app) toastViewport() {
 				t.ActionButton().Style(cleanupLink, s.AlignSelf(s.Start)).Children(func() { ui.Text(t.Action) })
 			}
 		})
-		t.CloseButton().Style(remotesAction, s.Width(22), s.Height(22), s.NoShrink(true)).Children(func() { ui.Icon(icon("x")).Style(s.Width(14), s.Height(14)) })
+		t.CloseButton().Label("Close the notification").Style(remotesAction, s.Width(22), s.Height(22), s.NoShrink(true)).Children(func() { ui.Icon(icon("x")).Style(s.Width(14), s.Height(14)) })
 	})
 }

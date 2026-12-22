@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/PierreThiollent/adar-mygo/internal/shared"
@@ -31,4 +33,32 @@ func TestToasts(t *testing.T) {
 			t.Errorf("action ran %v, texts %q", ran, tt.Texts())
 		}
 	})
+}
+
+// A toast shows at the height of the commit button: only the toast itself may take the clicks there.
+func TestToastLeavesTheButtonsBesideItUsable(t *testing.T) {
+	a, tt, repo, _, _ := newNoticeApp(t)
+	if err := os.WriteFile(filepath.Join(repo, "notes.txt"), []byte("new\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runTestGit(repo, "add", "."); err != nil {
+		t.Fatal(err)
+	}
+	a.refresh(repo)
+	a.selectRow(repo, selection{Kind: selectWip})
+	frames(tt, 3)
+	a.toastSuccess("Identity set")
+	frames(tt, 3)
+	if err := tt.Focus("Commit summary"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("Add notes")
+	tt.Frame()
+	if err := tt.Click("Commit changes to 1 file"); err != nil {
+		t.Fatal(err)
+	}
+	// The toast's own button still works.
+	if err := tt.Click("Close the notification"); err != nil {
+		t.Error(err)
+	}
 }

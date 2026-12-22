@@ -548,7 +548,7 @@ func TestWindow(t *testing.T) {
 		if demo == "" {
 			t.Skip("set ADAR_DEMO_REPO to a repository made by scripts/make-fixture-repo.sh")
 		}
-		repo := filepath.Join(t.TempDir(), "wip")
+		repo := filepath.Join(realTempDir(t), "wip")
 		if err := os.CopyFS(repo, os.DirFS(demo)); err != nil {
 			t.Fatal(err)
 		}
@@ -666,7 +666,7 @@ func TestWindow(t *testing.T) {
 		if demo == "" {
 			t.Skip("set ADAR_DEMO_REPO to a repository made by scripts/make-fixture-repo.sh")
 		}
-		repo := filepath.Join(t.TempDir(), "refs")
+		repo := filepath.Join(realTempDir(t), "refs")
 		if err := os.CopyFS(repo, os.DirFS(demo)); err != nil {
 			t.Fatal(err)
 		}

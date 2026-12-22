@@ -42,7 +42,11 @@ func detailsKey(repo, sha string) string { return repo + "\x00" + sha }
 
 // loadDetails reads a commit's details once.
 func (a *app) loadDetails(repo, sha string) {
-	key := detailsKey(repo, sha)
+	a.loadDetailsWith(detailsKey(repo, sha), func() (shared.CommitDetails, error) { return a.b.CommitDetails(repo, sha) })
+}
+
+// loadDetailsWith reads the details kept under key, once.
+func (a *app) loadDetailsWith(key string, read func() (shared.CommitDetails, error)) {
 	if _, ok := a.details.Peek()[key]; ok {
 		return
 	}
@@ -50,7 +54,7 @@ func (a *app) loadDetails(repo, sha string) {
 		d   shared.CommitDetails
 		err error
 	)
-	a.run(func() { d, err = a.b.CommitDetails(repo, sha) }, func() {
+	a.run(func() { d, err = read() }, func() {
 		if err != nil {
 			a.toastError(err)
 			return
@@ -91,6 +95,8 @@ func (a *app) rightPanel() {
 			switch sel.Kind {
 			case selectCommit:
 				ui.Untrack(func() struct{} { a.commitPanel(t.Path, sel.SHA); return struct{}{} })
+			case selectStash:
+				ui.Untrack(func() struct{} { a.stashPanel(t.Path, sel.Index, sel.SHA); return struct{}{} })
 			case selectWip:
 				ui.Untrack(func() struct{} { a.wipPanel(t.Path); return struct{}{} })
 			case selectPull:
@@ -207,6 +213,11 @@ func (a *app) commitPanel(repo, sha string) {
 		}
 		a.lostNote(repo, sha, c.Subject)
 	})
+	a.changedFiles(repo, changeScope{kind: shared.DiffCommit, sha: sha}, details, "Files changed in this commit")
+}
+
+// changedFiles lists the files of a commit or a stash with their counts, once details has them.
+func (a *app) changedFiles(repo string, scope changeScope, details func() (shared.CommitDetails, bool), label string) {
 	ui.Show(func() bool { _, ok := details(); return ok }, func() {
 		d := ui.Untrack(func() shared.CommitDetails { d, _ := details(); return d })
 		ui.Row().Style(s.Align(s.Center), s.Gap(10), s.Height(34), s.Padding(0, 14), s.FontSize(fsSM), s.TextColor(tk.Text2)).Children(func() {
@@ -219,12 +230,46 @@ func (a *app) commitPanel(repo, sha string) {
 			ui.Text("+"+strconv.Itoa(d.Additions)).Style(s.Font(fontMono), s.TextColor(tk.FileAdded))
 			ui.Text("−"+strconv.Itoa(d.Deletions)).Style(s.Font(fontMono), s.TextColor(tk.FileDeleted))
 		})
-		a.fileList(repo, changeScope{kind: shared.DiffCommit, sha: sha}, d.Files, "Files changed in this commit")
+		a.fileList(repo, scope, d.Files, label)
 	}, func() {
 		ui.Row().Style(s.Grow(1), s.Justify(s.Center), s.Align(s.Start), s.Padding(20)).Children(func() {
 			ui.Spinner().Style(s.Width(16), s.Height(16))
 		})
 	})
+}
+
+// stashPanel shows a stash: its message, where and when it was made, its files, and what can be done with it.
+func (a *app) stashPanel(repo string, index int, sha string) {
+	refs := a.refs.Peek()[repo]
+	i := slices.IndexFunc(refs.Stashes, func(st shared.Stash) bool { return st.SHA == sha })
+	if i < 0 {
+		return
+	}
+	st := refs.Stashes[i]
+	key := detailsKey(repo, "stash:"+sha)
+	a.loadDetailsWith(key, func() (shared.CommitDetails, error) { return a.b.StashDetails(repo, index) })
+	details := func() (shared.CommitDetails, bool) { d, ok := a.details.Get()[key]; return d, ok }
+	ui.Row().Style(detHeader).Children(func() {
+		ui.Icon(icon("archive")).Style(s.Width(14), s.Height(14), s.TextColor(tk.RefStash))
+		ui.Text("STASH").Style(detLabel)
+		ui.Text(st.Ref).Style(s.Font(fontMono), s.FontSize(fsSM), s.TextColor(tk.Text1), s.Grow(1))
+		ui.Text("BASE").Style(detLabel)
+		ui.ButtonBase().Label("Go to the base commit").Tooltip("Go to the commit it was made on").Style(s.TextColor(tk.Link), s.Hover(s.Underline(true))).
+			OnClick(func() { a.selectRow(repo, selection{Kind: selectCommit, SHA: st.BaseSHA}) }).Children(func() {
+			ui.Text(short(st.BaseSHA)).Style(s.Font(fontMono), s.FontSize(fsSM))
+		})
+	})
+	ui.Column().Style(s.Gap(12), s.Padding(14, 14, 12, 14), s.Width(s.Fill), s.BorderWidth(0, 0, 1, 0), s.BorderColor(tk.Border)).Children(func() {
+		ui.Text(st.Message).Style(s.FontSize(fsLG), s.FontWeight(s.Medium), s.LineHeight(1.35), s.TextColor(tk.Text0))
+		ui.Text("stashed "+relativeTime(st.Date, time.Now().Unix())).Style(s.FontSize(fsSM), s.TextColor(tk.Text3))
+		ui.Row().Style(s.Gap(6), s.Width(s.Fill)).Children(func() {
+			ui.PrimaryButton("Pop").Tooltip("Apply the stash and remove it").OnClick(func() { a.PopStash(repo, index) })
+			ui.Button("Apply").Tooltip("Apply the stash and keep it").OnClick(func() { a.ApplyStash(repo, index) })
+			ui.Box().Style(s.Grow(1))
+			ui.Button("Delete…").OnClick(func() { a.DropStash(repo, index) })
+		})
+	})
+	a.changedFiles(repo, changeScope{kind: shared.DiffStash, index: index, sha: sha}, details, "Files in this stash")
 }
 
 // fileRow is a changed file: its status letter, its name and folder, its counts.

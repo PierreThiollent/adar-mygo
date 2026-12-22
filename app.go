@@ -5,6 +5,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 	"path/filepath"
 	"reflect"
@@ -44,6 +45,8 @@ type app struct {
 	revealed *ui.Signal[int]
 	// refDrop is the menu of a ref dropped on another.
 	refDrop *ui.Signal[*refDropMenu]
+	// graphScope is which branches each repository's graph was last read with.
+	graphScope map[string]string
 	// quitting: the user agreed to lose what is open.
 	quitting bool
 
@@ -225,6 +228,7 @@ func newApp(b *backend.Backend) *app {
 	a := &app{
 		b:                 b,
 		changed:           map[string]bool{},
+		graphScope:        map[string]string{},
 		picture:           ui.NewSignal[*terminalPicture](nil),
 		refDrop:           ui.NewSignal[*refDropMenu](nil),
 		revealed:          ui.NewSignal(0),
@@ -527,6 +531,7 @@ func (a *app) loadRefs(path string) {
 		page, logErr = a.b.Log(path, shared.LogOptions{MaxCount: loaded, Revisions: graphRevisions(&refs, hidden, solo, st.GraphShowRemotes)})
 		status, statusErr = a.b.Status(path)
 	}, func() {
+		before := a.shownIn(path)
 		if statusErr == nil {
 			m := maps.Clone(a.status.Peek())
 			m[path] = status
@@ -539,11 +544,13 @@ func (a *app) loadRefs(path string) {
 			a.refs.Set(m)
 		}
 		if refsErr == nil && logErr == nil {
+			a.graphScope[path] = fmt.Sprint(hidden, solo, st.GraphShowRemotes)
 			m := maps.Clone(a.logs.Peek())
 			m[path] = page.Commits
 			a.logs.Set(m)
 			a.more[path] = page.HasMore
 		}
+		a.settle(path, before)
 	})
 }
 
@@ -644,10 +651,12 @@ func (a *app) loadStatus(path string, then ...func()) {
 		if err != nil {
 			return
 		}
+		before := a.shownIn(path)
 		m := maps.Clone(a.status.Peek())
 		m[path] = status
 		a.status.Set(m)
 		a.checkContinue(path)
+		a.settle(path, before)
 		for _, f := range then {
 			f()
 		}
