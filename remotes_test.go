@@ -32,8 +32,8 @@ func TestRemotesDialog(t *testing.T) {
 		mustGit(filepath.Join(parent, "origin.git"), "push", "-q", filepath.Join(parent, "fork.git"), "main")
 
 		a, _ := newTestApp(t, map[string]string{
-			"trusted.json":  `{"version":1,"repos":["` + work + `"]}`,
-			"settings.json": `{"openTabs":["` + work + `"],"activeTab":"` + work + `","autoFetchMinutes":0}`,
+			"trusted.json":  `{"version":1,"repos":[` + quoted(work) + `]}`,
+			"settings.json": `{"openTabs":[` + quoted(work) + `],"activeTab":` + quoted(work) + `,"autoFetchMinutes":0}`,
 		})
 		tt := ui.NewTester(a.view, 1440, 900)
 		for range 5 {

@@ -78,8 +78,8 @@ func TestNetworkProgress(t *testing.T) {
 			t.Fatal(err, out)
 		}
 		a, _ := newTestApp(t, map[string]string{
-			"trusted.json":  `{"version":1,"repos":["` + repo + `"]}`,
-			"settings.json": `{"openTabs":["` + repo + `"],"activeTab":"` + repo + `"}`,
+			"trusted.json":  `{"version":1,"repos":[` + quoted(repo) + `]}`,
+			"settings.json": `{"openTabs":[` + quoted(repo) + `],"activeTab":` + quoted(repo) + `}`,
 		})
 		tt := ui.NewTester(a.view, 1440, 900)
 		tt.Frame()
@@ -107,8 +107,8 @@ func TestWindow(t *testing.T) {
 			t.Fatal(err, out)
 		}
 		a, _ := newTestApp(t, map[string]string{
-			"trusted.json":  `{"version":1,"repos":["` + repo + `"]}`,
-			"settings.json": `{"openTabs":["` + repo + `"],"activeTab":"` + repo + `"}`,
+			"trusted.json":  `{"version":1,"repos":[` + quoted(repo) + `]}`,
+			"settings.json": `{"openTabs":[` + quoted(repo) + `],"activeTab":` + quoted(repo) + `}`,
 		})
 		tt := ui.NewTester(a.view, 1440, 900)
 		// The traffic lights of a macOS window with a hidden title bar.
@@ -169,8 +169,8 @@ func TestWindow(t *testing.T) {
 			}
 			repos = append(repos, repo)
 		}
-		settings := `{"openTabs":["` + repos[0] + `","` + repos[1] + `","` + repos[2] + `"],"activeTab":"` + repos[1] + `","tabGroups":[{"id":"g1","name":"Acme","color":"sea","repos":["` + repos[0] + `","` + repos[1] + `"]}]}`
-		a, _ := newTestApp(t, map[string]string{"settings.json": settings, "trusted.json": `{"version":1,"repos":["` + repos[0] + `","` + repos[1] + `","` + repos[2] + `"]}`})
+		settings := `{"openTabs":[` + quoted(repos[0]) + `,` + quoted(repos[1]) + `,` + quoted(repos[2]) + `],"activeTab":` + quoted(repos[1]) + `,"tabGroups":[{"id":"g1","name":"Acme","color":"sea","repos":[` + quoted(repos[0]) + `,` + quoted(repos[1]) + `]}]}`
+		a, _ := newTestApp(t, map[string]string{"settings.json": settings, "trusted.json": `{"version":1,"repos":[` + quoted(repos[0]) + `,` + quoted(repos[1]) + `,` + quoted(repos[2]) + `]}`})
 		tt := ui.NewTester(a.view, 1440, 900)
 		shot(t, tt, "groups")
 		if !tt.HasText("Acme") || len(a.tabs.Peek()) != 3 {
@@ -252,8 +252,8 @@ func TestWindow(t *testing.T) {
 			repos = append(repos, repo)
 		}
 		a, _ := newTestApp(t, map[string]string{
-			"settings.json": `{"openTabs":["` + repos[0] + `","` + repos[1] + `"],"activeTab":"` + repos[0] + `"}`,
-			"trusted.json":  `{"version":1,"repos":["` + repos[0] + `","` + repos[1] + `"]}`,
+			"settings.json": `{"openTabs":[` + quoted(repos[0]) + `,` + quoted(repos[1]) + `],"activeTab":` + quoted(repos[0]) + `}`,
+			"trusted.json":  `{"version":1,"repos":[` + quoted(repos[0]) + `,` + quoted(repos[1]) + `]}`,
 		})
 		tt := ui.NewTester(a.view, 1440, 900)
 		menu := a.tabMenu(repos[1])
@@ -370,7 +370,7 @@ func TestWindow(t *testing.T) {
 		if demo == "" {
 			t.Skip("set ADAR_DEMO_REPO to a repository made by scripts/make-fixture-repo.sh")
 		}
-		a, p := newTestApp(t, map[string]string{"trusted.json": `{"version":1,"repos":["` + demo + `"]}`})
+		a, p := newTestApp(t, map[string]string{"trusted.json": `{"version":1,"repos":[` + quoted(demo) + `]}`})
 		p.picked = demo
 		tt := ui.NewTester(a.view, 1440, 900)
 		if err := tt.Click("Open a repository"); err != nil {
@@ -558,8 +558,8 @@ func TestWindow(t *testing.T) {
 			}
 		}
 		a, _ := newTestApp(t, map[string]string{
-			"trusted.json":  `{"version":1,"repos":["` + repo + `"]}`,
-			"settings.json": `{"openTabs":["` + repo + `"],"activeTab":"` + repo + `"}`,
+			"trusted.json":  `{"version":1,"repos":[` + quoted(repo) + `]}`,
+			"settings.json": `{"openTabs":[` + quoted(repo) + `],"activeTab":` + quoted(repo) + `}`,
 		})
 		tt := ui.NewTester(a.view, 1440, 900)
 		for range 5 {
@@ -677,8 +677,8 @@ func TestWindow(t *testing.T) {
 			}
 		}
 		a, _ := newTestApp(t, map[string]string{
-			"trusted.json":  `{"version":1,"repos":["` + repo + `"]}`,
-			"settings.json": `{"openTabs":["` + repo + `"],"activeTab":"` + repo + `"}`,
+			"trusted.json":  `{"version":1,"repos":[` + quoted(repo) + `]}`,
+			"settings.json": `{"openTabs":[` + quoted(repo) + `],"activeTab":` + quoted(repo) + `}`,
 		})
 		tt := ui.NewTester(a.view, 1440, 900)
 		for range 5 {
@@ -779,8 +779,8 @@ func TestWindow(t *testing.T) {
 		mustGit(work, "push", "-q", "-u", "origin", "main")
 		commit(work, "b.txt", "second")
 		a, _ := newTestApp(t, map[string]string{
-			"trusted.json":  `{"version":1,"repos":["` + work + `"]}`,
-			"settings.json": `{"openTabs":["` + work + `"],"activeTab":"` + work + `"}`,
+			"trusted.json":  `{"version":1,"repos":[` + quoted(work) + `]}`,
+			"settings.json": `{"openTabs":[` + quoted(work) + `],"activeTab":` + quoted(work) + `}`,
 		})
 		tt := ui.NewTester(a.view, 1440, 900)
 		for range 5 {
@@ -819,8 +819,8 @@ func TestWindow(t *testing.T) {
 			t.Skip("set ADAR_DEMO_REPO to a repository made by scripts/make-fixture-repo.sh")
 		}
 		a, _ := newTestApp(t, map[string]string{
-			"trusted.json":  `{"version":1,"repos":["` + demo + `"]}`,
-			"settings.json": `{"graphPageSize":5,"openTabs":["` + demo + `"],"activeTab":"` + demo + `"}`,
+			"trusted.json":  `{"version":1,"repos":[` + quoted(demo) + `]}`,
+			"settings.json": `{"graphPageSize":5,"openTabs":[` + quoted(demo) + `],"activeTab":` + quoted(demo) + `}`,
 		})
 		// A window showing three rows: the list scrolls, and its end reads the next page.
 		tt := ui.NewTester(a.view, 1440, 260)

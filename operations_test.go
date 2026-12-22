@@ -50,8 +50,8 @@ func TestOperationsInTheWindow(t *testing.T) {
 	t.Run("merges into a conflict, resolves it in the conflict tool and commits the merge from the banner", func(t *testing.T) {
 		repo := conflictRepo(t)
 		a, _ := newTestApp(t, map[string]string{
-			"trusted.json":  `{"version":1,"repos":["` + repo + `"]}`,
-			"settings.json": `{"openTabs":["` + repo + `"],"activeTab":"` + repo + `","autoFetchMinutes":0}`,
+			"trusted.json":  `{"version":1,"repos":[` + quoted(repo) + `]}`,
+			"settings.json": `{"openTabs":[` + quoted(repo) + `],"activeTab":` + quoted(repo) + `,"autoFetchMinutes":0}`,
 		})
 		tt := ui.NewTester(a.view, 1440, 900)
 		frames(tt, 5)
@@ -108,8 +108,8 @@ func TestOperationsInTheWindow(t *testing.T) {
 	t.Run("stashes, pops, and undoes a commit back into the composer", func(t *testing.T) {
 		repo := conflictRepo(t)
 		a, _ := newTestApp(t, map[string]string{
-			"trusted.json":  `{"version":1,"repos":["` + repo + `"]}`,
-			"settings.json": `{"openTabs":["` + repo + `"],"activeTab":"` + repo + `","autoFetchMinutes":0}`,
+			"trusted.json":  `{"version":1,"repos":[` + quoted(repo) + `]}`,
+			"settings.json": `{"openTabs":[` + quoted(repo) + `],"activeTab":` + quoted(repo) + `,"autoFetchMinutes":0}`,
 		})
 		tt := ui.NewTester(a.view, 1440, 900)
 		frames(tt, 5)
@@ -177,8 +177,8 @@ func TestInteractiveRebaseInTheWindow(t *testing.T) {
 		}
 		base := strings.TrimSpace(git("rev-parse", "HEAD~3"))
 		a, _ := newTestApp(t, map[string]string{
-			"trusted.json":  `{"version":1,"repos":["` + repo + `"]}`,
-			"settings.json": `{"openTabs":["` + repo + `"],"activeTab":"` + repo + `","autoFetchMinutes":0}`,
+			"trusted.json":  `{"version":1,"repos":[` + quoted(repo) + `]}`,
+			"settings.json": `{"openTabs":[` + quoted(repo) + `],"activeTab":` + quoted(repo) + `,"autoFetchMinutes":0}`,
 		})
 		tt := ui.NewTester(a.view, 1440, 900)
 		frames(tt, 5)

@@ -319,9 +319,9 @@ func TestSettings(t *testing.T) {
 		}
 		got := SanitizeSettings(def, map[string]any{
 			"terminalLaunchers": []any{map[string]any{"id": "aider", "name": "Aider", "command": "aider"}, map[string]any{"id": "x y", "name": "bad", "command": "x"}},
-			"terminalViews":     map[string]any{"/p/landing": "terminal", "/p/api": "graph", "relative/path": "both", "/p/web": "sideways"},
+			"terminalViews":     map[string]any{rootedPath("/p/landing"): "terminal", rootedPath("/p/api"): "graph", "relative/path": "both", rootedPath("/p/web"): "sideways"},
 		})
-		if !reflect.DeepEqual(got.TerminalLaunchers, []shared.TerminalLauncher{{ID: "aider", Name: "Aider", Command: "aider"}}) || !reflect.DeepEqual(got.TerminalViews, map[string]shared.TerminalViewMode{"/p/landing": "terminal"}) {
+		if !reflect.DeepEqual(got.TerminalLaunchers, []shared.TerminalLauncher{{ID: "aider", Name: "Aider", Command: "aider"}}) || !reflect.DeepEqual(got.TerminalViews, map[string]shared.TerminalViewMode{rootedPath("/p/landing"): "terminal"}) {
 			t.Errorf("launchers %+v, views %+v", got.TerminalLaunchers, got.TerminalViews)
 		}
 		if def.ImageDiffMode != "side" || !def.ImageDiffIgnoreAntialiasing {
@@ -337,31 +337,31 @@ func TestSettings(t *testing.T) {
 
 	t.Run("keeps only well-formed tab groups", func(t *testing.T) {
 		var patch map[string]any
-		json.Unmarshal([]byte(`{"tabGroups":[
+		json.Unmarshal([]byte(rooted(`{"tabGroups":[
 			{"id":"p","name":"  OverlayOn\n","color":"blue","repos":["/w/p/api","/w/p/app","/w/p/api","relative"],"collapsed":true},
 			{"id":"p","name":"duplicate id","color":"red","repos":["/x"]},
 			{"id":"q","name":"Other","color":"rainbow","repos":["/w/p/app","/w/q"],"collapsed":"yes"},
 			{"id":"empty","name":"No repos","color":"green","repos":["/w/p/api"]},
 			"garbage",
 			{"id":"r","name":4,"color":"pink","repos":"nope"}],
-			"groupSuggestionsDismissed":["/w",5]}`), &patch)
+			"groupSuggestionsDismissed":["/w",5]}`)), &patch)
 		s := SanitizeSettings(def, patch)
 		// Colours saved before the Basoa palette map to their closest colour; unknown ones become mist.
 		want := []shared.TabGroup{
-			{ID: "p", Name: "OverlayOn", Color: "sea", Repos: []string{"/w/p/api", "/w/p/app"}, Collapsed: true},
-			{ID: "q", Name: "Other", Color: "mist", Repos: []string{"/w/q"}},
+			{ID: "p", Name: "OverlayOn", Color: "sea", Repos: []string{rootedPath("/w/p/api"), rootedPath("/w/p/app")}, Collapsed: true},
+			{ID: "q", Name: "Other", Color: "mist", Repos: []string{rootedPath("/w/q")}},
 		}
 		if !reflect.DeepEqual(s.TabGroups, want) {
 			t.Errorf("groups %+v", s.TabGroups)
 		}
-		json.Unmarshal([]byte(`{"tabGroups":[
+		json.Unmarshal([]byte(rooted(`{"tabGroups":[
 			{"id":"a","name":"A","color":"ember","repos":["/w/a"]},
 			{"id":"b","name":"B","color":"purple","repos":["/w/b"]},
 			{"id":"c","name":"C","color":"constructor","repos":["/w/c"]},
 			{"id":"d","name":"D","color":"#E8559A","repos":["/w/d"]},
 			{"id":"e","name":"E","color":"#E59","repos":["/w/e"]},
 			{"id":"f","name":"F","color":"#nothex","repos":["/w/f"]}],
-			"recentGroupColors":["#00B8C4","nope","#00b8c4","#123",7]}`), &patch)
+			"recentGroupColors":["#00B8C4","nope","#00b8c4","#123",7]}`)), &patch)
 		kept := SanitizeSettings(def, patch)
 		var colours []shared.GroupColor
 		for _, g := range kept.TabGroups {
@@ -483,20 +483,20 @@ func TestSettings(t *testing.T) {
 		os.WriteFile(filepath.Join(dir, "recents.json"), []byte(`[{"path":"/repos/old","name":"old","lastOpened":1}]`), 0o644)
 		os.WriteFile(filepath.Join(dir, "trusted.json"), []byte("{ not json"), 0o644)
 		store := NewSettingsStore(dir)
-		if ok, _ := store.IsTrustedRepo([]string{"/repos/old"}); ok {
+		if ok, _ := store.IsTrustedRepo([]string{rootedPath("/repos/old")}); ok {
 			t.Error("old trusted")
 		}
-		store.TrustRepo("/repos/new")
+		store.TrustRepo(rootedPath("/repos/new"))
 		store.TrustRepo("relative/ignored")
-		if ok, _ := store.IsTrustedRepo([]string{"/x", "/repos/new"}); !ok {
+		if ok, _ := store.IsTrustedRepo([]string{rootedPath("/x"), rootedPath("/repos/new")}); !ok {
 			t.Error("new not trusted")
 		}
 		store.Flush()
 		reloaded := NewSettingsStore(dir)
-		if ok, _ := reloaded.IsTrustedRepo([]string{"/repos/new"}); !ok {
+		if ok, _ := reloaded.IsTrustedRepo([]string{rootedPath("/repos/new")}); !ok {
 			t.Error("not persisted")
 		}
-		if ok, _ := reloaded.IsTrustedRepo([]string{"/repos/old", "relative/ignored"}); ok {
+		if ok, _ := reloaded.IsTrustedRepo([]string{rootedPath("/repos/old"), "relative/ignored"}); ok {
 			t.Error("trusts what it should not")
 		}
 	})
@@ -761,3 +761,14 @@ func TestPrivateTempDir(t *testing.T) {
 		}
 	})
 }
+
+// rootedPath is a made-up absolute path on this system: Windows' start with a drive.
+func rootedPath(path string) string {
+	if runtime.GOOS == "windows" {
+		return "C:" + path
+	}
+	return path
+}
+
+// rooted is JSON whose absolute paths are this system's.
+func rooted(text string) string { return strings.ReplaceAll(text, `"/`, `"`+rootedPath("/")) }

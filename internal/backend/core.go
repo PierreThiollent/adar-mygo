@@ -79,7 +79,7 @@ func notFound(message, stderr string) *shared.AdarError {
 // notARepo says p is no repository; detail replaces the usual message.
 func notARepo(p, detail, stderr string) *shared.AdarError {
 	if detail == "" {
-		detail = fmt.Sprintf("%q is not a Git repository. Choose a folder that contains a .git directory, or initialise one.", p)
+		detail = fmt.Sprintf("\"%s\" is not a Git repository. Choose a folder that contains a .git directory, or initialise one.", p)
 	}
 	return &shared.AdarError{AdarErrorPayload: shared.AdarErrorPayload{Message: detail, Code: shared.CodeNotARepo, Stderr: stderr}}
 }
@@ -327,7 +327,7 @@ func (b *Backend) locateRepo(dir string) (repoLocation, error) {
 	}
 	if r.Code != 0 {
 		if dubiousRe.MatchString(r.Stderr) {
-			return repoLocation{}, notARepo(dir, fmt.Sprintf("Git refuses to open %q because it is owned by another user. Run: git config --global --add safe.directory %q", dir, dir), r.Stderr)
+			return repoLocation{}, notARepo(dir, fmt.Sprintf("Git refuses to open \"%s\" because it is owned by another user. Run: git config --global --add safe.directory \"%s\"", dir, dir), r.Stderr)
 		}
 		return repoLocation{}, notARepo(dir, "", r.Stderr)
 	}
@@ -462,7 +462,7 @@ func (b *Backend) assertTrusted(loc repoLocation) error {
 	}
 	return &shared.AdarError{AdarErrorPayload: shared.AdarErrorPayload{
 		Code:    shared.CodeUntrustedRepo,
-		Message: fmt.Sprintf("%q is configured to make Git run commands (%s). Trust the repository to open it.", loc.root, what),
+		Message: fmt.Sprintf("\"%s\" is configured to make Git run commands (%s). Trust the repository to open it.", loc.root, what),
 		Details: found,
 	}}
 }
@@ -516,7 +516,7 @@ func (b *Backend) CloseRepo(repo string) error {
 func assertNoDotGitComponent(target string) error {
 	for _, part := range strings.FieldsFunc(target, func(r rune) bool { return r == '/' || r == '\\' }) {
 		if IsDotGitName(part) {
-			return invalidArgument(fmt.Sprintf("Refusing to create a repository in or inside a \".git\" folder: %q", target))
+			return invalidArgument(fmt.Sprintf("Refusing to create a repository in or inside a \".git\" folder: \"%s\"", target))
 		}
 	}
 	return nil

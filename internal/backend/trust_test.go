@@ -162,9 +162,9 @@ func TestOpenRepoTrustGate(t *testing.T) {
 		// Windows has no executable bit: there every file in hooks/ but the samples counts.
 		want := []string{"filter.x.clean = touch /tmp/adar-should-not-run"}
 		if runtime.GOOS == "windows" {
-			want = append(want, "hook: "+filepath.Join(".git", "hooks", "notes.txt"))
+			want = append(want, "hook: .git/hooks/notes.txt")
 		}
-		want = append(want, "hook: "+filepath.Join(".git", "hooks", "post-checkout"))
+		want = append(want, "hook: .git/hooks/post-checkout")
 		_, err := b.OpenRepo(repo)
 		if e := untrusted(t, err); !reflect.DeepEqual(e.Details, want) {
 			t.Errorf("details %q", e.Details)

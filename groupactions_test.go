@@ -12,10 +12,10 @@ import (
 func newGroupApp(t *testing.T) *app {
 	t.Helper()
 	a, _ := newTestApp(t, nil)
-	for _, p := range []string{"/w/api", "/w/app", "/x/site"} {
+	for _, p := range []string{rooted("/w/api"), rooted("/w/app"), rooted("/x/site")} {
 		a.tabs.Set(append(slices.Clone(a.tabs.Peek()), openTab{Path: p, Info: shared.RepoInfo{Path: p, Name: folderName(p)}}))
 	}
-	a.saveGroups([]*shared.TabGroup{{ID: "g", Name: "Work", Color: "fern", Repos: []string{"/w/api", "/w/app", "/w/docs"}}})
+	a.saveGroups([]*shared.TabGroup{{ID: "g", Name: "Work", Color: "fern", Repos: []string{rooted("/w/api"), rooted("/w/app"), rooted("/w/docs")}}})
 	return a
 }
 
@@ -38,7 +38,7 @@ func TestGroupMenu(t *testing.T) {
 	})
 	t.Run("moves the group past its neighbour", func(t *testing.T) {
 		a.moveGroup("g", 1)
-		eq(t, "tabs", tabPaths(a), []string{"/x/site", "/w/api", "/w/app"})
+		eq(t, "tabs", tabPaths(a), []string{rooted("/x/site"), rooted("/w/api"), rooted("/w/app")})
 	})
 	t.Run("gives it a custom colour, remembered", func(t *testing.T) {
 		a.setGroupColor("g", "#e8559a")
@@ -48,7 +48,7 @@ func TestGroupMenu(t *testing.T) {
 	})
 	t.Run("closes its tabs and keeps it", func(t *testing.T) {
 		a.closeGroup("g")
-		eq(t, "tabs", tabPaths(a), []string{"/x/site"})
+		eq(t, "tabs", tabPaths(a), []string{rooted("/x/site")})
 		if _, ok := a.groupByID("g"); !ok {
 			t.Error("the group went with its tabs")
 		}

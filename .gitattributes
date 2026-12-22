@@ -1,0 +1,5 @@
+# The same bytes on every system: tests compare texts, and the app embeds its resources.
+* text=auto eol=lf
+*.png binary
+*.ttf binary
+*.icns binary

@@ -33,7 +33,7 @@ func TestWrapLongLinesInDiff(t *testing.T) {
 	original := strings.Repeat("a long line ", 60) + "\nnext line\n"
 	write(original)
 	a, _ := newTestApp(t, map[string]string{
-		"trusted.json":  `{"version":1,"repos":["` + repo + `"]}`,
+		"trusted.json":  `{"version":1,"repos":[` + quoted(repo) + `]}`,
 		"settings.json": `{"diffViewMode":"split"}`,
 	})
 	var state *editor.DiffState

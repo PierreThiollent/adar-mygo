@@ -81,7 +81,7 @@ func (b *Backend) CloneRepo(url, parentDir string, opts shared.CloneOptions) (sh
 		return shared.RepoInfo{}, err
 	}
 	if e := emptiness(target); e == "file" || e == "non-empty" {
-		return shared.RepoInfo{}, invalidArgument(fmt.Sprintf("%q already exists and is not an empty folder. Choose another name or location.", target))
+		return shared.RepoInfo{}, invalidArgument(fmt.Sprintf("\"%s\" already exists and is not an empty folder. Choose another name or location.", target))
 	}
 	if err := os.MkdirAll(parent, 0o755); err != nil {
 		return shared.RepoInfo{}, err

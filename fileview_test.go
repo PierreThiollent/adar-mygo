@@ -39,7 +39,7 @@ func historyRepo(t *testing.T) string {
 func TestFileHistoryAndBlame(t *testing.T) {
 	t.Run("lists a file's commits across its rename, with the diff of the one chosen, then blames it", func(t *testing.T) {
 		repo := historyRepo(t)
-		a, p := newTestApp(t, map[string]string{"trusted.json": `{"version":1,"repos":["` + repo + `"]}`})
+		a, p := newTestApp(t, map[string]string{"trusted.json": `{"version":1,"repos":[` + quoted(repo) + `]}`})
 		p.picked = repo
 		tt := ui.NewTester(a.view, 1440, 900)
 		if err := tt.Click("Open a repository"); err != nil {

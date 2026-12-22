@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/PierreThiollent/adar-mygo/internal/shared"
@@ -94,7 +95,8 @@ func TestWhatADocumentRefersTo(t *testing.T) {
 	home, _ := os.UserHomeDir()
 
 	t.Run("is read beside the document, from its repository or from the home", func(t *testing.T) {
-		fileURL := (&url.URL{Scheme: "file", Path: filepath.ToSlash(readme)}).String()
+		// A Windows path has its drive after the slash: file:///C:/…
+		fileURL := (&url.URL{Scheme: "file", Path: "/" + strings.TrimPrefix(filepath.ToSlash(readme), "/")}).String()
 		for ref, want := range map[string]Reference{
 			"img/a%20b.png":       {Path: at("repo", "docs", "img", "a b.png")},
 			"../README.md#set-up": {Path: readme, Anchor: "set-up"},

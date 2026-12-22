@@ -20,7 +20,7 @@ func TestTheReflogView(t *testing.T) {
 		git("commit", "-q", "--allow-empty", "-m", "Try an idea")
 		git("commit", "-q", "--allow-empty", "-m", "Polish the idea")
 		git("reset", "-q", "--hard", "HEAD~2")
-		a, p := newTestApp(t, map[string]string{"trusted.json": `{"version":1,"repos":["` + repo + `"]}`})
+		a, p := newTestApp(t, map[string]string{"trusted.json": `{"version":1,"repos":[` + quoted(repo) + `]}`})
 		p.picked = repo
 		tt := ui.NewTester(a.view, 1440, 900)
 		if err := tt.Click("Open a repository"); err != nil {

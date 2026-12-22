@@ -21,7 +21,7 @@ func newNoticeApp(t *testing.T) (a *app, tt *ui.Tester, repo string, terminals *
 		}
 	}
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "trusted.json"), []byte(`{"version":1,"repos":["`+repo+`"]}`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "trusted.json"), []byte(`{"version":1,"repos":[`+quoted(repo)+`]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	terminals, agents = new([]shared.TerminalNotice), new([]shared.AgentNotice)

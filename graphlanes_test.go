@@ -27,7 +27,7 @@ func TestTheLanesOfAWideGraph(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		a, p := newTestApp(t, map[string]string{"trusted.json": `{"version":1,"repos":["` + repo + `"]}`})
+		a, p := newTestApp(t, map[string]string{"trusted.json": `{"version":1,"repos":[` + quoted(repo) + `]}`})
 		p.picked = repo
 		tt := ui.NewTester(a.view, 1440, 900)
 		if err := tt.Click("Open a repository"); err != nil {

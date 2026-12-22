@@ -8,6 +8,9 @@ import (
 )
 
 func TestDesktopToolPath(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the PATH of a macOS app")
+	}
 	got := DesktopToolPath("/usr/bin:/bin:/usr/local/bin", "/Users/pierre")
 	want := "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin:/Users/pierre/.local/bin"
 	if got != want {

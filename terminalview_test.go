@@ -24,7 +24,7 @@ func TestTerminalsInTheWindow(t *testing.T) {
 			}
 		}
 		dir := t.TempDir()
-		if err := os.WriteFile(dir+"/trusted.json", []byte(`{"version":1,"repos":["`+repo+`"]}`), 0o644); err != nil {
+		if err := os.WriteFile(dir+"/trusted.json", []byte(`{"version":1,"repos":[`+quoted(repo)+`]}`), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		// The backend's events come back on this goroutine, as the window's Post brings them to its thread.

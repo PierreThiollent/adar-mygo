@@ -196,7 +196,7 @@ func TestLog(t *testing.T) {
 	t.Run("rejects non-repositories with NOT_A_REPO", func(t *testing.T) {
 		_, err := b.Log(tempDir(t), shared.LogOptions{})
 		expectCode(t, err, shared.CodeNotARepo)
-		_, err = b.Log("/definitely/not/here", shared.LogOptions{})
+		_, err = b.Log(filepath.Join(tempDir(t), "not", "here"), shared.LogOptions{})
 		expectCode(t, err, shared.CodeNotFound)
 		_, err = b.Refs(tempDir(t))
 		expectCode(t, err, shared.CodeNotARepo)

@@ -15,6 +15,8 @@ func TestCommonFolder(t *testing.T) {
 		{[]string{"/w/shop/api"}, "/w/shop"},
 		{[]string{"/w/shop/api", "/w/shopping/app"}, "/w"},
 		{[]string{"/w/shop/api", "/x/app"}, "/"},
+		{[]string{`C:\w\shop\api`, `C:\w\shop\app`}, `C:\w\shop`},
+		{[]string{`\\server\code\api`, `\\server\code\app`}, `\\server\code`},
 		{nil, ""},
 	} {
 		eq(t, "folder", commonFolder(c.paths), c.want)

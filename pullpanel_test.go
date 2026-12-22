@@ -26,8 +26,8 @@ func TestPullRequestsInTheWindow(t *testing.T) {
 			}
 		}
 		a, _ := newTestApp(t, map[string]string{
-			"trusted.json":  `{"version":1,"repos":["` + repo + `"]}`,
-			"settings.json": `{"openTabs":["` + repo + `"],"activeTab":"` + repo + `","autoFetchMinutes":0}`,
+			"trusted.json":  `{"version":1,"repos":[` + quoted(repo) + `]}`,
+			"settings.json": `{"openTabs":[` + quoted(repo) + `],"activeTab":` + quoted(repo) + `,"autoFetchMinutes":0}`,
 		})
 		tt := ui.NewTester(a.view, 1440, 900)
 		frames(tt, 4)
@@ -122,8 +122,8 @@ func TestPullRequestsInTheWindow(t *testing.T) {
 		git("commit", "-q", "-am", "Change a")
 		head := git("rev-parse", "HEAD")
 		a, _ := newTestApp(t, map[string]string{
-			"trusted.json":  `{"version":1,"repos":["` + repo + `"]}`,
-			"settings.json": `{"openTabs":["` + repo + `"],"activeTab":"` + repo + `","autoFetchMinutes":0}`,
+			"trusted.json":  `{"version":1,"repos":[` + quoted(repo) + `]}`,
+			"settings.json": `{"openTabs":[` + quoted(repo) + `],"activeTab":` + quoted(repo) + `,"autoFetchMinutes":0}`,
 		})
 		tt := ui.NewTester(a.view, 1440, 900)
 		frames(tt, 4)

@@ -5,7 +5,6 @@ package main
 // active tab, by the key of its terminals ("group:<id>").
 
 import (
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -38,21 +37,34 @@ func (a *app) activeGroup() (shared.TabGroup, bool) {
 	return groups[i], true
 }
 
-// commonFolder is the folder paths share, the one above for a single path.
+// commonFolder is the folder paths share, the one above for a single path; their separator is Windows' or the others'.
 func commonFolder(paths []string) string {
 	if len(paths) == 0 {
 		return ""
 	}
-	common := parentFolder(paths[0])
+	sep := "/"
+	if strings.Contains(paths[0], "\\") && !strings.Contains(paths[0], "/") {
+		sep = "\\"
+	}
+	folders := func(path string) []string {
+		parts := strings.FieldsFunc(path, func(r rune) bool { return r == '/' || r == '\\' })
+		return parts[:max(0, len(parts)-1)]
+	}
+	common := folders(paths[0])
 	for _, p := range paths[1:] {
-		for common != "" && p != common && !strings.HasPrefix(p, strings.TrimRight(common, "/\\")+string(filepath.Separator)) {
-			common = parentFolder(common)
+		other := folders(p)
+		n := 0
+		for n < min(len(common), len(other)) && common[n] == other[n] {
+			n++
 		}
+		common = common[:n]
 	}
-	if common == "" {
-		return string(filepath.Separator)
+	// What precedes the first name: "/", a server's two backslashes, or nothing before a drive.
+	lead := paths[0][:len(paths[0])-len(strings.TrimLeft(paths[0], "/\\"))]
+	if len(common) == 0 {
+		return cmpOr(lead, sep)
 	}
-	return common
+	return lead + strings.Join(common, sep)
 }
 
 // groupFolder is where a group's terminals start: the folder chosen for it, else the one its repositories share.

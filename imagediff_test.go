@@ -50,8 +50,8 @@ func TestImageDiffView(t *testing.T) {
 		t.Fatal(err)
 	}
 	a, _ := newTestApp(t, map[string]string{
-		"trusted.json":  `{"version":1,"repos":["` + repo + `"]}`,
-		"settings.json": `{"openTabs":["` + repo + `"],"activeTab":"` + repo + `"}`,
+		"trusted.json":  `{"version":1,"repos":[` + quoted(repo) + `]}`,
+		"settings.json": `{"openTabs":[` + quoted(repo) + `],"activeTab":` + quoted(repo) + `}`,
 	})
 	tt := ui.NewTester(a.view, 1440, 900)
 	for range 5 {
