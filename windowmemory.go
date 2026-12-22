@@ -7,13 +7,12 @@ package main
 import (
 	"encoding/json"
 	"time"
-
-	"github.com/egoist/mygo/ui"
 )
 
 const (
-	windowMemoryKey   = "window"
-	windowMemoryDelay = 400 * time.Millisecond
+	windowMemoryKey = "window"
+	// memoryDelay lets a drag settle before what it changed is written.
+	memoryDelay = 400 * time.Millisecond
 	// maxFolderChoices is how many folders opened or closed are kept per repository, the latest.
 	maxFolderChoices = 500
 )
@@ -86,25 +85,4 @@ func (a *app) windowNow() windowMemory {
 		LeftHidden: a.leftHidden.Get(), RightHidden: a.rightHidden.Get(), TreeHidden: a.treeHidden.Get(),
 		TreeWidth: a.treeWidth.Get(), HistoryWidth: a.historyWidth.Get(), BlameWidth: a.blameWidth.Get(),
 	}
-}
-
-// rememberWindow keeps the window's look as it changes, once a drag settles.
-func (a *app) rememberWindow(c *ui.Context) {
-	var cancel func()
-	first := true
-	ui.Effect(func() {
-		now := a.windowNow()
-		if first || a.store == nil {
-			first = false
-			return
-		}
-		if cancel != nil {
-			cancel()
-		}
-		cancel = c.After(windowMemoryDelay, func() {
-			// Numbers, booleans and names: it always encodes.
-			data, _ := json.Marshal(now)
-			a.store.set(windowMemoryKey, string(data))
-		})
-	})
 }

@@ -5,6 +5,7 @@ package main
 // components/agents/agentStore.ts).
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -25,6 +26,11 @@ const (
 func (a *app) onRepoChanged(repo string, scopes []shared.RepoChangeScope) {
 	if a.window == nil || a.repoTab(repo) == nil {
 		return
+	}
+	if t := a.reviewFor.Peek()[repo]; t != nil && t.Number == ownWork {
+		m := maps.Clone(a.workChanged.Peek())
+		m[repo] = time.Now()
+		a.workChanged.Set(m)
 	}
 	all, waiting := a.changed[repo]
 	a.changed[repo] = all || slices.Contains(scopes, shared.ChangedRefs)

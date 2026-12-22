@@ -77,7 +77,14 @@ func (a *app) rightPanel() {
 			}
 			if r := a.reviewFor.Get()[t.Path]; r != nil {
 				n := r.Number
-				ui.Untrack(func() struct{} { a.reviewPanel(t.Path, n); return struct{}{} })
+				ui.Untrack(func() struct{} {
+					if n == ownWork {
+						a.workReviewPanel(t.Path)
+					} else {
+						a.reviewPanel(t.Path, n)
+					}
+					return struct{}{}
+				})
 				return
 			}
 			sel := a.selected.Get()[t.Path]

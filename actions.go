@@ -66,9 +66,6 @@ func (a *app) repoTab(repo string) *repoTab {
 	return tab
 }
 
-// later tells that an action comes with a feature not ported yet.
-func (a *app) later(what string) { a.toast(what + " is not available in this version yet") }
-
 // Checkout checks out a commit, detaching HEAD.
 func (a *app) Checkout(repo, ref string) { a.checkout(repo, ref) }
 

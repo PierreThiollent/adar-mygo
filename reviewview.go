@@ -1,7 +1,7 @@
 package main
 
 // A pull request's review, in place of the graph (src/renderer/src/components/review/ReviewView.tsx, ReviewDiff.tsx,
-// parts.tsx, actions/review.tsx): its files (all of them, or what changed since the user's last review) with Viewed
+// parts.tsx, actions/review.tsx), or a tab's own work before its pull request (workreview.go): its files (all of them, or what changed since the user's last review) with Viewed
 // marks, one file's diff with its comment threads, the conversation and the commits. The review itself (verdict,
 // summary, the comments kept for it) is in the right panel (reviewPanel).
 
@@ -22,6 +22,7 @@ import (
 
 // reviewTarget is what a repository tab's review view shows.
 type reviewTarget struct {
+	// Number is the pull request's, or ownWork.
 	Number int
 	// Mode is "all" or "since" (what changed since the user's last review); Tab "files", "conversation" or
 	// "commits"; Path the file shown.
@@ -30,8 +31,10 @@ type reviewTarget struct {
 
 // reviewEntry is what a review view read of a pull request.
 type reviewEntry struct {
-	data              *shared.PullReviewData
-	rng               *shared.ReviewRange
+	data *shared.PullReviewData
+	rng  *shared.ReviewRange
+	// work is the range of a tab's own work, nil for a pull request.
+	work              *shared.WorkReviewRange
 	files, sinceFiles []shared.FileChange
 	commits           []shared.Commit
 	since             *newsAnchor
@@ -55,10 +58,15 @@ var (
 func (a *app) openReview(repo string, number int) {
 	a.closeFiles(repo)
 	a.closeInbox(repo)
-	m := maps.Clone(a.reviewFor.Peek())
-	m[repo] = &reviewTarget{Number: number, Mode: "all", Tab: "files"}
-	a.reviewFor.Set(m)
+	a.setReviewTarget(repo, reviewTarget{Number: number, Mode: "all", Tab: "files"})
 	a.loadReview(repo, number, false)
+}
+
+// setReviewTarget puts a review in a repository's tab.
+func (a *app) setReviewTarget(repo string, t reviewTarget) {
+	m := maps.Clone(a.reviewFor.Peek())
+	m[repo] = &t
+	a.reviewFor.Set(m)
 }
 
 // closeReview shows the graph again.
@@ -76,9 +84,7 @@ func (a *app) setReview(repo string, change func(*reviewTarget)) {
 	}
 	next := *t
 	change(&next)
-	m := maps.Clone(a.reviewFor.Peek())
-	m[repo] = &next
-	a.reviewFor.Set(m)
+	a.setReviewTarget(repo, next)
 }
 
 // patchReview changes what is known of a review.
@@ -95,8 +101,12 @@ func (a *app) pullOf(repo string, number int) (shared.PullRequest, bool) {
 	return findRepoPull(a.pulls.Peek()[repo], number)
 }
 
-// pullKeyOf is "github.com/acme/widgets#42" for a pull request of an open repository, "" before its list loads.
+// pullKeyOf is "github.com/acme/widgets#42" for a pull request of an open repository, "" before its list loads; for the
+// tab's own work, its workKey.
 func (a *app) pullKeyOf(repo string, number int) string {
+	if number == ownWork {
+		return workKey(repo, a.workBranch(repo))
+	}
 	st := a.pulls.Peek()[repo]
 	if st.Data != nil {
 		return pullKey(*st.Data, number)
@@ -110,6 +120,10 @@ func (a *app) pullKeyOf(repo string, number int) string {
 // loadReview reads (or reads again) what a review view shows: the review, the range to compare, the files, the
 // commits. The changes since the user's last review, comment or look are compared from that point.
 func (a *app) loadReview(repo string, number int, force bool) {
+	if number == ownWork {
+		a.loadWorkReview(repo)
+		return
+	}
 	key := reviewKey(repo, number)
 	prev := a.reviews.Peek()[key]
 	if prev.loading || !force && prev.data != nil && time.Since(prev.at) < time.Minute {
@@ -132,7 +146,7 @@ func (a *app) loadReview(repo string, number int, force bool) {
 		}
 		since = lastInteraction(pr.Activity, seen)
 	}
-	marks := maps.Clone(a.viewedMarks.Peek()[a.pullKeyOf(repo, number)])
+	marks := a.viewedMarks.Peek()[a.pullKeyOf(repo, number)].Files
 	a.patchReview(key, func(e *reviewEntry) { e.loading, e.err, e.since = true, "", since })
 	var next reviewEntry
 	a.run(func() {
@@ -166,20 +180,7 @@ func (a *app) loadReview(repo string, number int, force bool) {
 			next.commits = page.Commits
 		}
 		next.rng = &rng
-		next.data = settleReview(&fetched, rng.Head, marks, func(sha string) map[string]bool {
-			files, err := a.b.CompareFiles(repo, sha, rng.Head)
-			if err != nil {
-				return nil
-			}
-			out := map[string]bool{}
-			for _, f := range files {
-				out[f.Path] = true
-				if f.OldPath != "" {
-					out[f.OldPath] = true
-				}
-			}
-			return out
-		})
+		next.data = settleReview(&fetched, rng.Head, marks, a.changedSince(repo, rng.Head))
 	}, func() {
 		a.patchReview(key, func(e *reviewEntry) {
 			if next.err != "" {
@@ -191,6 +192,24 @@ func (a *app) loadReview(repo string, number int, force bool) {
 	})
 }
 
+// changedSince tells which files changed between a commit and head, nil when it cannot be told.
+func (a *app) changedSince(repo, head string) func(sha string) map[string]bool {
+	return func(sha string) map[string]bool {
+		files, err := a.b.CompareFiles(repo, sha, head)
+		if err != nil {
+			return nil
+		}
+		out := map[string]bool{}
+		for _, f := range files {
+			out[f.Path] = true
+			if f.OldPath != "" {
+				out[f.OldPath] = true
+			}
+		}
+		return out
+	}
+}
+
 // reloadReviewData asks the service again for the threads, reviews and Viewed marks, after a change made here.
 func (a *app) reloadReviewData(repo string, number int) {
 	key := reviewKey(repo, number)
@@ -200,7 +219,7 @@ func (a *app) reloadReviewData(repo string, number int) {
 		return
 	}
 	head := e.rng.Head
-	marks := maps.Clone(a.viewedMarks.Peek()[a.pullKeyOf(repo, number)])
+	marks := a.viewedMarks.Peek()[a.pullKeyOf(repo, number)].Files
 	var (
 		data *shared.PullReviewData
 		err  error
@@ -263,18 +282,11 @@ func (a *app) setViewed(repo string, number int, file string, viewed bool) {
 		if pull == "" || e.rng == nil {
 			return
 		}
-		all := maps.Clone(a.viewedMarks.Peek())
-		files := maps.Clone(all[pull])
-		if files == nil {
-			files = map[string]string{}
-		}
+		head := ""
 		if viewed {
-			files[file] = e.rng.Head
-		} else {
-			delete(files, file)
+			head = e.rng.Head
 		}
-		all[pull] = files
-		a.viewedMarks.Set(all)
+		a.markViewed(pull, file, head)
 		return
 	}
 	var err error
@@ -293,7 +305,11 @@ func (a *app) reviewDraftsOf(pull string) []shared.DraftComment { return a.revie
 
 func (a *app) setDrafts(pull string, list []shared.DraftComment) {
 	m := maps.Clone(a.reviewDrafts.Peek())
-	m[pull] = list
+	if len(list) == 0 {
+		delete(m, pull)
+	} else {
+		m[pull] = list
+	}
 	a.reviewDrafts.Set(m)
 }
 
@@ -334,7 +350,44 @@ func (a *app) submitReview(repo string, number int, event shared.ReviewEvent, bo
 	})
 }
 
-// reviewView is a pull request's review, in repo's tab.
+// reviewTitle is the review's title for a pull request: its state, title and number, its branches and its author.
+func (a *app) reviewTitle(number int, pr func() (shared.PullRequest, bool), entry func() reviewEntry) {
+	ui.Column().Style(s.Gap(2), s.Grow(1), s.MinWidth(0)).Children(func() {
+		ui.Row().Style(s.Gap(6), s.Align(s.Center), s.MinWidth(0)).Children(func() {
+			pullStateIcon(ui.Untrack(func() shared.PullRequest { p, _ := pr(); return p }).State, 14)
+			ui.Text(func() string {
+				if p, ok := pr(); ok {
+					return p.Title
+				}
+				if d := entry().data; d != nil {
+					return d.Title
+				}
+				return "Pull request #" + strconv.Itoa(number)
+			}).Style(s.FontWeight(s.Semibold), s.MaxLines(1), s.MinWidth(0))
+			ui.Text(func() string {
+				if p, ok := pr(); ok {
+					return pullRef(p)
+				}
+				return "#" + strconv.Itoa(number)
+			}).Style(s.Font(fontMono), s.FontSize(fsSM), s.TextColor(tk.Text3), s.NoShrink(true))
+		})
+		ui.Text(func() string {
+			p, ok := pr()
+			if !ok {
+				return ""
+			}
+			head := p.HeadRef
+			if p.HeadFork != nil {
+				if owner, _, ok := strings.Cut(*p.HeadFork, "/"); ok {
+					head = owner + ":" + head
+				}
+			}
+			return head + " → " + p.BaseRef + " · " + orStr(p.AuthorName, p.Author)
+		}).Style(s.FontSize(fsXS), s.TextColor(tk.Text3), s.MaxLines(1))
+	})
+}
+
+// reviewView is a pull request's review, or that of the tab's own work, in repo's tab.
 func (a *app) reviewView(repo string, number int) {
 	key := reviewKey(repo, number)
 	target := func() reviewTarget {
@@ -344,7 +397,19 @@ func (a *app) reviewView(repo string, number int) {
 		return reviewTarget{Number: number, Mode: "all", Tab: "files"}
 	}
 	entry := func() reviewEntry { return a.reviews.Get()[key] }
-	prOnly := func() shared.PullRequest { p, _ := a.pullOfTracked(repo, number); return p }
+	work := number == ownWork
+	prOnly := func() shared.PullRequest {
+		if work {
+			// Notes can be left on it, as comments on an open pull request.
+			base := "the base branch"
+			if w := entry().work; w != nil && w.BaseRef != nil {
+				base = shortBase(*w.BaseRef)
+			}
+			return shared.PullRequest{State: shared.PullStateOpen, BaseRef: base}
+		}
+		p, _ := a.pullOfTracked(repo, number)
+		return p
+	}
 	pr := func() (shared.PullRequest, bool) { return a.pullOfTracked(repo, number) }
 	canSince := func() bool {
 		e := entry()
@@ -361,38 +426,16 @@ func (a *app) reviewView(repo string, number int) {
 		ui.Row().Style(rvBar).Children(func() {
 			ui.ButtonBase().Label("Back to the graph (Esc)").Tooltip("Back to the graph (Esc)").Style(toolIcon).OnClick(func() { a.closeReview(repo) }).
 				Children(func() { ui.Icon(icon("arrow-left")).Style(s.Width(16), s.Height(16)) })
-			ui.Column().Style(s.Gap(2), s.Grow(1), s.MinWidth(0)).Children(func() {
-				ui.Row().Style(s.Gap(6), s.Align(s.Center), s.MinWidth(0)).Children(func() {
-					pullStateIcon(ui.Untrack(prOnly).State, 14)
-					ui.Text(func() string {
-						if p, ok := pr(); ok {
-							return p.Title
-						}
-						if d := entry().data; d != nil {
-							return d.Title
-						}
-						return "Pull request #" + strconv.Itoa(number)
-					}).Style(s.FontWeight(s.Semibold), s.MaxLines(1), s.MinWidth(0))
-					ui.Text(func() string {
-						if p, ok := pr(); ok {
-							return pullRef(p)
-						}
-						return "#" + strconv.Itoa(number)
-					}).Style(s.Font(fontMono), s.FontSize(fsSM), s.TextColor(tk.Text3), s.NoShrink(true))
-				})
-				ui.Text(func() string {
-					p, ok := pr()
-					if !ok {
-						return ""
-					}
-					head := p.HeadRef
-					if p.HeadFork != nil {
-						if owner, _, ok := strings.Cut(*p.HeadFork, "/"); ok {
-							head = owner + ":" + head
-						}
-					}
-					return head + " → " + p.BaseRef + " · " + orStr(p.AuthorName, p.Author)
-				}).Style(s.FontSize(fsXS), s.TextColor(tk.Text3), s.MaxLines(1))
+			if work {
+				a.workTitle(repo, entry)
+			} else {
+				a.reviewTitle(number, pr, entry)
+			}
+			ui.Show(func() bool {
+				e := entry()
+				return work && !e.loading && !e.at.IsZero() && a.workChanged.Get()[repo].After(e.at)
+			}, func() {
+				ui.Button("Changed since: look again").Tooltip("The worktree changed after this review looked at it").OnClick(func() { a.loadReview(repo, number, true) })
 			})
 			ui.Show(func() bool { return target().Tab == "files" }, func() {
 				ui.Row().Style(rvSeg).Children(func() {
@@ -421,12 +464,14 @@ func (a *app) reviewView(repo string, number int) {
 						func() { a.setReview(repo, func(t *reviewTarget) { t.Tab = id }) })
 				}
 				tab("files", "Files", func() string { return "" })
-				tab("conversation", "Conversation", func() string {
-					if d := entry().data; d != nil {
-						return strconv.Itoa(len(d.Comments) + len(d.Reviews))
-					}
-					return ""
-				})
+				if !work {
+					tab("conversation", "Conversation", func() string {
+						if d := entry().data; d != nil {
+							return strconv.Itoa(len(d.Comments) + len(d.Reviews))
+						}
+						return ""
+					})
+				}
 				tab("commits", "Commits", func() string { return countText(len(entry().commits)) })
 			})
 			ui.ButtonBase().Label("Refresh").Tooltip("Refresh").Style(toolIcon).Disabled(func() bool { return entry().loading }).OnClick(func() { a.loadReview(repo, number, true) }).
@@ -469,7 +514,11 @@ func (a *app) reviewView(repo string, number int) {
 			case "loading":
 				ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(10), s.TextColor(tk.Text3)).Children(func() {
 					ui.Spinner().Style(s.Width(22), s.Height(22))
-					ui.Text("Getting the pull request’s commits…").Style(s.FontSize(fsSM))
+					what := "Getting the pull request’s commits…"
+					if work {
+						what = "Looking at the worktree…"
+					}
+					ui.Text(what).Style(s.FontSize(fsSM))
 				})
 			default:
 				p := ui.Untrack(prOnly)
@@ -477,7 +526,7 @@ func (a *app) reviewView(repo string, number int) {
 				case "conversation":
 					a.reviewConversation(repo, number, *e.data, p)
 				case "commits":
-					a.reviewCommits(repo, e.commits)
+					a.reviewCommits(repo, e)
 				default:
 					a.reviewFiles(repo, number, st.mode, st.path, e, p)
 				}
@@ -544,6 +593,24 @@ func (a *app) reviewFiles(repo string, number int, mode, chosen string, e review
 		return d != nil && d.Viewed[p] == shared.FileViewedViewed
 	}
 	selectFile := func(p string) { a.setReview(repo, func(t *reviewTarget) { t.Path = p }) }
+	// V marks the file viewed; N and P (J and K) go to the next and the previous one.
+	step := func(by int) {
+		o := ui.Untrack(order)
+		if i := slices.IndexFunc(o, func(f shared.FileChange) bool { return f.Path == current }); i+by >= 0 && i+by < len(o) {
+			selectFile(o[i+by].Path)
+		}
+	}
+	ui.Shortcut(0, ui.KeyV, func() {
+		if current != "" {
+			a.setViewed(repo, number, current, !ui.Untrack(func() bool { return viewed(current) }))
+		}
+	})
+	for _, k := range []struct {
+		key ui.Key
+		by  int
+	}{{ui.KeyN, 1}, {ui.KeyJ, 1}, {ui.KeyP, -1}, {ui.KeyK, -1}} {
+		ui.Shortcut(0, k.key, func() { step(k.by) })
+	}
 	from := e.rng.Base
 	if mode == "since" && e.rng.Since != nil {
 		from = *e.rng.Since
@@ -621,13 +688,21 @@ func (a *app) reviewFiles(repo string, number int, mode, chosen string, e review
 				if t, err := time.Parse(time.RFC3339, e.since.at); err == nil {
 					when = relativeTime(t.Unix(), time.Now().Unix())
 				}
-				if b := sinceBanner(*e.rng, e.since.how, when, cmpOr(pr.BaseRef, "the base branch")); b.text != "" {
+				b := sinceBanner(*e.rng, e.since.how, when, cmpOr(pr.BaseRef, "the base branch"))
+				if e.work != nil {
+					b = workSinceBanner(*e.work, len(e.sinceFiles), when, pr.BaseRef)
+				}
+				if b.text != "" {
 					look := s.Of(s.Padding(8, 14), s.FontSize(fsSM), s.Width(s.Fill), s.BorderWidth(0, 0, 1, 0), s.BorderColor(tk.Border), s.TextColor(tk.Text1))
 					if b.tone == "new" {
 						look = s.Of(look, s.Background(laneColor(2).Alpha(0.1)), s.TextColor(laneInk(2)))
 					}
 					ui.Text(b.text).Style(look)
 				}
+			}
+			if e.work != nil && e.work.UncommittedLeftOut > 0 {
+				ui.Text(pluralize(e.work.UncommittedLeftOut, "file", "files")+" not committed are too many to review here: these are its commits only.").
+					Style(s.Padding(8, 14), s.FontSize(fsSM), s.Width(s.Fill), s.BorderWidth(0, 0, 1, 0), s.BorderColor(tk.Border), s.TextColor(tk.Text1))
 			}
 			if p := data.PendingOnService; p != nil {
 				ui.Text("You started a review on "+providerName(pr)+" with "+pluralize(p.Comments, "comment", "comments")+": submitting from Adar adds yours to it and sends them all.").
@@ -725,8 +800,13 @@ func (a *app) reviewFileBody(repo string, number int, f shared.FileChange, from,
 	pull := a.pullKeyOf(repo, number)
 	threads := threadsOf(data.Threads, f.Path, againstBase)
 	viewedSig := ui.NewSignal(data.Viewed[f.Path] == shared.FileViewedViewed)
-	ui.Watch(viewedSig.Get, func(v, before bool) {
-		if v != before {
+	isViewed := func() bool {
+		d := a.reviews.Get()[reviewKey(repo, number)].data
+		return d != nil && d.Viewed[f.Path] == shared.FileViewedViewed
+	}
+	ui.Watch(isViewed, func(v, _ bool) { viewedSig.Set(v) })
+	ui.Watch(viewedSig.Get, func(v, _ bool) {
+		if v != ui.Untrack(isViewed) {
 			a.setViewed(repo, number, f.Path, v)
 		}
 	})
@@ -747,9 +827,13 @@ func (a *app) reviewFileBody(repo string, number int, f shared.FileChange, from,
 		if data.Viewed[f.Path] == shared.FileViewedChanged {
 			ui.Text("Changed since you viewed it").Style(s.FontSize(fsSM), s.TextColor(tk.Text3))
 		}
+		if number == ownWork && f.Status != shared.FileStatusDeleted {
+			// The file on disk is the one reviewed: a small fix can be made by hand.
+			ui.ButtonBase().Label("Edit").Tooltip("Edit the file").Style(diffTool).OnClick(func() { a.editFile(repo, f.Path) }).Children(func() { ui.Text("Edit") })
+		}
 		ui.Checkbox(viewedSig, "Viewed")
 		if next != "" {
-			ui.ButtonBase().Label("Next file").Style(diffTool).OnClick(func() { onNext(next) }).Children(func() { ui.Text("Next file") })
+			ui.ButtonBase().Label("Next file").Tooltip("Next file (N)").Style(diffTool).OnClick(func() { onNext(next) }).Children(func() { ui.Text("Next file") })
 		}
 	})
 	if len(threads.elsewhere) > 0 {
@@ -785,7 +869,6 @@ func (a *app) reviewFileBody(repo string, number int, f shared.FileChange, from,
 	}
 	loaded := ui.NewSignalFunc[*loadedDiff](nil, func(x, y *loadedDiff) bool { return x == y })
 	target := shared.DiffTarget{Kind: shared.DiffCompare, From: from, To: to, Path: f.Path, OldPath: f.OldPath}
-	a.run(func() {}, func() {})
 	var d loadedDiff
 	a.run(func() { d = a.readDiff(repo, target) }, func() { loaded.Set(&d) })
 	writing := ui.NewSignal[*composing](nil)
@@ -830,11 +913,11 @@ func (a *app) reviewFileBody(repo string, number int, f shared.FileChange, from,
 		}
 		for i, dr := range a.reviewDrafts.Peek()[pull] {
 			if dr.Path == f.Path {
-				add(dr.Side, dr.Line, "d:"+strconv.Itoa(i), note{draft: i}, textHeight(dr.Body)+56)
+				add(dr.Side, dr.Line, "d:"+strconv.Itoa(i), note{draft: i}, textHeight(dr.Body)+74)
 			}
 		}
 		if w := writing.Peek(); w != nil {
-			add(w.side, w.end, "new", note{new: true}, 150)
+			add(w.side, w.end, "new", note{new: true}, 178)
 		}
 		state.Annotations = list
 	}
@@ -844,7 +927,7 @@ func (a *app) reviewFileBody(repo string, number int, f shared.FileChange, from,
 		ui.Column().Style(s.Width(s.Fill), s.Padding(6, 12), s.Gap(6), s.Background(tk.Bg0)).Children(func() {
 			switch {
 			case n.new:
-				a.reviewComposer(repo, number, pull, f.Path, writing)
+				a.reviewComposer(repo, number, pull, f.Path, writing, commentedLines(state), data.Features.Suggestions)
 			case n.threads != nil:
 				for _, t := range n.threads {
 					a.reviewThread(repo, number, t, canComment, data.Viewer)
@@ -985,8 +1068,33 @@ func reviewComment(author, body, at, viewer string) {
 	})
 }
 
-// reviewComposer writes a new line comment: kept for the review, or posted at once.
-func (a *app) reviewComposer(repo string, number int, pull, file string, writing *ui.Signal[*composing]) {
+// commentedLines reads the lines a comment is on from the diff.
+func commentedLines(state *editor.DiffState) func(composing) []string {
+	return func(c composing) []string {
+		text := state.New
+		if c.side == shared.DiffSideLeft {
+			text = state.Old
+		}
+		var lines []string
+		for i := c.start - 1; i < min(c.end, text.LineCount()); i++ {
+			lines = append(lines, text.Line(i))
+		}
+		return lines
+	}
+}
+
+// suggestionBlock writes a suggested change as the service reads it: lines that replace the commented ones.
+func suggestionBlock(kind shared.ReviewFeaturesSuggestions, lines []string) string {
+	open := "```suggestion"
+	if kind == shared.ReviewFeaturesSuggestionsGitlab {
+		open += ":-" + strconv.Itoa(max(0, len(lines)-1)) + "+0"
+	}
+	return open + "\n" + strings.Join(lines, "\n") + "\n```"
+}
+
+// reviewComposer writes a new line comment: kept for the review, or posted at once; on the tab's own work, a note for
+// the agent. linesOf reads the lines it is on; suggestions is how a change is suggested, nil where it cannot be.
+func (a *app) reviewComposer(repo string, number int, pull, file string, writing *ui.Signal[*composing], linesOf func(composing) []string, suggestions *shared.ReviewFeaturesSuggestions) {
 	body := ui.NewSignal("")
 	busy := ui.NewSignal(false)
 	w := ui.Untrack(writing.Get)
@@ -998,6 +1106,9 @@ func (a *app) reviewComposer(repo string, number int, pull, file string, writing
 		if w.start != w.end {
 			d.StartLine = w.start
 		}
+		if number == ownWork {
+			d.Quote = noteQuote(linesOf(*w))
+		}
 		return d
 	}
 	lines := "line " + strconv.Itoa(w.end)
@@ -1005,25 +1116,41 @@ func (a *app) reviewComposer(repo string, number int, pull, file string, writing
 		lines = "lines " + strconv.Itoa(w.start) + "–" + strconv.Itoa(w.end)
 	}
 	ui.Column().Style(rvCard).Children(func() {
-		ui.Text("Comment on "+lines).Style(s.FontSize(fsXS), s.FontWeight(s.Semibold), s.TextColor(tk.Text3))
-		ui.TextArea(body).Placeholder("Leave a comment").Label("Comment").Style(s.Width(s.Fill), s.MinHeight(56), s.FontSize(fsSM)).Focus()
+		title, hint, add := "Comment on "+lines, "Leave a comment", "Add to review"
+		if number == ownWork {
+			title, hint, add = "Note on "+lines, "What should the agent change?", "Add note"
+		}
+		ui.Text(title).Style(s.FontSize(fsXS), s.FontWeight(s.Semibold), s.TextColor(tk.Text3))
+		ui.TextArea(body).Placeholder(hint).Label("Comment").Style(s.Width(s.Fill), s.MinHeight(56), s.FontSize(fsSM)).Focus()
 		ui.Row().Style(s.Gap(6), s.Justify(s.End), s.Width(s.Fill)).Children(func() {
-			ui.Button("Cancel").OnClick(func() { writing.Set(nil) })
-			ui.Button("Comment now").Disabled(func() bool { return busy.Get() || strings.TrimSpace(body.Get()) == "" }).OnClick(func() {
-				e := a.reviews.Peek()[reviewKey(repo, number)]
-				if e.rng == nil {
-					return
-				}
-				d := draft()
-				busy.Set(true)
-				a.reviewAction(repo, number, shared.ReviewAction{Kind: shared.ReviewActionKindComment, Commit: e.rng.Head, Comment: &d}, func(ok bool) {
-					busy.Set(false)
-					if ok {
-						writing.Set(nil)
+			if suggestions != nil && w.side == shared.DiffSideRight {
+				ui.Button("Suggest a change").Tooltip("Write the lines as they should be").OnClick(func() {
+					text := strings.TrimRight(body.Peek(), "\n")
+					if text != "" {
+						text += "\n"
 					}
+					body.Set(text + suggestionBlock(*suggestions, linesOf(*w)))
 				})
-			})
-			ui.PrimaryButton("Add to review").Disabled(func() bool { return strings.TrimSpace(body.Get()) == "" || pull == "" }).OnClick(func() {
+				ui.Box().Style(s.Grow(1))
+			}
+			ui.Button("Cancel").OnClick(func() { writing.Set(nil) })
+			if number != ownWork {
+				ui.Button("Comment now").Disabled(func() bool { return busy.Get() || strings.TrimSpace(body.Get()) == "" }).OnClick(func() {
+					e := a.reviews.Peek()[reviewKey(repo, number)]
+					if e.rng == nil {
+						return
+					}
+					d := draft()
+					busy.Set(true)
+					a.reviewAction(repo, number, shared.ReviewAction{Kind: shared.ReviewActionKindComment, Commit: e.rng.Head, Comment: &d}, func(ok bool) {
+						busy.Set(false)
+						if ok {
+							writing.Set(nil)
+						}
+					})
+				})
+			}
+			ui.PrimaryButton(add).Disabled(func() bool { return strings.TrimSpace(body.Get()) == "" || pull == "" }).OnClick(func() {
 				a.setDrafts(pull, append(slices.Clone(a.reviewDrafts.Peek()[pull]), draft()))
 				writing.Set(nil)
 			})
@@ -1040,7 +1167,11 @@ func (a *app) reviewDraftCard(pull string, index int) {
 	d := list[index]
 	ui.Column().Style(rvCard, s.BorderColor(tk.AccentLine)).Children(func() {
 		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
-			ui.Text("PENDING").Style(s.FontSize(fsXS), s.FontWeight(s.Bold), s.TextColor(tk.Accent))
+			title := "PENDING"
+			if strings.HasPrefix(pull, "work:") {
+				title = "NOTE"
+			}
+			ui.Text(title).Style(s.FontSize(fsXS), s.FontWeight(s.Bold), s.TextColor(tk.Accent))
 			ui.Box().Style(s.Grow(1))
 			ui.Button("Delete").OnClick(func() {
 				l := slices.Clone(a.reviewDrafts.Peek()[pull])
@@ -1150,14 +1281,29 @@ func timelineText(e shared.TimelineEvent, name func(string) string) (who, what s
 	return e.Actor, string(e.Kind)
 }
 
-// reviewCommits is the Commits tab: a click selects the commit in the graph.
-func (a *app) reviewCommits(repo string, commits []shared.Commit) {
+// reviewCommits is the Commits tab, what is not committed first: a click selects the commit in the graph.
+func (a *app) reviewCommits(repo string, e reviewEntry) {
+	uncommitted := 0
+	if e.work != nil {
+		uncommitted = e.work.Uncommitted
+	}
 	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 		ui.Column().Style(s.Padding(10, 16), s.Width(s.Fill)).Children(func() {
-			if len(commits) == 0 {
-				ui.Text("No commits.").Style(s.FontSize(fsSM), s.TextColor(tk.Text3))
+			if uncommitted > 0 {
+				ui.Row().Style(prCommitRow, s.Width(s.Fill)).Children(func() {
+					ui.Icon(icon("pencil-line")).Style(s.Width(14), s.Height(14), s.NoShrink(true), s.TextColor(tk.Accent))
+					ui.Text("Not committed yet").Style(s.Grow(1), s.MinWidth(0))
+					ui.Text(pluralize(uncommitted, "file", "files")).Style(s.FontSize(fsSM), s.TextColor(tk.Text3))
+				})
 			}
-			for _, c := range commits {
+			if len(e.commits) == 0 {
+				text := "No commits."
+				if uncommitted > 0 {
+					text = "No commits yet: only changes not committed."
+				}
+				ui.Text(text).Style(s.FontSize(fsSM), s.TextColor(tk.Text3))
+			}
+			for _, c := range e.commits {
 				ui.ButtonBase().Label(c.Subject).Tooltip(c.Subject+"\nSelect it in the graph").Style(prCommitRow, s.Width(s.Fill)).OnClick(func() {
 					a.closeReview(repo)
 					a.selectRow(repo, selection{Kind: selectCommit, SHA: c.SHA})

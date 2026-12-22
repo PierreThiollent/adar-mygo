@@ -185,7 +185,11 @@ type app struct {
 	reviewFor    *ui.Signal[map[string]*reviewTarget]
 	reviews      *ui.Signal[map[string]reviewEntry]
 	reviewDrafts *ui.Signal[map[string][]shared.DraftComment]
-	viewedMarks  *ui.Signal[map[string]map[string]string]
+	viewedMarks  *ui.Signal[map[string]viewedFiles]
+	// workReviewed is the version of each agent's work last reviewed (by workKey); workChanged when a worktree under
+	// review last changed.
+	workReviewed *ui.Signal[map[string]shared.WorkReviewMark]
+	workChanged  *ui.Signal[map[string]time.Time]
 	// inboxFor are the repository tabs showing the inbox in place of the graph.
 	inboxFor *ui.Signal[map[string]bool]
 	// notices are the pull requests as the last reading of this run saw them, for notifications.
@@ -250,7 +254,9 @@ func newApp(b *backend.Backend) *app {
 		reviewFor:         ui.NewSignalFunc(map[string]*reviewTarget{}, deepEqual[map[string]*reviewTarget]),
 		reviews:           ui.NewSignalFunc(map[string]reviewEntry{}, func(x, y map[string]reviewEntry) bool { return false }),
 		reviewDrafts:      ui.NewSignalFunc(map[string][]shared.DraftComment{}, deepEqual[map[string][]shared.DraftComment]),
-		viewedMarks:       ui.NewSignalFunc(map[string]map[string]string{}, deepEqual[map[string]map[string]string]),
+		viewedMarks:       ui.NewSignalFunc(map[string]viewedFiles{}, deepEqual[map[string]viewedFiles]),
+		workReviewed:      ui.NewSignalFunc(map[string]shared.WorkReviewMark{}, maps.Equal[map[string]shared.WorkReviewMark]),
+		workChanged:       ui.NewSignalFunc(map[string]time.Time{}, maps.Equal[map[string]time.Time]),
 		pullCommitCache:   ui.NewSignalFunc(map[string]pullCommitList{}, func(x, y map[string]pullCommitList) bool { return false }),
 		refs:              ui.NewSignalFunc(map[string]shared.RefsResult{}, deepEqual[map[string]shared.RefsResult]),
 		logs:              ui.NewSignalFunc(map[string][]shared.Commit{}, deepEqual[map[string][]shared.Commit]),

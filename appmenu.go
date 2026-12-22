@@ -96,6 +96,7 @@ func appMenuSections(goos string) []menuSection {
 			{"Show Reflog", "show-reflog", ""},
 			{},
 			{"Pull Requests", "pull-requests", "Mod+Shift+R"},
+			{"Review the Work in This Worktree", "review-work", ""},
 			{},
 			{"Open in External Terminal", "open-in-terminal", "Mod+Alt+T"},
 			{"Open in Editor", "open-in-editor", ""},

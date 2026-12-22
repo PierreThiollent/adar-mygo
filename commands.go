@@ -157,6 +157,7 @@ func (a *app) commands() []command {
 		{id: "open-in-editor", label: "Open in Editor", group: groupRepository, when: hasRepo, run: withRepo(a.openInEditor)},
 		{id: "open-in-finder", label: revealLabel(), group: groupRepository, shortcut: "Mod+Alt+R", when: hasRepo, run: withRepo(a.showInFolder)},
 		{id: "git-console", label: "Git Console", group: groupRepository, shortcut: "Ctrl+`", when: hasRepo, run: func() { a.consoleOpen.Set(!a.consoleOpen.Peek()) }},
+		{id: "review-work", label: "Review the Work in This Worktree", group: groupRepository, when: hasRepo, run: withRepo(func(r string) { a.openWorkReview(r, r) })},
 		{id: "identity", label: "Set Author Identity…", group: groupRepository, when: hasRepo, run: withRepo(func(r string) { a.identityOpen.Set(&r) })},
 		{id: "abort-operation", label: "Abort Merge/Rebase/Cherry-pick", group: groupRepository, when: operating, run: withRepo(a.AbortOperation)},
 		{id: "continue-operation", label: "Continue Merge/Rebase/Cherry-pick", group: groupRepository, when: operating, run: withRepo(a.ContinueOperation)},

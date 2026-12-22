@@ -22,7 +22,7 @@ func TestWindowMemory(t *testing.T) {
 		return withExpanded(f, []sidebarNode{{key: "f:local:feature"}}, true)
 	})
 	tt.Frame()
-	tt.Advance(windowMemoryDelay * 2)
+	tt.Advance(memoryDelay * 2)
 
 	again, _ := newTestApp(t, nil)
 	again.store = &fileStorage{path: path}
