@@ -1,11 +1,14 @@
 {
   "name": "Adar",
   "identifier": "com.pierrethiollent.adar",
-  "version": "1.0.0",
+  "version": "0.36.0",
   "copyright": "© 2026 Mikel García, Pierre Thiollent",
   "publisher": "Pierre Thiollent",
   "license": "MIT",
   "icon": "resources/icon.png",
+  "resources": [
+    "LICENSE"
+  ],
   "resourcesExclude": [
     "fonts/*.ttf",
     "icons",

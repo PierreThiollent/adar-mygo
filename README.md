@@ -70,9 +70,9 @@ and React to Go with [MyGo](https://github.com/egoist/mygo): its interface is dr
 - **Undo / redo** for git actions (checkout, commits, branches, tags, resets, stashes…).
 - **Tab groups**: keep a project's repositories (say api, app and landing) together under a named, coloured chip;
   collapse them, and reopen the whole group in one click from the welcome screen, the **+** menu or the palette.
-- **Menu bar icon** (macOS): the antlers light up while Adar fetches and show a dot when new commits arrive; click them
-  for the active project's branch and latest commits on their lanes, with Pull and Push and a project switcher. Optional
-  notifications when a fetch brings new commits to the checked-out branch.
+- **Menu bar icon** (macOS): the antlers move while git talks to a remote and show a dot when there are commits to pull;
+  their menu lists the open repositories with their branch and changes, with Fetch, Pull and Push. Optional
+  notifications when a fetch brings new commits.
 - **Command palette** (⌘P), built-in **git console** (⌃\`), tabs for several repositories, dark and light themes,
   keyboard shortcuts.
 - **In-app updates** from GitHub Releases (*Adar → Check for Updates…*).
@@ -146,8 +146,8 @@ It takes Go 1.27 and git, no cgo. What Adar does and its security rules are in [
 Set `version` in `mygo.json`, write its section in `CHANGELOG.md`, then push the tag:
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v0.36.0
+git push origin v0.36.0
 ```
 
 GitHub Actions builds the apps of every platform and uploads them, with their signed updates, to a draft release.
@@ -163,6 +163,16 @@ See [ROADMAP.md](ROADMAP.md) for what has shipped and what's planned next.
 
 Bug reports, ideas and pull requests are welcome — please read [CONTRIBUTING.md](CONTRIBUTING.md) and our
 [Code of Conduct](CODE_OF_CONDUCT.md). Security issues: see [SECURITY.md](SECURITY.md).
+
+## Credits
+
+- [Adar](https://github.com/mikelgarciaurbina/adar) by Mikel García: the design, the features and the code this version was
+  ported from, under the MIT license.
+- [MyGo](https://github.com/egoist/mygo) by EGOIST: the native interface, the editor and the updates.
+- [Ghostty](https://ghostty.org): the terminal emulator, through MyGo's terminal plugin.
+- [Lucide](https://lucide.dev): the icons ([license](resources/icons/LICENSE)).
+- [Geist](https://vercel.com/font) and Instrument Serif: the fonts, under the SIL Open Font License
+  ([Geist](resources/fonts/OFL-Geist.txt), [Instrument Serif](resources/fonts/OFL-InstrumentSerif.txt)).
 
 ## License
 

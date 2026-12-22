@@ -10,8 +10,8 @@ code Go.
   (`v1.0.0-beta.14`). Guides MyGo pour agents : `go tool mygo skills` puis `go tool mygo skills get <nom>`.
 - Le Go suit Effective Go : skill `effective-go` (`.claude/skills/effective-go`), à charger avant d'écrire ou de
   relire du Go, surtout en traduisant du TS.
-- Le code Electron n'est plus sur cette branche (retiré le 2026-12-22, avec le site) : la **référence** se lit sur
-  `main` (`git show main:src/renderer/src/…`, `git grep … main -- src`).
+- Le code Electron est retiré depuis le 2026-12-22, avec le site : la **référence** se lit au commit `dd8fe36feb`
+  (`git show dd8fe36feb:src/renderer/src/…`, `git grep … dd8fe36feb -- src`).
 - Règles MyGo : pas de cgo, git via `os/exec` avec des tableaux d'arguments (jamais un shell), état en signaux,
   styles par attributs `style` avec les couleurs du thème. Le thème Basoa (`theme.css`), les polices Geist et les
   icônes lucide sont repris tels quels.
@@ -124,6 +124,8 @@ Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
   l'app construite, pas `make dev`), police du terminal, sélecteur de couleur.
 
 ## Fenêtre et événements
+- Ce qu'un onglet montre doit encore exister : `settle.go` déplace les panneaux après chaque lecture du dépôt (plus rien
+  à committer, commit remplacé, stash dépilé, diff d'un fichier commité). Une nouvelle vue y ajoute son cas.
 - La revue (`reviewview.go`) sert aux pull requests et au travail d'un agent (`workreview.go`, numéro `ownWork`). Ce
   qu'elle garde sur ce Mac (commentaires, Viewed, versions relues) est dans `reviewmemory.go`.
 - Un dépôt changé ailleurs arrive par `EventRepoChanged` (`appevents.go`), regroupé sur 250 ms : ne pas ajouter de

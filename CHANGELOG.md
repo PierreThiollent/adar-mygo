@@ -2,7 +2,7 @@
 
 The section of a version is what the update window shows: `mygo build` refuses a version without one.
 
-## 1.0.0
+## 0.36.0
 
 Adar's first native release: the same Git client, drawn by [MyGo](https://github.com/egoist/mygo) on the GPU, in one Go
 binary in place of Electron.
