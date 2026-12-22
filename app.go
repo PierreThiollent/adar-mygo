@@ -40,6 +40,8 @@ type app struct {
 	// already offered to group.
 	groupColorFor *ui.Signal[*shared.TabGroup]
 	suggested     map[string]bool
+	// revealed counts the branches chosen in the left panel, for the graph to show each one's commit.
+	revealed *ui.Signal[int]
 	// refDrop is the menu of a ref dropped on another.
 	refDrop *ui.Signal[*refDropMenu]
 	// quitting: the user agreed to lose what is open.
@@ -221,6 +223,7 @@ func newApp(b *backend.Backend) *app {
 		changed:           map[string]bool{},
 		picture:           ui.NewSignal[*terminalPicture](nil),
 		refDrop:           ui.NewSignal[*refDropMenu](nil),
+		revealed:          ui.NewSignal(0),
 		groupColorFor:     ui.NewSignal[*shared.TabGroup](nil),
 		suggested:         map[string]bool{},
 		settings:          ui.NewSignalFunc(shared.DefaultSettings, deepEqual[shared.AppSettings]),

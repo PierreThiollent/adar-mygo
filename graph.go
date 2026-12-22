@@ -173,7 +173,15 @@ func (a *app) graph() {
 			chosen := ui.NewSignal(ui.Untrack(projected.Get).key)
 			// Cmd-click and Shift-click pick several commits, for the menu acting on them all.
 			picked := ui.NewSet[string]()
+			// reveal is the commit to scroll to once the graph has it; "" for none.
+			reveal := ""
 			ui.Watch(projected.Get, func(next, old graphSelection) {
+				// A row chosen in the list is on screen already.
+				if next.key != "" && (next.repo != old.repo || next.key != chosen.Peek()) {
+					reveal = next.key
+				} else {
+					reveal = ""
+				}
 				chosen.Set(next.key)
 				if next.key == "" {
 					picked.Clear()
@@ -200,15 +208,40 @@ func (a *app) graph() {
 			}).
 				OnWidth(cols.room.Set).
 				Label("Commits").Style(s.Grow(1), s.Width(s.Fill))
-			ui.Watch(projected.Get, func(next, _ graphSelection) {
-				if next.sel.Kind == selectPull && next.key != "" {
-					if v := view.Peek(); v != nil {
-						if i, ok := v.model.Index[next.key]; ok {
-							list.ScrollTo(i, 0)
-						}
-					}
+			// The commit of a branch may be far below, or in a page not read yet: pages are read until it shows.
+			follow := func() {
+				v := view.Peek()
+				if reveal == "" || v == nil {
+					return
 				}
+				if i, ok := v.model.Index[reveal]; ok {
+					reveal = ""
+					if first, last := list.Visible(); i <= first || i >= last-1 {
+						list.ScrollTo(i, s.Center)
+					}
+					return
+				}
+				next := projected.Peek()
+				switch {
+				case next.sel.Kind != selectCommit:
+					reveal = ""
+				case a.more[next.repo]:
+					a.loadMore(next.repo)
+				case !a.loadingMore[next.repo]:
+					reveal = ""
+					a.toast("Commit " + short(next.sel.SHA) + " is not in the graph: its branch may be hidden.")
+				}
+			}
+			ui.Watch(projected.Get, func(graphSelection, graphSelection) { follow() })
+			ui.Watch(view.Get, func(*graphView, *graphView) { follow() })
+			// The left panel asks again for a branch already selected, which may be out of view.
+			ui.Watch(a.revealed.Get, func(int, int) {
+				reveal = projected.Peek().key
+				follow()
 			})
+			// The graph comes back from another view, or shows for the first time, on what is selected.
+			reveal = ui.Untrack(projected.Get).key
+			follow()
 		})
 	})
 }

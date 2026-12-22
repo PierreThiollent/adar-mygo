@@ -216,7 +216,9 @@ func (a *app) toggleFolder(node sidebarNode) {
 // revealRef selects the commit a ref points at.
 func (a *app) revealRef(ref shared.Ref) {
 	t, _ := a.activeTab()
+	a.showGraph(t.Path)
 	a.selectRow(t.Path, selection{Kind: selectCommit, SHA: ref.SHA})
+	a.revealed.Set(a.revealed.Peek() + 1)
 }
 
 // sidebarRowMenu is the context menu of a row of the left panel.
