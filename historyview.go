@@ -211,8 +211,10 @@ func (a *app) historyDiff(repo string, c shared.Commit, target shared.DiffTarget
 				}
 			})
 		})
-		ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(4), s.MinHeight(34), s.Padding(3, 8), s.Width(s.Fill), s.NoShrink(true), s.Background(tk.Bg1), s.BorderWidth(1, 0, 1, 0), s.BorderColor(tk.Border)).Children(func() {
-			a.diffOptions(repo, target, p)
+		bar := ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(4), s.MinHeight(34), s.Padding(3, 8), s.Width(s.Fill), s.NoShrink(true), s.Background(tk.Bg1), s.BorderWidth(1, 0, 1, 0), s.BorderColor(tk.Border))
+		fit := ui.NewMemo(func() diffFit { return fitHistoryBar(bar.Size().Get().Width) })
+		bar.Children(func() {
+			a.diffOptions(repo, target, p, fit)
 			ui.Box().Style(s.Width(1), s.Height(18), s.Background(tk.Border), s.MarginX(4))
 			ghostAction("git-commit-horizontal", "View Commit", "Show this commit in the graph", false, func() { a.showCommit(repo, c.SHA) })
 			deleted := change.Status == shared.FileStatusDeleted

@@ -154,6 +154,9 @@ Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
   d'état, état `busy` comme le store d'Electron) ; ~~pas de pastilles (en retard, en avance, nombre de stashes)~~.
 - ~~Graphe : avec plus de voies que la colonne n'en tient, les voies débordaient sur les messages~~ (coupées, nœud
   choisi épinglé au bord, « +N » dans l'en-tête).
+- ~~Diff : pas de marques des changements le long de la barre de défilement~~ (`diffmarks.go` : MyGo n'y marque pas un
+  bloc seulement supprimé). ~~Barre du diff qui débordait dans une fenêtre étroite~~ (paliers dans `diffbar.go`) ;
+  ~~noms longs sous les compteurs des listes de fichiers~~.
 - Barre d'outils : ~~le menu « Pull options »~~, ~~les infobulles de Pull et Push~~ ; les raccourcis dans les
   infobulles (`withShortcut`)~~, ~~le bouton des revues~~.
 

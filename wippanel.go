@@ -19,7 +19,7 @@ import (
 var (
 	wipSection = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(6), s.Height(30), s.NoShrink(true), s.Padding(0, 10, 0, 12), s.Width(s.Fill), s.FontSize(fsXS), s.FontWeight(s.Semibold), s.LetterSpacing(0.4), s.TextColor(tk.Text2), s.Background(tk.Bg2), s.BorderWidth(1, 0, 1, 0), s.BorderColor(tk.Border))
 	wipBulk    = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(3), s.Height(20), s.Padding(0, 7), s.Radius(radiusSM), s.FontSize(fsXS), s.FontWeight(s.Semibold), s.Cursor(s.CursorPointer))
-	wipRowBtn  = s.Of(s.Height(20), s.Padding(0, 7), s.Radius(radiusSM), s.FontSize(fsXS), s.FontWeight(s.Medium), s.Cursor(s.CursorPointer), s.Background(tk.Bg3), s.TextColor(tk.Text1), s.Hover(s.Background(tk.AccentFill), s.TextColor(tk.AccentText)))
+	wipRowBtn  = s.Of(s.Height(20), s.NoShrink(true), s.Padding(0, 7), s.Radius(radiusSM), s.FontSize(fsXS), s.FontWeight(s.Medium), s.Cursor(s.CursorPointer), s.Background(tk.Bg3), s.TextColor(tk.Text1), s.Hover(s.Background(tk.AccentFill), s.TextColor(tk.AccentText)))
 	wipInput   = s.Of(s.Width(s.Fill), s.Padding(6, 8), s.Radius(radius), s.BorderWidth(1), s.BorderColor(tk.BorderStrong), s.Background(tk.BgInput), s.FontSize(fsMD))
 )
 
@@ -225,7 +225,7 @@ func (a *app) wipRow(repo string, kind shared.DiffTargetKind, f shared.FileChang
 		ui.Show(hover.Get, func() {
 			switch kind {
 			case shared.DiffUnstaged:
-				ui.ButtonBase().Label("Discard changes to "+f.Path).Tooltip("Discard changes").Style(s.Width(20), s.Height(20), s.Radius(radiusSM), s.Align(s.Center), s.Justify(s.Center), s.TextColor(tk.Text2), s.Hover(s.Background(tk.FileDeleted.Alpha(0.16)), s.TextColor(tk.FileDeleted))).OnClick(func() {
+				ui.ButtonBase().Label("Discard changes to "+f.Path).Tooltip("Discard changes").Style(s.Width(20), s.Height(20), s.NoShrink(true), s.Radius(radiusSM), s.Align(s.Center), s.Justify(s.Center), s.TextColor(tk.Text2), s.Hover(s.Background(tk.FileDeleted.Alpha(0.16)), s.TextColor(tk.FileDeleted))).OnClick(func() {
 					a.discardFiles(repo, []string{f.Path})
 				}).Children(func() { ui.Icon(icon("undo-2")).Style(s.Width(12), s.Height(12)) })
 				ui.ButtonBase().Label("Stage File").Style(wipRowBtn).OnClick(apply).Children(func() { ui.Text("Stage File") })

@@ -277,10 +277,10 @@ func fileRow(f shared.FileChange, depth int, tree bool) {
 	ui.Row().Style(s.Align(s.Center), s.Gap(8), s.Height(28), s.Padding(0, 14, 0, rowIndent(depth)), s.Width(s.Fill), s.FontSize(fsSM), s.Hover(s.Background(tk.Bg3))).Tooltip(f.Path).Children(func() {
 		fileName(f, tree)
 		if f.Binary {
-			ui.Text("binary").Style(s.FontSize(fsXS), s.TextColor(tk.Text3))
+			ui.Text("binary").Style(s.FontSize(fsXS), s.NoShrink(true), s.TextColor(tk.Text3))
 		} else if f.Additions != nil {
-			ui.Text("+"+strconv.Itoa(*f.Additions)).Style(s.Font(fontMono), s.FontSize(fsXS), s.TextColor(tk.FileAdded))
-			ui.Text("−"+strconv.Itoa(*f.Deletions)).Style(s.Font(fontMono), s.FontSize(fsXS), s.TextColor(tk.FileDeleted))
+			ui.Text("+"+strconv.Itoa(*f.Additions)).Style(s.Font(fontMono), s.FontSize(fsXS), s.NoShrink(true), s.TextColor(tk.FileAdded))
+			ui.Text("−"+strconv.Itoa(*f.Deletions)).Style(s.Font(fontMono), s.FontSize(fsXS), s.NoShrink(true), s.TextColor(tk.FileDeleted))
 		}
 	})
 }
@@ -290,9 +290,10 @@ func fileName(f shared.FileChange, tree bool) {
 	ui.Text(statusLetters[f.Status]).Style(s.Width(16), s.Height(16), s.NoShrink(true), s.Radius(3), s.TextAlign(s.Center), s.Font(fontMono), s.FontSize(10), s.FontWeight(s.Bold), s.LineHeight(1.6), s.Background(statusColor(f.Status).Alpha(0.16)), s.TextColor(statusColor(f.Status)))
 	dir, name := path.Split(f.Path)
 	ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(6), s.Align(s.Baseline)).Children(func() {
-		ui.Text(name).Style(s.TextColor(tk.Text0), s.MaxLines(1), s.NoShrink(true))
+		// The folder gives way first, then the name: neither runs under what follows them.
+		ui.Text(name).Style(s.TextColor(tk.Text0), s.MaxLines(1), s.NoShrink(true), s.MaxWidth(s.Percent(100)))
 		if dir != "" && !tree {
-			ui.Text(dir).Style(s.TextColor(tk.Text3), s.MaxLines(1), s.FontSize(fsXS))
+			ui.Text(dir).Style(s.TextColor(tk.Text3), s.MaxLines(1), s.FontSize(fsXS), s.Shrink(1000), s.MinWidth(0))
 		}
 	})
 }

@@ -161,7 +161,7 @@ func (a *app) stepSearch(g *graphSearch, i int) {
 var (
 	searchWrap = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Height(40), s.NoShrink(true), s.Width(s.Fill), s.Padding(0, 10), s.Background(tk.Bg1), s.BorderWidth(0, 0, 1, 0), s.BorderColor(tk.Border))
 	searchBox  = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(4), s.Grow(1), s.MaxWidth(640), s.Height(28), s.Padding(0, 3, 0, 9), s.Background(tk.BgInput), s.BorderWidth(1), s.BorderColor(tk.Border), s.Radius(radius))
-	searchIcon = s.Of(s.Width(24), s.Height(22), s.Radius(radius), s.Align(s.Center), s.Justify(s.Center), s.TextColor(tk.Text2), s.Cursor(s.CursorPointer), s.Hover(s.Background(tk.Bg3), s.TextColor(tk.Text0)))
+	searchIcon = s.Of(s.Width(24), s.Height(22), s.NoShrink(true), s.Radius(radius), s.Align(s.Center), s.Justify(s.Center), s.TextColor(tk.Text2), s.Cursor(s.CursorPointer), s.Hover(s.Background(tk.Bg3), s.TextColor(tk.Text0)))
 )
 
 // searchBar is the search bar above the graph, closed by close.

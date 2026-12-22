@@ -962,7 +962,7 @@ func (a *app) reviewFileBody(repo string, number int, f shared.FileChange, from,
 			if mode.Get() == shared.DiffViewSplit {
 				state.Layout = editor.DiffSplit
 			}
-			editor.DiffView(state).Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0))
+			markedDiff(state)
 		}
 	})
 }
