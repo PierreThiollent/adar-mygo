@@ -1,7 +1,6 @@
 package backend
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -90,23 +89,12 @@ func (b *Backend) CloneRepo(url, parentDir string, opts shared.CloneOptions) (sh
 	if opts.Depth > 0 {
 		args = append(args, "--depth", strconv.Itoa(min(opts.Depth, 1_000_000_000)))
 	}
-	args = append(args, "--", u, target)
-	progress := func(line string) {
-		if opts.OpID == "" || b.opts.Emit == nil {
-			return
-		}
-		ev := shared.AdarEvent{Type: shared.EventProgress, OpID: opts.OpID, Message: line}
-		if p, ok := gitrun.ParseProgressPercent(line); ok {
-			f := float64(p)
-			ev.Percent = &f
-		}
-		b.opts.Emit(ev)
-	}
-	_, err = gitrun.RunGit(context.Background(), args, gitrun.RunOptions{Dir: parent, Timeout: -1, OnProgress: progress})
-	if opts.OpID != "" && b.opts.Emit != nil {
-		b.opts.Emit(shared.AdarEvent{Type: shared.EventProgress, OpID: opts.OpID, Done: true})
-	}
+	where, err := gitrun.PathArg(parent, target)
 	if err != nil {
+		return shared.RepoInfo{}, err
+	}
+	args = append(args, "--", u, where)
+	if _, err := b.gitNetworkIn(parent, "", args, opts.OpID, gitrun.RunOptions{}); err != nil {
 		return shared.RepoInfo{}, err
 	}
 	created, _ := filepath.EvalSymlinks(target)

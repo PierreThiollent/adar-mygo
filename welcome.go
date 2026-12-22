@@ -219,6 +219,27 @@ func (a *app) openRepoDialog() {
 	})
 }
 
+// openWSLRepoDialog opens a repository inside WSL (Windows): the picker starts in the default distribution's home folder,
+// the others are under Linux in it.
+func (a *app) openWSLRepoDialog() {
+	var home, path string
+	var err error
+	a.run(func() {
+		if home, err = a.b.WSLHomeFolder(); err == nil && home != "" {
+			path, err = a.b.PickDirectory(shared.PickDirectoryOptions{Title: "Open a Git repository in WSL", DefaultPath: home})
+		}
+	}, func() {
+		switch {
+		case err != nil:
+			a.toastError(err)
+		case home == "":
+			a.notify(toastError, "WSL is not installed, or it has no Linux distribution. Install one with: wsl --install", toastOpts{})
+		case path != "":
+			a.openRepo(path)
+		}
+	})
+}
+
 // trustDialog asks whether to trust a repository whose config makes git run commands.
 func (a *app) trustDialog() {
 	ui.DialogFor(a.untrusted, func(u *untrustedRepo, panel ui.Element) {

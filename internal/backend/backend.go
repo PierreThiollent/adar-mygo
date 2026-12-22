@@ -3,20 +3,17 @@
 package backend
 
 import (
-	"errors"
 	"log"
 	"path/filepath"
 	"time"
 
 	"github.com/PierreThiollent/adar-mygo/internal/terminal"
 
+	gitrun "github.com/PierreThiollent/adar-mygo/internal/git"
 	"github.com/PierreThiollent/adar-mygo/internal/hosting"
 	"github.com/PierreThiollent/adar-mygo/internal/shared"
 	"github.com/PierreThiollent/adar-mygo/internal/system"
 )
-
-// errNotPorted is what a method returns until it is ported.
-var errNotPorted = errors.New("not ported")
 
 // Platform is what the backend asks of the system it runs on.
 type Platform interface {
@@ -133,10 +130,8 @@ func (b *Backend) Close() error {
 	return nil
 }
 
-func (b *Backend) WSLHomeFolder() (string, error) {
-	var r0 string
-	return r0, errNotPorted
-}
+// WSLHomeFolder is the home folder of WSL's default distribution (Windows); "" when there is none.
+func (b *Backend) WSLHomeFolder() (string, error) { return gitrun.WSLHomeFolder(), nil }
 
 func (b *Backend) WatchAgents(repos []string) error {
 	if len(repos) > 200 {

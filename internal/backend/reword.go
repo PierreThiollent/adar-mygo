@@ -65,7 +65,7 @@ func (b *Backend) shallowBoundaries(repo string) map[string]bool {
 	if err != nil {
 		return out
 	}
-	data, _ := os.ReadFile(nativePath(repo, strings.TrimSpace(p.Stdout))) // none: no boundary
+	data, _ := os.ReadFile(gitrun.NativePath(repo, strings.TrimSpace(p.Stdout))) // none: no boundary
 	for _, l := range strings.Fields(string(data)) {
 		out[l] = true
 	}
@@ -166,7 +166,7 @@ func (b *Backend) cleanMessage(repo, message string) (string, error) {
 
 // applyCommitMsgHook runs the repository's commit-msg hook on the message, which may refuse or change it.
 func (b *Backend) applyCommitMsgHook(repo, message string) (string, error) {
-	if !b.gitAtLeast(2, 36) {
+	if !b.gitAtLeast(repo, 2, 36) {
 		return message, nil // git hook run is newer than that
 	}
 	tmp, err := b.ensureTmpDir()
@@ -182,7 +182,11 @@ func (b *Backend) applyCommitMsgHook(repo, message string) (string, error) {
 	if err := os.WriteFile(f, []byte(message), 0o600); err != nil {
 		return "", err
 	}
-	r, err := b.git(repo, []string{"hook", "run", "--ignore-missing", "commit-msg", "--", f}, gitrun.RunOptions{AllowFailure: true, Timeout: 5 * time.Minute})
+	arg, err := gitrun.PathArg(repo, f)
+	if err != nil {
+		return "", err
+	}
+	r, err := b.git(repo, []string{"hook", "run", "--ignore-missing", "commit-msg", "--", arg}, gitrun.RunOptions{AllowFailure: true, Timeout: 5 * time.Minute})
 	if err != nil {
 		return "", err
 	}

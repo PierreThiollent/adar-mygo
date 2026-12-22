@@ -79,6 +79,7 @@ func (a *app) commands() []command {
 	}
 	return []command{
 		{id: "open-repo", label: "Open Repository…", group: groupApp, shortcut: "Mod+O", run: a.openRepoDialog},
+		{id: "open-repo-wsl", label: "Open Repository in WSL…", group: groupApp, when: onWindows, run: a.openWSLRepoDialog},
 		{id: "clone-repo", label: "Clone Repository…", group: groupApp, shortcut: "Mod+Shift+N", run: func() { a.cloneOpen.Set(true) }},
 		{id: "init-repo", label: "Init Repository…", group: groupApp, shortcut: "Mod+Alt+N", run: func() { a.initOpen.Set(true) }},
 		{id: "close-tab", label: "Close Tab", group: groupApp, shortcut: "Mod+W", when: hasRepo, run: withRepo(a.closeTab)},

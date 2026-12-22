@@ -32,3 +32,27 @@ func TestPullMenu(t *testing.T) {
 		t.Errorf("while pulling %+v", items[:3])
 	}
 }
+
+func TestUndoMenu(t *testing.T) {
+	a, tt, repo, _, _ := newNoticeApp(t)
+	eq(t, "nothing to undo", menuLabels(a.undoMenu(repo)), []string{"Nothing to undo since Adar opened", "Recover lost commits…"})
+	undone := false
+	a.pushHistory(repo, "Create branch x", func() error { undone = true; return nil }, func() error { return nil })
+	eq(t, "last action", menuLabels(a.undoMenu(repo)), []string{"Undo: Create branch x", "Recover lost commits…"})
+	if err := tt.RightClick("Undo"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("Undo: Create branch x"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	eq(t, "undone", undone, true)
+	if err := tt.RightClick("Undo"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("Recover lost commits…"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	eq(t, "reflog", a.reflogOpen.Peek()[repo], reflogLost)
+}

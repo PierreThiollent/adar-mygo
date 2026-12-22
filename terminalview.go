@@ -363,7 +363,13 @@ func (a *app) terminalPane(owner, cwd string, tab terminalTab, id string, only b
 		ui.Show(func() bool { return side.Get() != "" }, func() {
 			ui.Box().Style(s.Position(s.Absolute), s.BorderWidth(1), s.BorderColor(tk.Accent), s.Radius(4), s.Background(tk.Accent.Alpha(0.16)), s.Dynamic(func() s.Attr { return paneDropEdge(side.Get()) }))
 		})
-		v := terminal.View(e.term).Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0))
+		var v ui.Element
+		ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0)).Children(func() {
+			v = terminal.View(e.term).Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0)).
+				OnKey(func(ev ui.KeyEvent) bool { return a.accentKeyPressed(id, e, ev) }).
+				OnFocusLeave(func() { a.closeAccents(id) })
+			a.accentsView(id, e, v.Bounds)
+		})
 		if focused {
 			v.Focus()
 			a.seenTerminal(id)

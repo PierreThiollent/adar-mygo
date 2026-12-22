@@ -4,11 +4,13 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/PierreThiollent/adar-mygo/internal/git"
 	"github.com/PierreThiollent/adar-mygo/internal/shared"
 )
 
@@ -130,7 +132,8 @@ func (w *WatcherManager) Start(t WatchTarget) {
 	ctx, cancel := context.WithCancel(context.Background())
 	v := &repoWatch{ctx: ctx, cancel: cancel, events: make(chan watchChange, 512), target: t, manager: w}
 	w.repos[t.RepoPath] = v
-	if w.opts.FSWatch {
+	// Windows hears nothing of what changes inside WSL: polling only.
+	if w.opts.FSWatch && !git.IsWSLPath(t.RepoPath, runtime.GOOS) {
 		v.listen(t.GitDir, true)
 		if !t.IsBare {
 			v.listen(t.RepoPath, false)

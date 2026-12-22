@@ -158,7 +158,7 @@ var badRevision = regexp.MustCompile(`(?i)bad revision|unknown revision|bad obje
 func (b *Backend) commitDiff(q diffRequest, rev string) (shared.FileDiff, error) {
 	missing := notFound("Commit "+rev+" was not found in this repository", "")
 	var major, minor int
-	if n, _ := fmt.Sscanf(b.gitVersionString(), "%d.%d", &major, &minor); n == 2 && (major > 2 || major == 2 && minor >= 31) {
+	if n, _ := fmt.Sscanf(b.gitVersion(q.repo), "%d.%d", &major, &minor); n == 2 && (major > 2 || major == 2 && minor >= 31) {
 		d, err := b.readDiff(q, []string{"show", "--format=", "--no-show-signature", "--diff-merges=first-parent"}, rev+"^{commit}")
 		if err != nil && badRevision.MatchString(stderrOf(err)) {
 			return shared.FileDiff{}, missing

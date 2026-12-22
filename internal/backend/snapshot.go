@@ -19,11 +19,8 @@ func (b *Backend) snapshotTree(repo, tip string) (string, error) {
 	}
 	defer os.RemoveAll(dir)
 	copyPath := filepath.Join(dir, "index")
-	gp, e := gitAbsolute(repo, copyPath)
-	if e != nil {
-		return "", e
-	}
-	o := gitrun.RunOptions{Env: map[string]string{"GIT_INDEX_FILE": gp, "GIT_OPTIONAL_LOCKS": "0"}}
+	// RunGit gives it as a Linux path to a git inside WSL.
+	o := gitrun.RunOptions{Env: map[string]string{"GIT_INDEX_FILE": copyPath, "GIT_OPTIONAL_LOCKS": "0"}}
 	gd, e := b.gitDir(repo)
 	if e != nil {
 		return "", e

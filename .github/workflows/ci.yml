@@ -64,3 +64,26 @@ jobs:
             ${{ steps.go.outputs.build }}
             ${{ steps.go.outputs.modules }}
           key: go-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+
+  # What Adar does in a repository inside WSL, with a real distribution.
+  wsl:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: Vampire/setup-wsl@4c48163d9f981914dd8caa0fc335fe19cca5bff4 # v7.2.0
+        with:
+          distribution: Debian-13
+          additional-packages: git
+      - name: Name the distribution
+        shell: bash
+        run: echo "ADAR_WSL_DISTRO=$(WSL_UTF8=1 wsl.exe --list --quiet | tr -d '\r' | head -n 1)" >> "$GITHUB_ENV"
+      - run: go test -timeout 10m -count=1 -v -run InWSL ./internal/backend

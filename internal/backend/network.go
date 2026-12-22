@@ -27,6 +27,11 @@ var (
 // on, but with the askpass helper, which asks the window; it reports git's progress as events of opID (when set).
 // A command whose credential prompt the user dismissed fails with CodeCancelled, even with opts.AllowFailure.
 func (b *Backend) gitNetwork(repo string, args []string, opID string, opts gitrun.RunOptions) (gitrun.Result, error) {
+	return b.gitNetworkIn(repo, repo, args, opID, opts)
+}
+
+// gitNetworkIn is gitNetwork run in dir, its progress reported as repo's: "" for a clone, which has none yet.
+func (b *Backend) gitNetworkIn(dir, repo string, args []string, opID string, opts gitrun.RunOptions) (gitrun.Result, error) {
 	if opts.Timeout == 0 {
 		opts.Timeout = -1
 	}
@@ -54,7 +59,7 @@ func (b *Backend) gitNetwork(repo string, args []string, opID string, opts gitru
 		}
 		defer b.opts.Emit(shared.AdarEvent{Type: shared.EventProgress, OpID: opID, RepoPath: repo, Done: true})
 	}
-	r, err := b.git(repo, args, opts)
+	r, err := b.git(dir, args, opts)
 	if b.askpass != nil && (r.Code != 0 || err != nil) && codeOf(err) != shared.CodeCancelled && b.askpass.TakeCancelled(op) {
 		return r, &shared.AdarError{AdarErrorPayload: shared.AdarErrorPayload{Message: "Authentication cancelled", Code: shared.CodeCancelled, Command: gitrun.CommandDisplay(args)}}
 	}

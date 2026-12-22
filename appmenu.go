@@ -28,9 +28,12 @@ func appMenuSections(goos string) []menuSection {
 	if mac {
 		reveal = "Reveal in Finder"
 	}
+	open := []menuEntry{{"Open Repository…", "open-repo", "Mod+O"}}
+	if goos == "windows" {
+		open = append(open, menuEntry{"Open Repository in WSL…", "open-repo-wsl", ""})
+	}
 	return []menuSection{
-		{"File", []menuEntry{
-			{"Open Repository…", "open-repo", "Mod+O"},
+		{"File", append(open, []menuEntry{
 			{"Clone Repository…", "clone-repo", "Mod+Shift+N"},
 			{"Init Repository…", "init-repo", "Mod+Alt+N"},
 			{},
@@ -40,7 +43,7 @@ func appMenuSections(goos string) []menuSection {
 			{"Close Tab", "close-tab", "Mod+W"},
 			{"Next Tab", "next-tab", "Ctrl+Tab"},
 			{"Previous Tab", "prev-tab", "Ctrl+Shift+Tab"},
-		}},
+		}...)},
 		{"Edit", []menuEntry{
 			{"Find…", "find", "Mod+F"},
 			{"Find Commit…", "search-commits", ""},

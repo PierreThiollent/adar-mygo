@@ -59,11 +59,15 @@ func (a *app) tabBar() {
 				a.groupRun(seg, hints)
 			})
 			ui.ButtonBase().Style(tabAdd).Label("New tab").Tooltip("New tab").OnClick(func() { a.active.Set("") }).ContextMenu(func(m *ui.Menu) {
-				fillMenu(m, append([]menuItem{
-					{Label: "Open Repository…", Icon: "folder-open", Shortcut: shortcutLabel("Mod+O"), OnClick: a.openRepoDialog},
-					{Label: "Clone Repository…", Icon: "download", Shortcut: shortcutLabel("Mod+Shift+N"), OnClick: func() { a.cloneOpen.Set(true) }},
-					{Label: "Init Repository…", Icon: "folder-plus", Shortcut: shortcutLabel("Mod+Alt+N"), OnClick: func() { a.initOpen.Set(true) }},
-				}, a.openGroupItems()...))
+				items := []menuItem{{Label: "Open Repository…", Icon: "folder-open", Shortcut: shortcutLabel("Mod+O"), OnClick: a.openRepoDialog}}
+				if onWindows() {
+					items = append(items, menuItem{Label: "Open in WSL…", Icon: "square-terminal", OnClick: a.openWSLRepoDialog})
+				}
+				items = append(items,
+					menuItem{Label: "Clone Repository…", Icon: "download", Shortcut: shortcutLabel("Mod+Shift+N"), OnClick: func() { a.cloneOpen.Set(true) }},
+					menuItem{Label: "Init Repository…", Icon: "folder-plus", Shortcut: shortcutLabel("Mod+Alt+N"), OnClick: func() { a.initOpen.Set(true) }},
+				)
+				fillMenu(m, append(items, a.openGroupItems()...))
 			}).Children(func() {
 				ui.Icon(icon("plus")).Style(s.Width(15), s.Height(15))
 			})

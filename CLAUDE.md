@@ -64,16 +64,16 @@ Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
   générés de `theme.css`, polices Geist, icônes lucide 1.59, onglets et groupes (`groupactions.go` : menu, couleurs,
   déplacer, rouvrir depuis l'accueil, suggestion), accent personnalisable (`accent.go`), réglages
 - [x] 2. Graphe des commits, détails d'un commit : graphe (ui.List + Draw), sélection au clavier et multi-sélection, pagination (`EndReached`), recherche (Cmd+F), menus contextuels du graphe et du panneau gauche (les actions des fonctionnalités suivantes le disent par un toast), masquer et isoler une ref, panneaux et colonnes redimensionnables (`ui.Split`, `Scrub`), panneau gauche, détails d'un commit, ligne WIP. Les panneaux du stash et de la WIP viennent avec les fonctionnalités 5 et 3
-- [x] 3. Diff (texte, mots, images), staging partiel, composer un commit : diff au centre (`editor.DiffView` : unifié ou côte à côte, mots changés, fichier entier, espaces, contexte), diffs d'images (côte à côte, swipe, onion skin, différence), zone de staging (liste ou arbre ; un fichier, une sélection, un dossier ou tout ; le diff suit le fichier), staging par lignes (`shared.BuildPartialPatch`), composer (amend, Stage all & commit, Cmd+Entrée), menus des fichiers (Ignore…), identité (dialogue), WIP par défaut quand il y a des changements. Les actions des fonctionnalités suivantes (historique, blame, édition, stash) le disent par un toast ; le choix liste/arbre n'est pas encore gardé d'une session à l'autre
+- [x] 3. Diff (texte, mots, images), staging partiel, composer un commit : diff au centre (`editor.DiffView` : unifié ou côte à côte, mots changés, fichier entier, espaces, contexte), diffs d'images (côte à côte, swipe, onion skin, différence), zone de staging (liste ou arbre ; un fichier, une sélection, un dossier ou tout ; le diff suit le fichier), staging par lignes (`shared.BuildPartialPatch`), composer (amend, Stage all & commit, Cmd+Entrée), menus des fichiers (Ignore…), identité (dialogue), WIP par défaut quand il y a des changements. Les actions des fonctionnalités suivantes (historique, blame, édition, stash) le disent par un toast ; le choix liste/arbre est gardé d'une session à l'autre (`windowmemory.go`)
 - [x] 4. Branches, tags, remotes, fetch/pull/push, askpass, nettoyage des branches : backend (branches, tags, remotes, reset, fetch/pull/push avec lease protégé, identité, keepBranch), dialogue générique (`dialogs.go`), actions des menus, Pull/Push/fetch, auto-fetch, « fetched … ago » ; askpass (le binaire d'Adar lui-même avec `ADAR_ASKPASS=1`, serveur local à jeton, `gitNetwork` passe CANCELLED quand l'invite est refusée) et dialogue des identifiants (`credentials.go`) ; nettoyage des branches (`BranchCleanup`, `cleanupPlan`, dialogues « Clean up branches » et « Branches never cleaned up ») ; dialogue des remotes (`remotes.go`) ; progression des opérations réseau dans la barre d'état. Viennent plus tard : l'annulation du nettoyage (Undo, fonctionnalité 5), les fusions par squash vues par les pull requests et les branches protégées par le service (fonctionnalité 10)
-- [x] 5. Merge, rebase (interactif), conflits, stash, undo/redo : backend (merge, rebase, cherry-pick, revert, continue/abort/skip, rebase interactif avec son todo écrit pour git, versions et résolution des conflits, stash, édition du message d'un commit en place) ; bandeau de l'opération en cours (`operations.go`), outil de conflits A/B/sortie ou choix d'un côté entier (`conflictview.go`), éditeur de rebase interactif (`rebaseview.go` : actions par menu, déplacer par ↑/↓ ou Alt+↑/↓ au lieu du glisser-déposer), dialogue du message d'un commit, message de merge prérempli, Undo/Redo (commits, stash, message, rebase, branches). Les lignes du rebase se déplacent aussi au glissé, et une branche se dépose sur une autre (`refdrop.go`). Pas encore : le menu d'Undo vers le reflog
+- [x] 5. Merge, rebase (interactif), conflits, stash, undo/redo : backend (merge, rebase, cherry-pick, revert, continue/abort/skip, rebase interactif avec son todo écrit pour git, versions et résolution des conflits, stash, édition du message d'un commit en place) ; bandeau de l'opération en cours (`operations.go`), outil de conflits A/B/sortie ou choix d'un côté entier (`conflictview.go`), éditeur de rebase interactif (`rebaseview.go` : actions par menu, déplacer par ↑/↓ ou Alt+↑/↓ au lieu du glisser-déposer), dialogue du message d'un commit, message de merge prérempli, Undo/Redo (commits, stash, message, rebase, branches). Les lignes du rebase se déplacent aussi au glissé, et une branche se dépose sur une autre (`refdrop.go`). Le menu contextuel d'Undo mène au reflog (`undoMenu`, `toolbar.go`)
 - [x] 6. Historique, blame, reflog, worktrees : historique d'un fichier (`historyview.go` : commits en suivant les
   renommages, diff du commit choisi), blame (`blameview.go` : groupes par commit, bande d'âge, code coloré par
   `ui/syntax`, largeur des commits au glissé), reflog (`reflogview.go` : commits perdus groupés avec leur chemin
   de retour et Undo, « Look deeper », chaque mouvement de HEAD ou d'une branche, note du panneau de droite),
   worktrees (`worktreeactions.go` : section du panneau gauche, dialogue « New worktree », ouvrir dans un onglet du
-  même groupe, retirer avec Undo, verrouiller, oublier les disparus, finir après le merge). Pas encore : le défilement
-  horizontal du blame (les lignes longues sont coupées)
+  même groupe, retirer avec Undo, verrouiller, oublier les disparus, finir après le merge). Les lignes
+  longues du blame défilent sous la colonne des commits, qui reste en place (`Sticky`)
 - [x] 7. Palette, console git, commandes, menus natifs, raccourcis : registre des commandes (`commands.go`, ceux de
   `commands.ts` dont la fonctionnalité existe), barre de menus native (`appmenu.go` : File, Edit, View, Repository,
   ses raccourcis), raccourcis de la fenêtre pour les autres, palette (`palette.go` : commandes, onglets, branches,
@@ -85,7 +85,7 @@ Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
   `terminals.go` : vue du plugin reliée au PTY du backend par `termConn`), onglets et panneaux à glisser (en-tête avec
   programme, dossier, état et rappels de l'agent), recherche (`terminalfind.go`), réglages, thème et liens
   (`terminaloptions.go`, `terminalsettings.go`), notifications des agents et des terminaux (`notices.go`,
-  `appevents.go`). Pas portés : les accents d'une touche tenue (`OnKey` de MyGo ne dit pas les répétitions).
+  `appevents.go`), accents d'une lettre tenue sur le Mac (`accents.go`).
   Le terminal d'un groupe est dans `groupview.go` : l'onglet actif est alors `group:<id>` (`activeRepo` rend "")
 - [x] 9. Éditeur de fichiers, brouillons, aperçu Markdown : vue Files (`filesview.go` : arbre des fichiers
   trouvés par nom avec leurs changements, éditeur de MyGo, Save ⌘S, fichier suivi sur disque, barre d'état ;
@@ -112,13 +112,15 @@ Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
     pour retrouver les anciennes demandes, sans se limiter aux résultats récents de l'inbox.
   - [x] Panneau de détails GitLab : le lien « 1 more commit on GitLab » affichait « Not Ported » : `Backend.OpenExternal`
     n'était pas porté (tous les liens externes) ; porté avec la règle d'Electron (http, https, mailto seulement).
-- [ ] 11. Barre de menus, notifications, commande `adar`, associations de fichiers, mises à jour, WSL — reste WSL :
-  `internal/git/wsl.go` est porté et testé, rien ne l'appelle encore. Fait : instance unique (`openrequests.go`), icône
+- [x] 11. Barre de menus, notifications, commande `adar`, associations de fichiers, mises à jour, WSL : dépôts dans WSL
+  (`internal/git/wsl.go` et `wslrun.go` : `RunGit` lance le git de la distribution ; tout chemin passé à git va par
+  `gitrun.PathArg`, tout chemin qu'il imprime par `gitrun.NativePath`), instance unique (`openrequests.go`), icône
   de la barre de menus (`tray.go`), identité de l'app (`mygo.json`), commande `adar` et Markdown par défaut
   (`clicommand.go`), mises à jour (`updates.go`), commits reçus (`internal/incoming`), PATH du shell de connexion
 
 ## Reste à faire
-- WSL (Windows) : à brancher dans le runner, les chemins, l'askpass et les terminaux ; ne se vérifie que sur Windows.
+- WSL : à regarder sur un vrai Windows (ouvrir un dépôt, identifiants, terminal, fichiers déposés). Le backend est testé
+  par le job `wsl` de la CI (`wsl_windows_test.go`, `ADAR_WSL_DISTRO`), et par un faux `wsl.exe` ailleurs.
 - Signature Developer ID et notarisation macOS, certificat Windows (https://mygo.run/docs/github-actions).
 - À regarder par l'utilisateur sur le Mac : barre de menus (⌘Z de Edit contre l'Undo git), notifications (elles demandent
   l'app construite, pas `make dev`), police du terminal, sélecteur de couleur.

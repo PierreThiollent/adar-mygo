@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -151,30 +152,8 @@ var AgentNames = map[TerminalAgent]string{TerminalAgentClaude: "Claude Code", Te
 
 // ── Files dropped on a terminal ────────────────────────────────────────────
 
-// PathShell is the kind of shell a PathStyle describes (the discriminant "shell" of the TS union).
-type PathShell string
-
-// The shells a terminal can run.
-const (
-	PathShellPOSIX      PathShell = "posix"
-	PathShellPowerShell PathShell = "powershell"
-	PathShellWSL        PathShell = "wsl"
-)
-
-// PathStyle is how the shell of a terminal takes a path: a POSIX shell, PowerShell, or a POSIX shell inside a WSL
-// distribution. The TS discriminated union { shell } | { shell: 'wsl'; distro } as one struct: Distro is set only
-// for PathShellWSL.
-type PathStyle struct {
-	Shell  PathShell `json:"shell"`
-	Distro string    `json:"distro,omitempty"`
-}
-
-// TypedPaths is what dropping files on a terminal types (the TS inline result of typedPaths): Text, and Left, how
-// many paths were left out.
-type TypedPaths struct {
-	Text string `json:"text"`
-	Left int    `json:"left"`
-}
+// MyGo's terminal types the paths itself, as the shell of this system reads them; only a shell inside WSL, which knows
+// Windows' files by other paths, is Adar's.
 
 // terminalWSLShare matches a \\wsl.localhost\<distro>\… (or \\wsl$\…) path: the distribution, then the rest.
 var terminalWSLShare = regexp.MustCompile(`(?i)^(?:\\\\|//)(?:wsl\.localhost|wsl\$)[\\/]+([^\\/]+)(?:[\\/]+(.*))?$`)
@@ -466,6 +445,31 @@ func PathInWSL(distro, p string) (path string, ok bool) {
 	}
 	return "/" + strings.Join(parts, "/"), true
 }
+
+// PathsTypedInWSL is what dropping Windows files on a terminal of distro types: their paths as the shell there reads them
+// back whole, one after another, with a space after the last so that typing goes on. Never a line end: a path with
+// control characters is left out, as is one the shell cannot reach, and left counts them.
+func PathsTypedInWSL(distro string, paths []string) (text string, left int) {
+	var b strings.Builder
+	for _, raw := range paths {
+		p, ok := PathInWSL(distro, raw)
+		if !ok || strings.ContainsFunc(p, unicode.IsControl) {
+			left++
+			continue
+		}
+		for _, r := range p {
+			if r < 0x80 && !strings.ContainsRune(posixPlain, r) {
+				b.WriteByte('\\')
+			}
+			b.WriteRune(r)
+		}
+		b.WriteByte(' ')
+	}
+	return b.String(), left
+}
+
+// posixPlain are the ASCII characters a POSIX shell takes as they are in a word.
+const posixPlain = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-./:@%+,=~"
 
 // NewScan returns a reader of a terminal's output at its start.
 func NewScan() *ScanState {

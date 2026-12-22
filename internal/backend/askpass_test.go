@@ -89,6 +89,16 @@ func TestAskpassThroughGit(t *testing.T) {
 		!regexp.MustCompile(`^password:Password for 'http://qa-user@127\.0\.0\.1:\d+':$`).MatchString(prompts[1]) {
 		t.Errorf("prompts %q", prompts)
 	}
+	asked := len(prompts)
+	mu.Unlock()
+	// A clone asks too, though it has no repository yet.
+	if _, err := b.CloneRepo(url, cwd, shared.CloneOptions{DirName: "private"}); codeOf(err) != shared.CodeAuthFailed {
+		t.Errorf("clone: %v", err)
+	}
+	mu.Lock()
+	if len(prompts) == asked {
+		t.Error("the clone asked for nothing")
+	}
 	answers = map[shared.CredentialKind]string{}
 	mu.Unlock()
 

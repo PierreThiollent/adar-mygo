@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 
 	gitrun "github.com/PierreThiollent/adar-mygo/internal/git"
@@ -16,15 +15,6 @@ func realFolder(p string) string {
 		return v
 	}
 	return filepath.Clean(p)
-}
-func gitAbsolute(repo, p string) (string, error) {
-	if loc, ok := gitrun.WSLTarget(repo, runtime.GOOS); ok {
-		if v, ok := gitrun.WindowsToWSL(loc.Distro, p); ok {
-			return v, nil
-		}
-		return "", invalidArgument("Path inaccessible from WSL")
-	}
-	return p, nil
 }
 func (b *Backend) linkedRefs(repo string, r *shared.RefsResult) {
 	here := realFolder(repo)
@@ -117,7 +107,7 @@ func (b *Backend) AddWorktree(repo string, opts shared.AddWorktreeOptions) (stri
 	if _, e := NameArg(opts.Branch, "branch"); e != nil {
 		return "", e
 	}
-	path, e := gitAbsolute(repo, p)
+	path, e := gitrun.PathArg(repo, p)
 	if e != nil {
 		return "", e
 	}
@@ -182,7 +172,7 @@ func (b *Backend) changeLinkedFolder(repo, p, verb string, force bool) error {
 			if force {
 				a = append(a, "--force")
 			}
-			path, e := gitAbsolute(repo, p)
+			path, e := gitrun.PathArg(repo, p)
 			if e != nil {
 				return e
 			}

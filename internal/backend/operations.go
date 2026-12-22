@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -134,9 +133,9 @@ func (b *Backend) hasStagedChanges(repo string) bool {
 	return err == nil && r.Code == 1
 }
 
-// gitAtLeast reports whether git is at least major.minor.
-func (b *Backend) gitAtLeast(major, minor int) bool {
-	parts := strings.SplitN(b.gitVersionString(), ".", 3)
+// gitAtLeast reports whether the git that runs in repo is at least major.minor.
+func (b *Backend) gitAtLeast(repo string, major, minor int) bool {
+	parts := strings.SplitN(b.gitVersion(repo), ".", 3)
 	if len(parts) < 2 {
 		return false
 	}
@@ -611,12 +610,11 @@ func (b *Backend) RebaseMergeCount(repo, base string) (int, error) {
 	return n, nil
 }
 
-// shellPath is a path as written in the sh command lines git runs (forward slashes on Windows).
-func shellPath(p string) string {
-	if runtime.GOOS == "windows" {
-		return filepath.ToSlash(p)
-	}
-	return p
+// shellPath is a path as written in the sh command lines git runs in repo: with forward slashes on Windows, a Linux
+// path inside WSL.
+func shellPath(repo, p string) (string, error) {
+	p, err := gitrun.PathArg(repo, p)
+	return filepath.ToSlash(p), err
 }
 
 // InteractiveRebase rewrites the commits from base as todo says (oldest first, every commit once), running
@@ -688,17 +686,25 @@ func (b *Backend) InteractiveRebase(repo, base string, todo []shared.RebaseTodoI
 			if err := os.WriteFile(msgFile, []byte(step.Message), 0o600); err != nil {
 				return err
 			}
-			lines = append(lines, "exec git -c i18n.commitEncoding=UTF-8 commit --amend --only --allow-empty --no-verify --cleanup=whitespace -F "+ShellQuote(shellPath(msgFile)))
+			msgPath, err := shellPath(repo, msgFile)
+			if err != nil {
+				return err
+			}
+			lines = append(lines, "exec git -c i18n.commitEncoding=UTF-8 commit --amend --only --allow-empty --no-verify --cleanup=whitespace -F "+ShellQuote(msgPath))
 		}
 		if err := os.WriteFile(todoFile, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
 			return err
 		}
+		todoPath, err := shellPath(repo, todoFile)
+		if err != nil {
+			return err
+		}
 		args := []string{"rebase", "-i", "--autostash", "--no-autosquash", "--no-rebase-merges"}
-		if b.gitAtLeast(2, 38) {
+		if b.gitAtLeast(repo, 2, 38) {
 			args = append(args, "--no-update-refs")
 		}
 		// A failed message amend (signing, identity) runs again on Continue instead of being dropped.
-		if b.gitAtLeast(2, 22) {
+		if b.gitAtLeast(repo, 2, 22) {
 			args = append(args, "--reschedule-failed-exec")
 		}
 		if isRoot {
@@ -712,7 +718,7 @@ func (b *Backend) InteractiveRebase(repo, base string, todo []shared.RebaseTodoI
 			os.WriteFile(filepath.Join(gitDir, interactiveRebaseMarker), []byte(time.Now().UTC().Format(time.RFC3339)+"\n"), 0o644)
 		}
 		r, err := b.git(repo, args, gitrun.RunOptions{AllowFailure: true, Env: map[string]string{
-			"GIT_SEQUENCE_EDITOR": "cp " + ShellQuote(shellPath(todoFile)),
+			"GIT_SEQUENCE_EDITOR": "cp " + ShellQuote(todoPath),
 			"GIT_EDITOR":          "true",
 		}})
 		if err == nil {

@@ -37,8 +37,9 @@ type core struct {
 	once     sync.Once
 	settings *system.SettingsStore
 
-	versionMu  sync.Mutex
-	gitVersion string
+	versionMu sync.Mutex
+	// gitVersions are the versions of git asked for: "" for Adar's own, a WSL distribution's by its name.
+	gitVersions map[string]string
 }
 
 func (b *Backend) store() *system.SettingsStore {
@@ -126,16 +127,7 @@ func (b *Backend) gitDir(repo string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return nativePath(repo, strings.TrimSpace(r.Stdout)), nil
-}
-
-// nativePath is a path git printed when run in dir, as the system writes it (relative ones from dir).
-func nativePath(dir, printed string) string {
-	p := filepath.FromSlash(printed)
-	if !filepath.IsAbs(p) {
-		p = filepath.Join(dir, p)
-	}
-	return filepath.Clean(p)
+	return gitrun.NativePath(repo, strings.TrimSpace(r.Stdout)), nil
 }
 
 // assertRepo checks repo is an existing repository folder and returns its git dir: NOT_FOUND for a missing folder
@@ -298,15 +290,15 @@ func (b *Backend) RepoInfo(repo string) (shared.RepoInfo, error) {
 	}
 	// A linked worktree's git dir names the main repository's in its commondir file.
 	if rel, err := os.ReadFile(filepath.Join(gitDir, "commondir")); err == nil {
-		common := filepath.Clean(filepath.Join(gitDir, strings.TrimSpace(string(rel))))
-		if filepath.IsAbs(strings.TrimSpace(string(rel))) {
-			common = filepath.Clean(strings.TrimSpace(string(rel)))
-		}
+		common := gitrun.NativePath(gitDir, strings.TrimSpace(string(rel)))
 		main := common
 		if filepath.Base(common) == ".git" {
 			main = filepath.Dir(common)
 		}
 		info.MainWorktree = &main
+	}
+	if loc, ok := gitrun.WSLTarget(repo, runtime.GOOS); ok {
+		info.WSL = &shared.RepoWSL{Distro: loc.Distro, GitVersion: b.gitVersion(repo)}
 	}
 	return info, nil
 }
@@ -336,10 +328,10 @@ func (b *Backend) locateRepo(dir string) (repoLocation, error) {
 	if printed == "" {
 		return repoLocation{}, notARepo(dir, "", r.Stderr)
 	}
-	gitDir := nativePath(dir, printed)
+	gitDir := gitrun.NativePath(dir, printed)
 	commonDir := gitDir
 	if rel, err := os.ReadFile(filepath.Join(gitDir, "commondir")); err == nil && strings.TrimSpace(string(rel)) != "" {
-		commonDir = nativePath(gitDir, strings.TrimSpace(string(rel)))
+		commonDir = gitrun.NativePath(gitDir, strings.TrimSpace(string(rel)))
 	}
 	if len(lines) > 1 && strings.TrimSpace(lines[1]) == "true" {
 		return repoLocation{root: gitDir, gitDir: gitDir, commonDir: commonDir, isBare: true}, nil
@@ -349,7 +341,7 @@ func (b *Backend) locateRepo(dir string) (repoLocation, error) {
 		return repoLocation{}, err
 	}
 	if s := strings.TrimSpace(top.Stdout); top.Code == 0 && s != "" {
-		return repoLocation{root: nativePath(dir, s), gitDir: gitDir, commonDir: commonDir}, nil
+		return repoLocation{root: gitrun.NativePath(dir, s), gitDir: gitDir, commonDir: commonDir}, nil
 	}
 	// Opened from inside the .git directory of a regular repository.
 	if filepath.Base(gitDir) == ".git" {
@@ -552,16 +544,20 @@ func (b *Backend) InitRepo(path string, opts shared.InitRepoOptions) (shared.Rep
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return shared.RepoInfo{}, err
 	}
-	r, err := b.git(dir, []string{"init", "-b", branch, dir}, gitrun.RunOptions{AllowFailure: true})
+	where, err := gitrun.PathArg(dir, dir)
+	if err != nil {
+		return shared.RepoInfo{}, err
+	}
+	r, err := b.git(dir, []string{"init", "-b", branch, where}, gitrun.RunOptions{AllowFailure: true})
 	if err != nil {
 		return shared.RepoInfo{}, err
 	}
 	if r.Code != 0 {
 		if !unknownSwitchRe.MatchString(r.Stderr) {
-			return shared.RepoInfo{}, gitrun.GitError(gitrun.CommandDisplay([]string{"init", "-b", branch, dir}), r)
+			return shared.RepoInfo{}, gitrun.GitError(gitrun.CommandDisplay([]string{"init", "-b", branch, where}), r)
 		}
 		// git before 2.28 has no -b: init, then point HEAD at the branch.
-		if _, err := b.git(dir, []string{"init", dir}, gitrun.RunOptions{}); err != nil {
+		if _, err := b.git(dir, []string{"init", where}, gitrun.RunOptions{}); err != nil {
 			return shared.RepoInfo{}, err
 		}
 		if _, err := b.git(dir, []string{"symbolic-ref", "HEAD", "refs/heads/" + branch}, gitrun.RunOptions{}); err != nil {
@@ -679,10 +675,11 @@ func (b *Backend) ShowInFolder(path string) error {
 func (b *Backend) AppInfo() (shared.AppInfo, error) {
 	home, _ := os.UserHomeDir()
 	return shared.AppInfo{
-		Version:    b.opts.AppVersion,
-		Platform:   nodePlatform(),
-		GitVersion: b.gitVersionString(),
-		HomeDir:    home,
+		Version:      b.opts.AppVersion,
+		Platform:     nodePlatform(),
+		GitVersion:   b.gitVersion(""),
+		HomeDir:      home,
+		PressAndHold: system.PressAndHold(),
 	}, nil
 }
 
@@ -696,19 +693,31 @@ func nodePlatform() shared.NodeJSPlatform {
 
 var gitVersionRe = regexp.MustCompile(`(\d+\.\d+[^\s]*)`)
 
-// gitVersionString is git's version ("2.47.1"), asked once; "" when git cannot be run.
-func (b *Backend) gitVersionString() string {
-	b.core.versionMu.Lock()
-	defer b.core.versionMu.Unlock()
-	if b.core.gitVersion != "" {
-		return b.core.gitVersion
+// gitVersion is the version ("2.47.1") of the git that runs in repo, asked once: Adar's own ("" for no repository), or
+// the one of the WSL distribution repo is in. It is "" when git cannot be run.
+func (b *Backend) gitVersion(repo string) string {
+	dir, key := "", ""
+	if loc, ok := gitrun.WSLTarget(repo, runtime.GOOS); ok {
+		dir, key = repo, strings.ToLower(loc.Distro)
 	}
-	r, err := b.git("", []string{"version"}, gitrun.RunOptions{AllowFailure: true})
+	b.core.versionMu.Lock()
+	v := b.core.gitVersions[key]
+	b.core.versionMu.Unlock()
+	if v != "" {
+		return v
+	}
+	r, err := b.git(dir, []string{"version"}, gitrun.RunOptions{AllowFailure: true})
 	if err != nil || r.Code != 0 {
 		return ""
 	}
-	b.core.gitVersion = gitVersionRe.FindString(r.Stdout)
-	return b.core.gitVersion
+	v = gitVersionRe.FindString(r.Stdout)
+	b.core.versionMu.Lock()
+	defer b.core.versionMu.Unlock()
+	if b.core.gitVersions == nil {
+		b.core.gitVersions = map[string]string{}
+	}
+	b.core.gitVersions[key] = v
+	return v
 }
 
 // Settings reads the settings.

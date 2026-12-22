@@ -15,6 +15,7 @@ func TestWindowMemory(t *testing.T) {
 	tt := ui.NewTester(a.view, 1440, 900)
 	tt.Frame()
 	a.leftHidden.Set(true)
+	a.fileView.Set(detailsTree)
 	a.toggleSection(sectionTags)
 	wide := 260.0
 	a.columns.Set(setWidth(a.columns.Peek(), columnRefs, &wide))
@@ -28,6 +29,7 @@ func TestWindowMemory(t *testing.T) {
 	again.store = &fileStorage{path: path}
 	again.recallWindow()
 	eq(t, "left panel hidden", again.leftHidden.Peek(), true)
+	eq(t, "files as a tree", again.fileView.Peek(), detailsTree)
 	eq(t, "sections", again.collapsedSections.Peek(), map[sectionID]bool{sectionTags: true})
 	eq(t, "columns", again.columns.Peek().Refs, 260)
 	eq(t, "folders", again.folders.Peek(), map[string]folderChoices{"/w/api": {{Key: "f:local:feature", Expanded: true}}})

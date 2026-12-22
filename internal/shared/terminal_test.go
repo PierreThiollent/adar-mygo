@@ -117,6 +117,29 @@ func TestScanOutput(t *testing.T) {
 	})
 }
 
+func TestPathsTypedInWSL(t *testing.T) {
+	for _, c := range []struct {
+		paths []string
+		text  string
+		left  int
+	}{
+		{[]string{`C:\Users\ana\My Pictures\shot.png`, `\\wsl.localhost\Ubuntu\home\ana\a b.png`}, `/mnt/c/Users/ana/My\ Pictures/shot.png /home/ana/a\ b.png `, 0},
+		// Letters of any alphabet stay as they are; what a shell would act on goes behind a backslash.
+		{[]string{`C:\año's $HOME & (x)!.png`}, `/mnt/c/año\'s\ \$HOME\ \&\ \(x\)\!.png `, 0},
+		// Another distribution's files and network shares are not there; a line end is never typed.
+		{[]string{`\\wsl.localhost\Debian\home\a.png`, `\\server\share\a.png`, "/home/ana/a.png", "C:/a\r\nb", "C:/c1\xc2\x9b", `C:\a\..\b`, ""}, "", 7},
+	} {
+		if text, left := PathsTypedInWSL("ubuntu", c.paths); text != c.text || left != c.left {
+			t.Errorf("%q: %q, %d left", c.paths, text, left)
+		}
+	}
+	for folder, want := range map[string]string{`\\wsl.localhost\Ubuntu\home\ana`: "Ubuntu", `\\wsl$\Ubuntu-22.04`: "Ubuntu-22.04", `C:\code\repo`: "", "/home/ana": ""} {
+		if got, ok := WSLDistroOf(folder); got != want || ok != (want != "") {
+			t.Errorf("%s: %q", folder, got)
+		}
+	}
+}
+
 func TestTheStateOfATerminal(t *testing.T) {
 	agent := terminalAgentSignal
 	run := func(sigs ...TerminalSignal) RunState {

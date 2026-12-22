@@ -33,6 +33,8 @@ type termConn struct {
 	more   *sync.Cond
 	buf    []byte
 	closed bool
+	// typed is the letter typed last, "" when something else was.
+	typed string
 }
 
 func newTermConn(id string, b termBackend) *termConn {
@@ -76,10 +78,20 @@ func (c *termConn) rest() string {
 
 // Write sends what was typed to the terminal's program.
 func (c *termConn) Write(p []byte) (int, error) {
+	c.mu.Lock()
+	c.typed = letterOf(string(p))
+	c.mu.Unlock()
 	if err := c.b.TerminalWrite(c.id, string(p)); err != nil {
 		return 0, err
 	}
 	return len(p), nil
+}
+
+// lastTyped is the letter typed last, "" when something else was.
+func (c *termConn) lastTyped() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.typed
 }
 
 // Resize tells the program the terminal's size, in cells.
@@ -127,6 +139,7 @@ func (a *app) drawTerm(id, shown string) error {
 	opts.Conn = conn
 	opts.OnSearch = search.Set
 	opts.OpenLink = func(link string) bool { return a.openTerminalLink(id, link) }
+	opts.OnDrop = func(paths []string) bool { return a.dropInWSL(id, paths) }
 	t, err := terminal.New(opts)
 	if err != nil {
 		return err
@@ -135,8 +148,27 @@ func (a *app) drawTerm(id, shown string) error {
 	return nil
 }
 
+// dropInWSL types the paths of files dropped on a terminal inside WSL as its shell reaches them, and reports whether the
+// terminal is one: the others take them as they are.
+func (a *app) dropInWSL(id string, paths []string) bool {
+	distro, ok := shared.WSLDistroOf(a.terms.infos[id].Cwd)
+	e := a.termObjs[id]
+	if !onWindows() || !ok || e == nil {
+		return false
+	}
+	text, left := shared.PathsTypedInWSL(distro, paths)
+	if text != "" {
+		e.term.Paste(text)
+	}
+	if left > 0 {
+		a.toast("Only files and folders that " + distro + " can reach can be dropped on its terminal")
+	}
+	return true
+}
+
 // dropTerm forgets a drawn terminal.
 func (a *app) dropTerm(id string) {
+	a.closeAccents(id)
 	if e := a.termObjs[id]; e != nil {
 		_ = e.conn.Close()
 		_ = e.term.Close()

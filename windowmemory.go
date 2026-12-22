@@ -37,6 +37,8 @@ type windowMemory struct {
 	TreeWidth    float32                  `json:"treeWidth,omitempty"`
 	HistoryWidth float32                  `json:"historyWidth,omitempty"`
 	BlameWidth   float64                  `json:"blameWidth,omitempty"`
+	// FileView is how the lists of changed files show: as paths, or as a tree.
+	FileView detailsViewMode `json:"fileView,omitempty"`
 }
 
 // recallWindow puts the window back as it was.
@@ -69,6 +71,9 @@ func (a *app) recallWindow() {
 	if m.BlameWidth > 0 {
 		a.blameWidth.Set(m.BlameWidth)
 	}
+	if m.FileView == detailsPath || m.FileView == detailsTree {
+		a.fileView.Set(m.FileView)
+	}
 }
 
 // windowNow is what to keep of the window, following its changes.
@@ -84,5 +89,6 @@ func (a *app) windowNow() windowMemory {
 		Columns: &columns, Collapsed: a.collapsedSections.Get(), Folders: folders,
 		LeftHidden: a.leftHidden.Get(), RightHidden: a.rightHidden.Get(), TreeHidden: a.treeHidden.Get(),
 		TreeWidth: a.treeWidth.Get(), HistoryWidth: a.historyWidth.Get(), BlameWidth: a.blameWidth.Get(),
+		FileView: a.fileView.Get(),
 	}
 }

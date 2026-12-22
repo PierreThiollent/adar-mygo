@@ -13,10 +13,37 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/egoist/mygo/ui/syntax"
+	"golang.org/x/text/width"
 )
 
-// blameRowH is the height of a line of a blame.
-const blameRowH = 20
+const (
+	// blameRowH is the height of a line of a blame.
+	blameRowH = 20
+	// blameFontSize is the size of its code, and blameColumnW the width of a column of it: Geist Mono's 0.6 em.
+	blameFontSize = 12.5
+	blameColumnW  = blameFontSize * 0.6
+	// blameStripeW is the width of the stripe that says a commit's age; blameCodeLeft and blameCodeRight the room
+	// around the code.
+	blameStripeW   = 3
+	blameCodeLeft  = 8
+	blameCodeRight = 16
+)
+
+// expandTabs is a line of code as a blame draws it: its tabs as four spaces.
+func expandTabs(text string) string { return strings.ReplaceAll(text, "\t", "    ") }
+
+// codeColumns is how many columns of a monospaced font a line of code takes, tabs expanded: East Asian characters and
+// emoji take two.
+func codeColumns(text string) int {
+	n := 0
+	for _, r := range expandTabs(text) {
+		n++
+		if k := width.LookupRune(r).Kind(); k == width.EastAsianWide || k == width.EastAsianFullwidth {
+			n++
+		}
+	}
+	return n
+}
 
 // fileBlame is a file's blame as read, its lines' tokens for their colours.
 type fileBlame struct {
@@ -66,9 +93,8 @@ func heatColor(theme *ui.Theme, heat float64) s.Color {
 
 // codeSpans are a line of code in the colours of its tokens, its tabs as four spaces.
 func codeSpans(text string, tokens []syntax.Token, colors *editor.Theme) []ui.Span {
-	expand := func(t string) string { return strings.ReplaceAll(t, "\t", "    ") }
 	if len(tokens) == 0 {
-		return []ui.Span{{Text: expand(text)}}
+		return []ui.Span{{Text: expandTabs(text)}}
 	}
 	spans := make([]ui.Span, 0, len(tokens))
 	start := 0
@@ -77,11 +103,11 @@ func codeSpans(text string, tokens []syntax.Token, colors *editor.Theme) []ui.Sp
 		if end <= start {
 			continue
 		}
-		spans = append(spans, ui.Span{Text: expand(text[start:end]), Style: s.TextColor(colors.TokenColor(t.Kind))})
+		spans = append(spans, ui.Span{Text: expandTabs(text[start:end]), Style: s.TextColor(colors.TokenColor(t.Kind))})
 		start = end
 	}
 	if start < len(text) {
-		spans = append(spans, ui.Span{Text: expand(text[start:])})
+		spans = append(spans, ui.Span{Text: expandTabs(text[start:])})
 	}
 	return spans
 }
@@ -158,76 +184,88 @@ func (a *app) blameLines(repo, file string, b *fileBlame) {
 	format := a.settings.Peek().DateFormat
 	digits := max(2, len(strconv.Itoa(len(b.lines))))
 	numW := float64(digits)*7 + 14
+	columns := 0
+	for _, l := range b.lines {
+		columns = max(columns, codeColumns(l.Content))
+	}
+	columns++ // for the border and what rounding takes: a line short of room would end in "…"
+	// A long line scrolls sideways, beside its commit.
+	rowW := func() float64 {
+		return a.blameWidth.Get() + blameStripeW + numW + blameCodeLeft + float64(columns)*blameColumnW + blameCodeRight
+	}
 	hovered := ui.NewSignal(-1)
-	ui.List(rows, func(r blameLine) int { return r.index }, func(r blameLine, _ ui.ListRow) {
-		info := r.run.line
-		first, uncommitted := r.run.start == r.index, isUncommittedSHA(info.SHA)
-		stripe := theme.Resolve(tk.Accent)
-		if !uncommitted {
-			stripe = heatColor(theme, heat(info.AuthorDate))
-		}
-		look := s.Of(s.Height(blameRowH), s.Width(s.Fill), s.Align(s.Center))
-		if first {
-			look = s.Of(look, s.BorderWidth(1, 0, 0, 0), s.BorderColor(tk.Border))
-		}
-		ui.Row().Style(look, s.Dynamic(func() s.Attr {
-			if hovered.Get() == r.group {
-				return s.Background(tk.Bg1)
+	// The commits stick to the scroll container around them, which a list with wide rows is not: this one, of its size, is.
+	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0), s.Overflow(s.ScrollX)).Children(func() {
+		ui.List(rows, func(r blameLine) int { return r.index }, func(r blameLine, _ ui.ListRow) {
+			info := r.run.line
+			first, uncommitted := r.run.start == r.index, isUncommittedSHA(info.SHA)
+			stripe := theme.Resolve(tk.Accent)
+			if !uncommitted {
+				stripe = heatColor(theme, heat(info.AuthorDate))
 			}
-			return s.Of()
-		})).OnHover(func(in bool) {
-			switch {
-			case in:
-				hovered.Set(r.group)
-			case hovered.Peek() == r.group:
-				hovered.Set(-1)
+			look := s.Of(s.Height(blameRowH), s.Width(s.Fill), s.Align(s.Center))
+			if first {
+				look = s.Of(look, s.BorderWidth(1, 0, 0, 0), s.BorderColor(tk.Border))
 			}
-		}).Children(func() {
-			// The commit, its stripe and the line's number stay put.
-			ui.Row().Style(s.NoShrink(true), s.Height(s.Fill), s.Align(s.Center), s.BorderWidth(0, 1, 0, 0), s.BorderColor(tk.Border), s.Dynamic(func() s.Attr {
-				switch {
-				case hovered.Get() == r.group:
-					return s.Background(tk.AccentSoft.Over(theme.Resolve(tk.Bg2)))
-				case r.group%2 == 1:
+			ui.Row().Style(look, s.Dynamic(func() s.Attr {
+				if hovered.Get() == r.group {
 					return s.Background(tk.Bg1)
 				}
-				return s.Background(tk.DiffGutter)
-			})).Children(func() {
-				ui.Row().Style(s.Align(s.Center), s.Gap(6), s.Height(s.Fill), s.Padding(0, 8, 0, 10), s.FontSize(fsXS), s.TextColor(tk.Text2), s.Cursor(s.CursorPointer), s.Overflow(s.Clip), s.Dynamic(func() s.Attr { return s.Width(a.blameWidth.Get()) })).
-					Tooltip(blameTitle(info)).
-					OnClick(func() { a.openBlameRun(repo, info.SHA) }).
-					ContextMenu(func(m *ui.Menu) { fillMenu(m, a.blameMenu(repo, file, info.SHA)) }).
-					Children(func() {
-						if !first {
-							return
-						}
-						if uncommitted {
-							ui.Text("Uncommitted changes").Style(s.TextColor(tk.Accent), s.Italic(true), s.MaxLines(1))
-							return
-						}
-						avatar(info.AuthorName, info.AuthorEmail, 16)
-						ui.Text(info.AuthorName).Style(s.TextColor(tk.Text1), s.FontWeight(s.Semibold), s.MaxWidth(130), s.MaxLines(1), s.Shrink(0))
-						ui.Text(info.Summary).Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.MaxLines(1))
-						ui.Text(commitDate(info.AuthorDate, format)).Style(s.TextColor(tk.Text3), s.NoShrink(true))
-						ui.Text(info.SHA[:min(7, len(info.SHA))]).Style(s.Font(fontMono), s.FontSize(10.5), s.NoShrink(true), s.Dynamic(func() s.Attr {
-							if hovered.Get() == r.group {
-								return s.TextColor(tk.Link)
+				return s.Of()
+			})).OnHover(func(in bool) {
+				switch {
+				case in:
+					hovered.Set(r.group)
+				case hovered.Peek() == r.group:
+					hovered.Set(-1)
+				}
+			}).Children(func() {
+				// The commit, its stripe and the line's number stay put.
+				ui.Row().Style(s.Position(s.Sticky), s.Left(0), s.NoShrink(true), s.Height(s.Fill), s.Align(s.Center), s.BorderWidth(0, 1, 0, 0), s.BorderColor(tk.Border), s.Dynamic(func() s.Attr {
+					switch {
+					case hovered.Get() == r.group:
+						return s.Background(theme.Resolve(tk.AccentSoft).Over(theme.Resolve(tk.Bg2)))
+					case r.group%2 == 1:
+						return s.Background(tk.Bg1)
+					}
+					return s.Background(tk.DiffGutter)
+				})).Children(func() {
+					ui.Row().Style(s.Align(s.Center), s.Gap(6), s.Height(s.Fill), s.Padding(0, 8, 0, 10), s.FontSize(fsXS), s.TextColor(tk.Text2), s.Cursor(s.CursorPointer), s.Overflow(s.Clip), s.Dynamic(func() s.Attr { return s.Width(a.blameWidth.Get()) })).
+						Tooltip(blameTitle(info)).
+						OnClick(func() { a.openBlameRun(repo, info.SHA) }).
+						ContextMenu(func(m *ui.Menu) { fillMenu(m, a.blameMenu(repo, file, info.SHA)) }).
+						Children(func() {
+							if !first {
+								return
 							}
-							return s.TextColor(tk.Text3)
-						}))
-					})
-				a.blameHandle()
-				ui.Box().Style(s.Width(3), s.Height(s.Fill), s.NoShrink(true), s.Background(stripe))
-				ui.Text(strconv.Itoa(r.line.LineNo)).Style(s.Width(numW), s.Padding(0, 6, 0, 4), s.TextAlign(s.End), s.Font(fontMono), s.FontSize(11), s.TextColor(tk.Text3), s.Align(s.Center))
+							if uncommitted {
+								ui.Text("Uncommitted changes").Style(s.TextColor(tk.Accent), s.Italic(true), s.MaxLines(1))
+								return
+							}
+							avatar(info.AuthorName, info.AuthorEmail, 16)
+							ui.Text(info.AuthorName).Style(s.TextColor(tk.Text1), s.FontWeight(s.Semibold), s.MaxWidth(130), s.MaxLines(1), s.Shrink(0))
+							ui.Text(info.Summary).Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.MaxLines(1))
+							ui.Text(commitDate(info.AuthorDate, format)).Style(s.TextColor(tk.Text3), s.NoShrink(true))
+							ui.Text(info.SHA[:min(7, len(info.SHA))]).Style(s.Font(fontMono), s.FontSize(10.5), s.NoShrink(true), s.Dynamic(func() s.Attr {
+								if hovered.Get() == r.group {
+									return s.TextColor(tk.Link)
+								}
+								return s.TextColor(tk.Text3)
+							}))
+						})
+					a.blameHandle()
+					ui.Box().Style(s.Width(blameStripeW), s.Height(s.Fill), s.NoShrink(true), s.Background(stripe))
+					ui.Text(strconv.Itoa(r.line.LineNo)).Style(s.Width(numW), s.Padding(0, 6, 0, 4), s.TextAlign(s.End), s.Font(fontMono), s.FontSize(11), s.TextColor(tk.Text3), s.Align(s.Center))
+				})
+				var tokens []syntax.Token
+				if b.tokens != nil {
+					tokens = b.tokens[r.index]
+				}
+				spans := codeSpans(r.line.Content, tokens, colors)
+				ui.RichText(func() { ui.Spans(spans) }).Style(s.Grow(1), s.MinWidth(0), s.Padding(0, blameCodeRight, 0, blameCodeLeft), s.Font(fontMono), s.FontSize(blameFontSize), s.TextColor(tk.Text0), s.MaxLines(1))
 			})
-			var tokens []syntax.Token
-			if b.tokens != nil {
-				tokens = b.tokens[r.index]
-			}
-			spans := codeSpans(r.line.Content, tokens, colors)
-			ui.RichText(func() { ui.Spans(spans) }).Style(s.Grow(1), s.MinWidth(0), s.Padding(0, 16, 0, 8), s.Font(fontMono), s.FontSize(12.5), s.TextColor(tk.Text0), s.MaxLines(1))
-		})
-	}).RowHeight(blameRowH).Label("Blame").Style(s.Grow(1), s.Width(s.Fill))
+		}).RowHeight(blameRowH).RowWidth(rowW).Label("Blame").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Width(s.Fill), s.Height(s.Fill))
+	})
 }
 
 // blameHandle drags the width of the blame's commits, from the edge of any line.

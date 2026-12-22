@@ -83,12 +83,7 @@ func Executable() string {
 
 // BaseEnv is the environment of a git run: this process's, with Adar's variables and extra over it ("" unsets).
 func BaseEnv(extra map[string]string) []string {
-	env := map[string]string{}
-	for _, kv := range os.Environ() {
-		if k, v, ok := strings.Cut(kv, "="); ok {
-			env[k] = v
-		}
-	}
+	env := environment()
 	for k, v := range gitEnv {
 		env[k] = v
 	}
@@ -99,10 +94,7 @@ func BaseEnv(extra map[string]string) []string {
 			env[k] = v
 		}
 	}
-	out := make([]string, 0, len(env))
-	for k, v := range env {
-		out = append(out, k+"="+v)
-	}
+	out := environ(env)
 	slices.Sort(out)
 	return out
 }
@@ -159,11 +151,18 @@ func (w *limitWriter) Write(p []byte) (int, error) {
 }
 
 // RunGit runs git with an argument array (never a shell) in a stable, English, non-interactive environment. A
-// failure is a *shared.AdarError; a missing working directory is CodeNotFound, not CodeGitNotInstalled.
+// failure is a *shared.AdarError; a missing working directory is CodeNotFound, not CodeGitNotInstalled. In a repository
+// inside WSL (Windows) the distribution's own git runs, with its login shell's PATH and SSH agent.
 func RunGit(ctx context.Context, args []string, opts RunOptions) (Result, error) {
 	display := CommandDisplay(args)
 	if opts.Dir != "" && !isDir(opts.Dir) {
 		return Result{}, notFound(opts.Dir, display)
+	}
+	loc, inWSL := WSLTarget(opts.Dir, currentOS)
+	var login *WSLLoginEnv
+	if inWSL {
+		// Before the timeout starts: the first command may start WSL.
+		login = wslLoginEnv(ctx, loc.Distro)
 	}
 	timeout := opts.Timeout
 	if timeout == 0 {
@@ -178,10 +177,19 @@ func RunGit(ctx context.Context, args []string, opts RunOptions) (Result, error)
 	if maxBuffer == 0 {
 		maxBuffer = 256 << 20
 	}
-	cmd := exec.CommandContext(ctx, Executable(), append(slices.Clone(globalFlags), args...)...)
-	cmd.Dir = opts.Dir
-	cmd.Env = BaseEnv(opts.Env)
-	hideWindow(cmd)
+	fullArgs := append(slices.Clone(globalFlags), args...)
+	var cmd *exec.Cmd
+	if inWSL {
+		var err error
+		if cmd, err = wslCommand(ctx, loc, fullArgs, opts.Env, login); err != nil {
+			return Result{}, &shared.AdarError{AdarErrorPayload: shared.AdarErrorPayload{Message: err.Error(), Code: shared.CodeInvalidArgument, Command: display}}
+		}
+	} else {
+		cmd = exec.CommandContext(ctx, Executable(), fullArgs...)
+		cmd.Dir = opts.Dir
+		cmd.Env = BaseEnv(opts.Env)
+		hideWindow(cmd)
+	}
 	stderr := &progressWriter{progress: opts.OnProgress}
 	stdout := &limitWriter{max: maxBuffer}
 	stdout.overflow = func() {
@@ -208,6 +216,8 @@ func RunGit(ctx context.Context, args []string, opts RunOptions) (Result, error)
 		return res, &shared.AdarError{AdarErrorPayload: shared.AdarErrorPayload{Message: fmt.Sprintf("git timed out after %ds", int(timeout.Round(time.Second)/time.Second)), Code: shared.CodeGitFailed, Command: display, Stderr: res.Stderr}}
 	case errors.Is(ctx.Err(), context.Canceled):
 		return res, &shared.AdarError{AdarErrorPayload: shared.AdarErrorPayload{Message: "Cancelled", Code: shared.CodeCancelled, Command: display}}
+	case inWSL && (errors.Is(err, exec.ErrNotFound) || errors.Is(err, os.ErrNotExist)):
+		return res, &shared.AdarError{AdarErrorPayload: shared.AdarErrorPayload{Message: "WSL is not installed, so Adar cannot run git in " + loc.Distro + ". Install WSL (wsl --install) and restart Adar.", Code: shared.CodeGitNotInstalled, Command: display}}
 	default:
 		return res, spawnError(err, display, opts.Dir)
 	}
@@ -216,6 +226,13 @@ func RunGit(ctx context.Context, args []string, opts RunOptions) (Result, error)
 			return res, &shared.AdarError{AdarErrorPayload: shared.AdarErrorPayload{Message: fmt.Sprintf("git timed out after %ds", int(timeout.Round(time.Second)/time.Second)), Code: shared.CodeGitFailed, Command: display, Stderr: res.Stderr}}
 		}
 		return res, &shared.AdarError{AdarErrorPayload: shared.AdarErrorPayload{Message: "Cancelled", Code: shared.CodeCancelled, Command: display}}
+	}
+	if inWSL && res.Code != 0 && !res.Truncated {
+		// wsl.exe's own failures (the distribution, git itself missing) are never git's answer.
+		if failure := WSLFailure(loc.Distro, int64(res.Code), res.Stderr, res.Stdout[:min(len(res.Stdout), 4000)]); failure != nil {
+			failure.Command, failure.Stderr = display, strings.TrimSpace(res.Stderr)
+			return res, &shared.AdarError{AdarErrorPayload: *failure}
+		}
 	}
 	if res.Truncated && !opts.AllowFailure {
 		// Truncation is reported, not fatal: callers decide (a diff too large).

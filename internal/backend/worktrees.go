@@ -60,7 +60,7 @@ func (b *Backend) listWorktrees(repo string) []ListedWorktree {
 	}
 	list := ParseWorktreeList(r.Stdout)
 	for i := range list {
-		list[i].Path = nativePath(repo, list[i].Path)
+		list[i].Path = gitrun.NativePath(repo, list[i].Path)
 	}
 	return list
 }

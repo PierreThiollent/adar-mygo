@@ -186,19 +186,36 @@ func (a *app) statusBar() {
 				}
 				return s.Attr{}
 			}))
-			ui.Row().Style(statusItem).Children(func() {
+			ui.Row().Style(statusItem).Tooltip(func() string {
+				t, _ := a.activeTab()
+				_, tip := versionLabel(a.info.Get(), t.Info.WSL)
+				return tip
+			}).Children(func() {
 				ui.Icon(logoMark).Style(s.Width(12), s.Height(12), s.TextColor(tk.LogoMark))
 				ui.Text(func() string {
-					info := a.info.Get()
-					text := "Adar " + info.Version
-					if v := formatGitVersion(info.GitVersion); v != "" {
-						text += " · git " + v
-					}
-					return text
+					t, _ := a.activeTab()
+					label, _ := versionLabel(a.info.Get(), t.Info.WSL)
+					return label
 				}).Style(s.Font(fontMono))
 			})
 		})
 	})
+}
+
+// versionLabel names the versions of Adar and of the git that runs in the repository in front, wsl's when it is inside a
+// distribution; tip says it at length.
+func versionLabel(info shared.AppInfo, wsl *shared.RepoWSL) (label, tip string) {
+	label = "Adar " + info.Version
+	tip = label
+	version, short, long := info.GitVersion, "", ""
+	if wsl != nil {
+		version, short, long = wsl.GitVersion, " (WSL)", " in WSL ("+wsl.Distro+")"
+	}
+	if v := formatGitVersion(version); v != "" {
+		label += " · git " + v + short
+		tip += " · git " + v + long
+	}
+	return label, tip + " · " + string(info.Platform)
 }
 
 // headOf is what the status bar reads of a tab's HEAD.

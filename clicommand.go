@@ -15,6 +15,8 @@ import (
 // onMac tells whether Adar runs on macOS.
 func onMac() bool { return runtime.GOOS == "darwin" }
 
+func onWindows() bool { return runtime.GOOS == "windows" }
+
 // installCli links the adar command into the PATH, over another program of that name when force; done runs after.
 func (a *app) installCli(force bool, done func()) {
 	var st shared.CliStatus

@@ -78,6 +78,7 @@ func (a *app) terminalSettings() {
 		})
 		if runtime.GOOS == "darwin" {
 			a.switchRow("Option key as Meta", "⌥ sends Meta (Alt) to the shell instead of typing its characters: ⌥← and ⌥→ move by words.", "terminalOptionAsMeta", st.TerminalOptionAsMeta)
+			a.switchRow("Hold a key for its accents", "As elsewhere on the Mac: hold n and press 1 for ñ. Off, a held key repeats, as vim expects. Only while the Mac’s own press and hold is on.", "terminalPressAndHold", st.TerminalPressAndHold)
 		}
 		a.switchRow("Follow the shell’s folder and commands", "zsh tells Adar where it is and what it runs, so a pane’s header follows cd, a new pane starts where the one beside it is and a tab says the command running in it. Your own start-up files run as always; applies to new terminals.", "terminalShellIntegration", st.TerminalShellIntegration)
 		a.switchRow("Complete file and folder names in any case", "“cd adar” and Tab finds Adar; commands and options stay exact. zsh only, while Adar follows the shell.", "terminalCompleteAnyCase", st.TerminalCompleteAnyCase)

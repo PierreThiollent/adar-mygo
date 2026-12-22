@@ -175,9 +175,13 @@ func WSLGitCommand(loc WSLLocation, gitArgs []string, vars map[string]*string, l
 	maps.Copy(env, send)
 	env["WSLENV"] = strings.Join(slices.Sorted(maps.Keys(send)), ":")
 	env["WSL_UTF8"] = "1"
-	root := cmp.Or(base["SystemRoot"], base["SYSTEMROOT"], `C:\Windows`)
-	file := strings.TrimRight(strings.ReplaceAll(root, "/", `\`), `\`) + `\System32\wsl.exe`
-	return WSLCommand{File: file, Args: args, Env: env}, nil
+	return WSLCommand{File: wslExecutable(base), Args: args, Env: env}, nil
+}
+
+// wslExecutable is System32's wsl.exe, never one found first in a repository's folder or on PATH.
+func wslExecutable(env map[string]string) string {
+	root := cmp.Or(env["SystemRoot"], env["SYSTEMROOT"], `C:\Windows`)
+	return strings.TrimRight(strings.ReplaceAll(root, "/", `\`), `\`) + `\System32\wsl.exe`
 }
 
 // WSLFailure names what wsl.exe's own failures mean (git missing, distribution gone); nil for git's own exit.

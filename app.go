@@ -95,6 +95,9 @@ type app struct {
 	terms    *terminalSplits
 	termRev  *ui.Signal[int]
 	termObjs map[string]*termEntry
+	// accents are those offered for a letter held in a terminal, accentAt where that letter is drawn.
+	accents  *ui.Signal[*accentMenu]
+	accentAt *ui.Signal[ui.Rect]
 	// termFind are the owners whose terminal find bar is open; termHasFocus tells whether their terminals hold the keyboard.
 	termFind     *ui.Set[string]
 	termHasFocus map[string]func() bool
@@ -269,6 +272,8 @@ func newApp(b *backend.Backend) *app {
 		searchOpen:        ui.NewSignal(false),
 		identityOpen:      ui.NewSignal[*string](nil),
 		fileView:          ui.NewSignal(detailsPath),
+		accents:           ui.NewSignal[*accentMenu](nil),
+		accentAt:          ui.NewSignal(ui.Rect{}),
 		question:          ui.NewSignal[*question](nil),
 		cleanupFor:        ui.NewSignal(""),
 		keptFor:           ui.NewSignal(""),

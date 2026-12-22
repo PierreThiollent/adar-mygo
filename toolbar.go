@@ -26,6 +26,19 @@ var (
 	toolPickName = s.Of(s.FontWeight(s.Semibold), s.FontSize(fsMD), s.TextColor(tk.Text0), s.MaxLines(1), s.MaxWidth(180))
 )
 
+// undoMenu is Undo's own menu: the last action, and the reflog for what Undo cannot bring back.
+func (a *app) undoMenu(repo string) []menuItem {
+	last := menuItem{Label: "Nothing to undo since Adar opened", Disabled: true}
+	if l := a.lastLabel(repo, false); l != "" {
+		last = menuItem{Label: "Undo: " + l, Icon: "undo-2", OnClick: func() { a.Undo(repo) }}
+	}
+	return []menuItem{
+		last,
+		sep,
+		{Label: "Recover lost commits…", Icon: "history", OnClick: func() { a.openReflog(repo, reflogLost) }},
+	}
+}
+
 // toolbar shows the active repository's toolbar.
 func (a *app) toolbar() {
 	// Its empty room moves the window, as the tab bar's (Electron's -webkit-app-region: drag).
@@ -57,7 +70,7 @@ func (a *app) toolbar() {
 				} else {
 					a.openReflog(active(), reflogLost)
 				}
-			}).Children(func() {
+			}).ContextMenu(func(m *ui.Menu) { fillMenu(m, a.undoMenu(active())) }).Children(func() {
 				ui.Icon(icon("undo-2")).Style(s.Width(18), s.Height(18))
 				ui.Text("Undo")
 			})
