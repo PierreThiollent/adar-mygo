@@ -3,8 +3,15 @@ name: CI
 on:
   push:
     branches: [main, mygo-port]
+    paths-ignore: ["*.md", "!CHANGELOG.md", "docs/**", ".claude/**", ".github/ISSUE_TEMPLATE/**"]
   pull_request:
+    paths-ignore: ["*.md", "!CHANGELOG.md", "docs/**", ".claude/**", ".github/ISSUE_TEMPLATE/**"]
   workflow_dispatch:
+
+# A new push makes the run of the one before it useless.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -17,6 +24,7 @@ jobs:
       matrix:
         os: [macos-latest, ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     defaults:
       run:
         shell: bash
@@ -29,8 +37,30 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - run: go build ./...
+          # Its cache only changes with go.sum: the one below follows the code, results of the tests included.
+          cache: false
+      - name: Find Go's caches
+        id: go
+        run: |
+          echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+          echo "modules=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ steps.go.outputs.build }}
+            ${{ steps.go.outputs.modules }}
+          key: go-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: go-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+      # It checks the code of every system, wherever it runs.
       - name: Vet
-        if: runner.os == 'macOS'
+        if: runner.os == 'Linux'
         run: make vet
       - run: go test -timeout 10m ./...
+      # Kept when tests fail too: the run of the fix then only tests what it changed.
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() }}
+        with:
+          path: |
+            ${{ steps.go.outputs.build }}
+            ${{ steps.go.outputs.modules }}
+          key: go-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}

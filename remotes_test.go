@@ -41,7 +41,7 @@ func TestRemotesDialog(t *testing.T) {
 		}
 		a.ManageRemotes(work)
 		tt.Frame()
-		if !tt.HasExactText("origin") || !tt.HasExactText(filepath.Join(parent, "origin.git")) || !tt.HasExactText("git@github.com:me/work.git") || !tt.HasExactText("push") {
+		if !tt.HasExactText("origin") || !tt.HasExactText(filepath.ToSlash(filepath.Join(parent, "origin.git"))) || !tt.HasExactText("git@github.com:me/work.git") || !tt.HasExactText("push") {
 			t.Errorf("texts %q", tt.Texts())
 		}
 		if err := tt.Click("Add remote"); err != nil {
