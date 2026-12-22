@@ -9,7 +9,7 @@ Only the latest release receives fixes. The in-app updater (*Adar → Check for 
 ## Reporting a vulnerability
 
 Please **do not open a public issue**. Report it privately through
-[GitHub Security Advisories](https://github.com/mikelgarciaurbina/adar/security/advisories/new) with:
+[GitHub Security Advisories](https://github.com/PierreThiollent/adar-mygo/security/advisories/new) with:
 
 - a description of the issue and its impact,
 - steps to reproduce (a minimal repository or proof of concept if possible),

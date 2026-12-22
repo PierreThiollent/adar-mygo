@@ -1,7 +1,0 @@
----
-// Only inline code, with ordinary escaped text on both sides. The same backticks
-// remain in the Markdown edition and are removed from the JSON-LD.
-interface Props { text: string }
-const { text } = Astro.props;
----
-{text.split('`').map((part, i) => i % 2 ? <code>{part}</code> : part)}

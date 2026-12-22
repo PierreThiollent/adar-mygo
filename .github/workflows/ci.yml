@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, mygo-port]
   pull_request:
 
 permissions:
@@ -19,15 +19,17 @@ jobs:
     defaults:
       run:
         shell: bash
+    env:
+      CGO_ENABLED: "0"
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-go@v7
         with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run build
+          go-version-file: go.mod
+      - run: go build ./...
+      - name: Vet
+        if: runner.os == 'macOS'
+        run: make vet
+      - run: go test -timeout 10m ./...

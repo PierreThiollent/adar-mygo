@@ -1,5 +1,5 @@
 #!/bin/sh
-# adar — open a Git repository in Adar (https://github.com/mikelgarciaurbina/adar)
+# adar — open a Git repository in Adar (https://github.com/PierreThiollent/adar-mygo)
 #
 #   adar            open the repository of the current directory
 #   adar <folder>   open the repository containing <folder>
@@ -71,7 +71,7 @@ for candidate in "$app" /Applications/Adar.app "$HOME/Applications/Adar.app"; do
   fi
 done
 if [ -z "$app" ] || [ ! -d "$app" ]; then
-  echo "adar: Adar.app not found. Install Adar in /Applications (https://github.com/mikelgarciaurbina/adar/releases)." >&2
+  echo "adar: Adar.app not found. Install Adar in /Applications (https://github.com/PierreThiollent/adar-mygo/releases)." >&2
   exit 1
 fi
 

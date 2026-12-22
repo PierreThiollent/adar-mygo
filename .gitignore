@@ -1,15 +1,15 @@
-node_modules
-out
 dist
-release
 .DS_Store
 *.log
-.adar-dev-token
 coverage
 
-# The native app built by go build
-native/native
-native/native.exe
+# The app built by go build, and MyGo's dev builds
+/adar-mygo
+/adar-mygo.exe
+.mygo/
 
-# MyGo dev builds
-native/.mygo/
+# What was built before the app moved to the root
+/native/
+
+# The keys that sign updates never belong here
+*.key
