@@ -1,9 +1,10 @@
 package backend
 
 import (
+	"time"
+
 	gitrun "github.com/PierreThiollent/adar-mygo/internal/git"
 	"github.com/PierreThiollent/adar-mygo/internal/shared"
-	"time"
 )
 
 // RunGit runs an explicit console command without interpreting shell syntax.

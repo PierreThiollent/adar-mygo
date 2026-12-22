@@ -155,23 +155,6 @@ func (s *terminalSplits) offerSplit(owner, cwd string, dir paneAxis) string {
 	return id
 }
 
-// offerTab offers a launcher in a new tab, in the owner's folder; nothing happens with no tab yet.
-func (s *terminalSplits) offerTab(owner, cwd string) string {
-	ws, ok := s.workspaces[owner]
-	tab := activeTermTab(ws)
-	if !ok || tab == nil {
-		return ""
-	}
-	id := newChoiceID()
-	s.choices[id] = terminalChoice{cwd: cwd, from: tab.focused}
-	added := terminalTab{id: newTabID(), tree: pane(id), focused: id}
-	ws.tabs = append(slices.Clone(ws.tabs), added)
-	ws.active = added.id
-	s.workspaces[owner] = ws
-	s.giveKeyboard(id)
-	return id
-}
-
 // openTerminal starts the selected program (the shell for "") and places its pane: in the choice's place when it is
 // still there, else in a tab of its own.
 func (s *terminalSplits) openTerminal(owner, cwd, launcher, into string) (string, error) {

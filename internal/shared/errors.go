@@ -11,22 +11,6 @@ type AdarError struct {
 	AdarErrorPayload
 }
 
-// adarErrorCodes are the known error codes.
-var adarErrorCodes = map[AdarErrorCode]bool{
-	CodeGitFailed:       true,
-	CodeNotARepo:        true,
-	CodeAuthFailed:      true,
-	CodeNetwork:         true,
-	CodeConflict:        true,
-	CodeDirtyWorktree:   true,
-	CodeNotFound:        true,
-	CodeInvalidArgument: true,
-	CodeCancelled:       true,
-	CodeGitNotInstalled: true,
-	CodeUntrustedRepo:   true,
-	CodeUnknown:         true,
-}
-
 // Error returns the message.
 func (e *AdarError) Error() string { return e.Message }
 
@@ -68,32 +52,4 @@ func DescribeError(err error) string {
 
 var (
 	errorPrefixRe = regexp.MustCompile(`(?i)^(fatal|error):\s*`)
-	gitPrefixRe   = regexp.MustCompile(`(?i)^(fatal|error|warning):\s*`)
-	endPunctRe    = regexp.MustCompile(`[:.]\s*$`)
 )
-
-// ErrorDetail returns the raw git output worth showing under a friendly message: stderr minus hints, blank lines
-// and lines that merely repeat the message; "" when nothing new remains.
-func ErrorDetail(err error, message string) string {
-	p := ToErrorPayload(err)
-	raw := strings.TrimSpace(p.Stderr)
-	// The dirty-worktree message already names the files; git's text would only say it again.
-	if raw == "" || p.Code == CodeDirtyWorktree || p.Code == CodeCancelled {
-		return ""
-	}
-	norm := func(s string) string {
-		return strings.ToLower(strings.TrimSpace(endPunctRe.ReplaceAllString(gitPrefixRe.ReplaceAllString(s, ""), "")))
-	}
-	msg := norm(message)
-	var keep []string
-	for _, l := range strings.Split(raw, "\n") {
-		l = strings.TrimRight(l, " \t\r")
-		if strings.TrimSpace(l) == "" || strings.HasPrefix(strings.ToLower(strings.TrimSpace(l)), "hint:") {
-			continue
-		}
-		if n := norm(l); n != "" && n != msg && !(len(n) > 12 && strings.Contains(msg, n)) {
-			keep = append(keep, l)
-		}
-	}
-	return strings.Join(keep, "\n")
-}

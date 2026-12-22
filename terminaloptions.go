@@ -282,15 +282,6 @@ func (a *app) moveTermFocus(owner, to string) {
 	}
 }
 
-// resizeTermPane moves the divider nearest the focused pane.
-func (a *app) resizeTermPane(owner, dir string) {
-	a.workspaceEdit(owner, func(ws *terminalWorkspace) {
-		if t := activeTermTab(*ws); t != nil {
-			t.tree = nudge(t.tree, t.focused, dir, 0.05)
-		}
-	})
-}
-
 // stepTermTab brings the next (1) or previous (-1) tab to the front, round the strip.
 func (a *app) stepTermTab(owner string, step int) {
 	ws := a.terms.workspaces[owner]

@@ -41,47 +41,6 @@ type sidebarPulls struct {
 	pulls                           []shared.PullRequest
 }
 
-// sidebarPullRow projects a flattened section, request, prompt or hint.
-type sidebarPullRow struct {
-	kind, id, key, title, label, text string
-	count                             int
-}
-
-// sidebarPullRows returns the filtered pull section of the sidebar.
-func sidebarPullRows(refs shared.RefsResult, data sidebarPulls, filter string) []sidebarPullRow {
-	title := cmp.Or(data.title, "Pull requests")
-	filter = strings.ToLower(strings.TrimSpace(filter))
-	rows := []sidebarPullRow{{kind: "section", id: "pulls", key: "section:pulls", title: title}}
-	var hint string
-	switch data.state {
-	case "off":
-		label := "Show " + strings.ToLower(title) + " from " + data.provider + "…"
-		rows = append(rows, sidebarPullRow{kind: "pull-prompt", key: "pull-prompt", label: label})
-	case "loading":
-		hint = "Loading…"
-	case "error":
-		hint = data.message
-	case "on":
-		rows[0].count = len(data.pulls)
-		for _, pr := range data.pulls {
-			search := strings.Join([]string{pullRef(pr), pr.Title, pr.HeadRef, pr.Author, derefString(pr.AuthorName)}, " ")
-			if strings.Contains(strings.ToLower(search), filter) {
-				rows = append(rows, sidebarPullRow{kind: "pull", key: "pull:" + strconv.Itoa(pr.Number), label: pr.Title})
-			}
-		}
-		if len(data.pulls) == 0 {
-			hint = "No open " + strings.ToLower(title)
-		}
-	}
-	if filter != "" && (len(rows) == 1 || data.state != "on") {
-		return nil
-	}
-	if hint != "" {
-		rows = append(rows, sidebarPullRow{kind: "hint", text: hint})
-	}
-	return rows
-}
-
 // indexPulls associates requests with the current references.
 func indexPulls(data *shared.RepoPullRequests, refs *shared.RefsResult) pullIndex {
 	index := pullIndex{

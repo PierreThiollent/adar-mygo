@@ -348,31 +348,6 @@ func RemindersText(list []TerminalReminder, now time.Time, locale string) string
 	return "a reminder that was due " + when
 }
 
-// RemindersShort says the same in the few words a terminal's header has room for: "tomorrow at 9:00",
-// "3 · tomorrow at 9:00", "due today at 18:33".
-func RemindersShort(list []TerminalReminder, now time.Time, locale string) string {
-	if len(list) == 0 {
-		return ""
-	}
-	when, ahead := nextReminder(list, now, locale)
-	if when == "" {
-		if len(list) > 1 {
-			return strconv.Itoa(len(list)) + " scheduled"
-		}
-		if list[0].Recurring {
-			return "repeating task"
-		}
-		return "reminder"
-	}
-	if !ahead {
-		when = "due " + when
-	}
-	if len(list) > 1 {
-		return strconv.Itoa(len(list)) + " · " + when
-	}
-	return when
-}
-
 // ReminderTitle returns what the mark on a terminal says: "A reminder for tomorrow at 9:00, set by Claude Code. It
 // only runs while this terminal stays open."
 func ReminderTitle(list []TerminalReminder, who string, now time.Time, locale string) string {

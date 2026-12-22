@@ -4,10 +4,11 @@ package backend
 
 import (
 	"errors"
-	"github.com/PierreThiollent/adar-mygo/internal/terminal"
 	"log"
 	"path/filepath"
 	"time"
+
+	"github.com/PierreThiollent/adar-mygo/internal/terminal"
 
 	"github.com/PierreThiollent/adar-mygo/internal/hosting"
 	"github.com/PierreThiollent/adar-mygo/internal/shared"

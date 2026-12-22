@@ -211,11 +211,6 @@ func rowAction(row inboxRow, canMerge bool) string {
 	return "open"
 }
 
-// resetNotices forgets all previous snapshots.
-func (tracker *pullNoticeTracker) resetNotices() {
-	clear(tracker.last)
-}
-
 // noticesFor compares a refresh with the previous snapshot.
 func (tracker *pullNoticeTracker) noticesFor(repo, name string, data shared.RepoPullRequests, front bool, s shared.AppSettings) []pendingPullNotice {
 	if tracker.last == nil {

@@ -1,12 +1,13 @@
 package backend
 
 import (
-	gitrun "github.com/PierreThiollent/adar-mygo/internal/git"
-	"github.com/PierreThiollent/adar-mygo/internal/shared"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	gitrun "github.com/PierreThiollent/adar-mygo/internal/git"
+	"github.com/PierreThiollent/adar-mygo/internal/shared"
 )
 
 // FileHistory follows renames of a single literal path.

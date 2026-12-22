@@ -3,8 +3,6 @@
 // Electron app). Everything here is JSON-serialisable with the field names the Electron app writes.
 package shared
 
-import "encoding/json"
-
 // UnixSeconds is a Unix timestamp in seconds, as git reports it.
 type UnixSeconds = int64
 
@@ -861,10 +859,9 @@ type GithubAuthMode string
 
 // The GitHub sign-ins of the settings.
 const (
-	GithubAuthOff     GithubAuthMode = ""
-	GithubAuthGH      GithubAuthMode = "gh"
-	GithubAuthToken   GithubAuthMode = "token"
-	GithubAuthBrowser GithubAuthMode = "browser"
+	GithubAuthOff   GithubAuthMode = ""
+	GithubAuthGH    GithubAuthMode = "gh"
+	GithubAuthToken GithubAuthMode = "token"
 )
 
 // BitbucketAuthMode is how Bitbucket Cloud pull requests are on: off ("") or with an API token stored encrypted
@@ -1165,28 +1162,16 @@ const (
 	EventRepoChanged       AdarEventType = "repo-changed"
 	EventProgress          AdarEventType = "progress"
 	EventCredentialRequest AdarEventType = "credential-request"
-	// EventMenu is a native menu item clicked; the command ids are listed in MenuCommands.
-	EventMenu AdarEventType = "menu"
-	// EventOpenRepoRequest opens a folder in a tab (from the adar command, the Dock or a second instance).
-	EventOpenRepoRequest AdarEventType = "open-repo-request"
-	// EventSettingsChanged: the main process changed settings (e.g. from the menu bar panel's menu).
-	EventSettingsChanged AdarEventType = "settings-changed"
-	// EventMenubarShown is sent to the menu bar panel each time it opens, so it reloads its project.
-	EventMenubarShown AdarEventType = "menubar-shown"
-	// EventOpenPull: a pull request notification was clicked; show the pull request or the inbox.
-	EventOpenPull AdarEventType = "open-pull"
+
 	// EventAgents carries commits and pushes Adar did not make, in the open repositories (see agents.go).
 	EventAgents AdarEventType = "agents"
-	// EventOpenAgent: a commit or push notification was clicked; open that folder's tab on its changes or the commit.
-	EventOpenAgent AdarEventType = "open-agent"
+
 	// EventTerminalData is output of a terminal the UI is drawing (see terminal.go).
 	EventTerminalData AdarEventType = "terminal-data"
 	// EventTerminalInfo: a terminal changed (the program in front, its title, what its agent is doing).
 	EventTerminalInfo AdarEventType = "terminal-info"
 	// EventTerminalExit: a terminal's shell ended.
 	EventTerminalExit AdarEventType = "terminal-exit"
-	// EventOpenTerminal: a terminal notification was clicked; show that terminal.
-	EventOpenTerminal AdarEventType = "open-terminal"
 )
 
 // RepoChangeScope is what changed in a repository: worktree (files), index (staging) or refs (branches, tags,
@@ -1243,20 +1228,6 @@ type AdarEvent struct {
 	Prompt string         `json:"prompt,omitempty"`
 	Kind   CredentialKind `json:"kind,omitempty"`
 	Secret bool           `json:"secret,omitempty"`
-	// Command is for EventMenu.
-	Command MenuCommand `json:"command,omitempty"`
-	// Path is the folder to open (EventOpenRepoRequest) or the folder or worktree (EventOpenAgent).
-	Path string `json:"path,omitempty"`
-	// Patch (EventSettingsChanged) is a partial AppSettings to merge into the UI's copy.
-	Patch json.RawMessage `json:"patch,omitempty"`
-	// Repo is for EventOpenPull and EventOpenAgent.
-	Repo string `json:"repo,omitempty"`
-	// Number (EventOpenPull) is the pull request's.
-	Number int `json:"number,omitempty"`
-	// View is an OpenPullView (EventOpenPull) or an AgentView (EventOpenAgent).
-	View string `json:"view,omitempty"`
-	// SHA (EventOpenAgent) is the commit to show.
-	SHA string `json:"sha,omitempty"`
 	// Events is for EventAgents.
 	Events []AgentEvent `json:"events,omitempty"`
 	// Data (EventTerminalData) is the terminal's output.
@@ -1266,141 +1237,4 @@ type AdarEvent struct {
 	// Code and Signal (EventTerminalExit) say how the shell ended.
 	Code   *int `json:"code,omitempty"`
 	Signal *int `json:"signal,omitempty"`
-	// Owner (EventOpenTerminal) is whose terminals they are: a repository's path or "group:<id>".
-	Owner string `json:"owner,omitempty"`
-}
-
-// MenuCommand is the id of a native menu command.
-type MenuCommand string
-
-// The native menu commands.
-const (
-	MenuCommandOpenRepo           MenuCommand = "open-repo"
-	MenuCommandCloneRepo          MenuCommand = "clone-repo"
-	MenuCommandInitRepo           MenuCommand = "init-repo"
-	MenuCommandCloseTab           MenuCommand = "close-tab"
-	MenuCommandNextTab            MenuCommand = "next-tab"
-	MenuCommandPrevTab            MenuCommand = "prev-tab"
-	MenuCommandSettings           MenuCommand = "settings"
-	MenuCommandCommandPalette     MenuCommand = "command-palette"
-	MenuCommandSearchCommits      MenuCommand = "search-commits"
-	MenuCommandFetch              MenuCommand = "fetch"
-	MenuCommandPull               MenuCommand = "pull"
-	MenuCommandPush               MenuCommand = "push"
-	MenuCommandCreateBranch       MenuCommand = "create-branch"
-	MenuCommandStash              MenuCommand = "stash"
-	MenuCommandPopStash           MenuCommand = "pop-stash"
-	MenuCommandUndo               MenuCommand = "undo"
-	MenuCommandRedo               MenuCommand = "redo"
-	MenuCommandRecoverLostCommits MenuCommand = "recover-lost-commits"
-	MenuCommandShowReflog         MenuCommand = "show-reflog"
-	MenuCommandPullRequests       MenuCommand = "pull-requests"
-	MenuCommandReviewPullRequest  MenuCommand = "review-pull-request"
-	MenuCommandToggleTerminal     MenuCommand = "toggle-terminal"
-	MenuCommandViewGraph          MenuCommand = "view-graph"
-	MenuCommandViewBoth           MenuCommand = "view-both"
-	MenuCommandViewTerminal       MenuCommand = "view-terminal"
-	MenuCommandTerminalNew        MenuCommand = "terminal-new"
-	MenuCommandTerminalClaude     MenuCommand = "terminal-claude"
-	MenuCommandTerminalCodex      MenuCommand = "terminal-codex"
-	MenuCommandTerminalSplitRight MenuCommand = "terminal-split-right"
-	MenuCommandTerminalSplitDown  MenuCommand = "terminal-split-down"
-	MenuCommandTerminalZoom       MenuCommand = "terminal-zoom"
-	MenuCommandTerminalEqualize   MenuCommand = "terminal-equalize"
-	MenuCommandTerminalNextPane   MenuCommand = "terminal-next-pane"
-	MenuCommandTerminalPrevPane   MenuCommand = "terminal-prev-pane"
-	MenuCommandTerminalNextTab    MenuCommand = "terminal-next-tab"
-	MenuCommandTerminalPrevTab    MenuCommand = "terminal-prev-tab"
-	MenuCommandTerminalFind       MenuCommand = "terminal-find"
-	MenuCommandTerminalClear      MenuCommand = "terminal-clear"
-	MenuCommandTerminalClose      MenuCommand = "terminal-close"
-	MenuCommandRefresh            MenuCommand = "refresh"
-	MenuCommandToggleLeftPanel    MenuCommand = "toggle-left-panel"
-	MenuCommandToggleRightPanel   MenuCommand = "toggle-right-panel"
-	MenuCommandZoomIn             MenuCommand = "zoom-in"
-	MenuCommandZoomOut            MenuCommand = "zoom-out"
-	MenuCommandZoomReset          MenuCommand = "zoom-reset"
-	MenuCommandOpenInTerminal     MenuCommand = "open-in-terminal"
-	MenuCommandOpenInFinder       MenuCommand = "open-in-finder"
-	MenuCommandGitConsole         MenuCommand = "git-console"
-	MenuCommandCheckForUpdates    MenuCommand = "check-for-updates"
-	MenuCommandInstallCli         MenuCommand = "install-cli"
-	MenuCommandUninstallCli       MenuCommand = "uninstall-cli"
-	MenuCommandFocusBranchFilter  MenuCommand = "focus-branch-filter"
-	MenuCommandOpenRepoPath       MenuCommand = "open-repo-path"
-	MenuCommandOpenRepoWsl        MenuCommand = "open-repo-wsl"
-	MenuCommandOpenMarkdown       MenuCommand = "open-markdown"
-	MenuCommandStageAll           MenuCommand = "stage-all"
-	MenuCommandCommit             MenuCommand = "commit"
-	MenuCommandAbout              MenuCommand = "about"
-	MenuCommandWhatsNew           MenuCommand = "whats-new"
-	MenuCommandShowFiles          MenuCommand = "show-files"
-	MenuCommandOpenFile           MenuCommand = "open-file"
-	MenuCommandNewDraft           MenuCommand = "new-draft"
-)
-
-// MenuCommands lists every native menu command.
-var MenuCommands = []MenuCommand{
-	MenuCommandOpenRepo,
-	MenuCommandCloneRepo,
-	MenuCommandInitRepo,
-	MenuCommandCloseTab,
-	MenuCommandNextTab,
-	MenuCommandPrevTab,
-	MenuCommandSettings,
-	MenuCommandCommandPalette,
-	MenuCommandSearchCommits,
-	MenuCommandFetch,
-	MenuCommandPull,
-	MenuCommandPush,
-	MenuCommandCreateBranch,
-	MenuCommandStash,
-	MenuCommandPopStash,
-	MenuCommandUndo,
-	MenuCommandRedo,
-	MenuCommandRecoverLostCommits,
-	MenuCommandShowReflog,
-	MenuCommandPullRequests,
-	MenuCommandReviewPullRequest,
-	MenuCommandToggleTerminal,
-	MenuCommandViewGraph,
-	MenuCommandViewBoth,
-	MenuCommandViewTerminal,
-	MenuCommandTerminalNew,
-	MenuCommandTerminalClaude,
-	MenuCommandTerminalCodex,
-	MenuCommandTerminalSplitRight,
-	MenuCommandTerminalSplitDown,
-	MenuCommandTerminalZoom,
-	MenuCommandTerminalEqualize,
-	MenuCommandTerminalNextPane,
-	MenuCommandTerminalPrevPane,
-	MenuCommandTerminalNextTab,
-	MenuCommandTerminalPrevTab,
-	MenuCommandTerminalFind,
-	MenuCommandTerminalClear,
-	MenuCommandTerminalClose,
-	MenuCommandRefresh,
-	MenuCommandToggleLeftPanel,
-	MenuCommandToggleRightPanel,
-	MenuCommandZoomIn,
-	MenuCommandZoomOut,
-	MenuCommandZoomReset,
-	MenuCommandOpenInTerminal,
-	MenuCommandOpenInFinder,
-	MenuCommandGitConsole,
-	MenuCommandCheckForUpdates,
-	MenuCommandInstallCli,
-	MenuCommandUninstallCli,
-	MenuCommandFocusBranchFilter,
-	MenuCommandOpenRepoPath,
-	MenuCommandOpenRepoWsl,
-	MenuCommandOpenMarkdown,
-	MenuCommandStageAll,
-	MenuCommandCommit,
-	MenuCommandAbout,
-	MenuCommandWhatsNew,
-	MenuCommandShowFiles,
-	MenuCommandOpenFile,
-	MenuCommandNewDraft,
 }

@@ -6,22 +6,17 @@ import (
 	"crypto/rand"
 	"slices"
 	"sync"
-)
 
-import (
-	gitrun "github.com/PierreThiollent/adar-mygo/internal/git"
+	"io"
 	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
 	"runtime"
 	"strings"
-)
-
-import (
-	"io"
 	"time"
 
+	gitrun "github.com/PierreThiollent/adar-mygo/internal/git"
 	"github.com/PierreThiollent/adar-mygo/internal/shared"
 )
 
@@ -203,18 +198,6 @@ func (m *Manager) Attach(id string) (shared.TerminalAttach, error) {
 	return shared.TerminalAttach{Info: s.info, Replay: s.replay}, nil
 }
 
-// DetachAll says nothing draws the terminals now (the window went away or reloads), so nothing may hold them back.
-func (m *Manager) DetachAll() {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	for _, s := range m.sessions {
-		s.attached = false
-		s.pending = ""
-		s.unacked = 0
-		s.resume.Broadcast()
-	}
-}
-
 // Write sends what was typed to a terminal's program.
 func (m *Manager) Write(id, data string) error {
 	m.mu.Lock()
@@ -301,17 +284,6 @@ func (m *Manager) List() []shared.TerminalInfo {
 	}
 	slices.SortFunc(out, func(a, b shared.TerminalInfo) int { return cmp.Compare(a.StartedAt, b.StartedAt) })
 	return out
-}
-
-// BusyCount is the number of terminals with a program running (quitting asks first).
-func (m *Manager) BusyCount() int {
-	n := 0
-	for _, i := range m.List() {
-		if i.Busy {
-			n++
-		}
-	}
-	return n
 }
 
 // Shutdown ends every terminal and stops watching the signals file.

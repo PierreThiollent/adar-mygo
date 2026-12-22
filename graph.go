@@ -115,9 +115,10 @@ func (a *app) graph() {
 		t, _ := a.activeTab()
 		return a.buildGraphView(t.Path, prefs.Get())
 	}, func(x, y *graphView) bool { return x == y })
-	ui.Effect(func() {
-		if v := view.Get(); v != nil {
-			refs := a.refs.Get()[a.active.Get()]
+	// The left panel draws the branches in the colours the graph gives them.
+	ui.Watch(view.Get, func(v, _ *graphView) {
+		if v != nil {
+			refs := a.refs.Peek()[a.active.Peek()]
 			a.tipColors.Set(branchTipColors(v.model.Rows, &refs))
 		}
 	})

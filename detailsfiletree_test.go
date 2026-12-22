@@ -113,9 +113,6 @@ func TestDetailsBuildTree(t *testing.T) {
 		eq(t, "path", dir.path, "a/b/c")
 		eq(t, "count", dir.count, 2)
 	})
-	t.Run("lists all directory paths", func(t *testing.T) {
-		eq(t, "paths", allDirPaths(buildDetailsTree(detailsTreeFiles(), true)), []string{"src", "src/main", "src/renderer/src"})
-	})
 }
 
 // TestFlattenTreeBuildRows covers flattenTree / buildRows.
@@ -147,11 +144,6 @@ func TestFlattenTreeBuildRows(t *testing.T) {
 			eq(t, r.key, r.kind == "file" && r.depth == 0, true)
 		}
 		eq(t, "keys", detailsRowKeys(rows), []string{"f:src/a.ts", "f:src/b.ts", "f:src/lib/x.ts", "f:top.md"})
-	})
-	t.Run("displayOrder matches the visible order of each mode", func(t *testing.T) {
-		files := changedFiles("src/b.ts", "src/a.ts", "src/lib/x.ts", "top.md")
-		eq(t, "path", changedPaths(displayOrder(files, "path")), []string{"src/a.ts", "src/b.ts", "src/lib/x.ts", "top.md"})
-		eq(t, "tree", changedPaths(displayOrder(files, "tree")), []string{"src/lib/x.ts", "src/a.ts", "src/b.ts", "top.md"})
 	})
 	t.Run("handles an empty list", func(t *testing.T) {
 		eq(t, "tree", len(buildRows(nil, "tree", nil)), 0)

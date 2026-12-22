@@ -1,9 +1,5 @@
 package shared
 
-import (
-	"strings"
-)
-
 // CliStatus says whether the adar command is installed.
 type CliStatus struct {
 	// Available: the script exists in this build (false in the browser dev bridge or a broken bundle).
@@ -22,30 +18,4 @@ type CliStatus struct {
 type CliInstallOptions struct {
 	// Force replaces an unrelated adar that is in the way.
 	Force bool `json:"force,omitempty"`
-}
-
-// CliAPI installs the adar command and hands over what it asked to open.
-type CliAPI interface {
-	// CliTakeOpenRequests returns the folders the app was asked to open (command line, Dock, launch arguments) that
-	// the UI has not handled yet.
-	CliTakeOpenRequests() ([]string, error)
-	CliStatus() (CliStatus, error)
-	// CliInstall links adar into PATH (asking for an administrator password only when no writable directory exists).
-	CliInstall(opts CliInstallOptions) (CliStatus, error)
-	CliUninstall() (CliStatus, error)
-}
-
-// OpenRepoFlag is the command-line argument that names a folder to open: --open-repo=<absolute path>.
-const OpenRepoFlag = "--open-repo="
-
-// ParseOpenRepoArgs returns the folders requested on a command line: only explicit --open-repo=<absolute path>
-// arguments are honoured, once each.
-func ParseOpenRepoArgs(argv []string) []string {
-	var paths []string
-	for _, arg := range argv {
-		if p, ok := strings.CutPrefix(arg, OpenRepoFlag); ok && absoluteArg.MatchString(p) {
-			paths = append(paths, p)
-		}
-	}
-	return uniqueNames(paths)
 }

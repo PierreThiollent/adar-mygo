@@ -9,8 +9,6 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/PierreThiollent/adar-mygo/internal/shared"
 )
@@ -25,20 +23,12 @@ var (
 	linkImage    = regexp.MustCompile(`(?i)\.(png|jpe?g|gif|webp|svg|bmp|avif|ico)$`)
 	linkPage     = regexp.MustCompile(`(?i)\.(html?|pdf|tiff?|heic)$`)
 	linkMarkdown = regexp.MustCompile(`(?i)\.(md|markdown|mdx)$`)
-	// linkExt is the ending of what Adar shows or hands to an app, and of text and code.
-	linkExt           = regexp.MustCompile(`(?i)^(?:png|jpe?g|gif|webp|svg|bmp|avif|ico|html?|pdf|tiff?|heic|md|markdown|mdx|` + linkTextExt + `)$`)
-	linkNamed         = regexp.MustCompile(`(?i)^(?:` + linkNamedText + `)$`)
+
 	linkCode          = regexp.MustCompile(`(?i)(?:\.(?:` + linkTextExt + `)|(?:^|/)(?:` + linkNamedText + `))$`)
 	linkScheme        = regexp.MustCompile(`(?i)^[a-z][a-z0-9+.-]*:`)
 	linkSchemeSlashes = regexp.MustCompile(`(?i)^[a-z][a-z0-9+.-]*://`)
 	linkWeb           = regexp.MustCompile(`(?i)^https?://\S+$`)
 )
-
-// terminalPath locates a path within a terminal line.
-type terminalPath struct {
-	start, end int
-	text       string
-}
 
 // terminalTargetKind selects the safe handler for a terminal link.
 type terminalTargetKind string
@@ -57,140 +47,6 @@ type terminalTarget struct {
 	kind         terminalTargetKind
 	path, url    string
 	line, column int
-}
-
-// isWordRune is a letter of any alphabet, a digit, a mark or an underscore.
-func isWordRune(r rune) bool {
-	return unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.IsMark(r) || r == '_'
-}
-
-// inPathRun is a character a path is made of (a space only after a backslash).
-func inPathRun(r rune) bool { return isWordRune(r) || strings.ContainsRune("-.+@%=~,/", r) }
-
-// findPaths locates file links in terminal output: an optional file://, then the characters a path is made of,
-// ending in the extension of what Adar opens (or the name of a file of text without one), with the line and column
-// a program may write after it; never in the middle of a word, of a web address or of a longer name.
-func findPaths(text string) []terminalPath {
-	rs := []rune(text)
-	off := make([]int, len(rs)+1)
-	for i, b := 0, 0; i < len(rs); i++ {
-		off[i] = b
-		b += utf8.RuneLen(rs[i])
-		off[i+1] = b
-	}
-	out := []terminalPath{}
-	for i := 0; i < len(rs); {
-		if i > 0 && (isWordRune(rs[i-1]) || strings.ContainsRune("-.+@%=~/\\:", rs[i-1])) {
-			i++
-			continue
-		}
-		if end, ok := pathAt(rs, i); ok {
-			out = append(out, terminalPath{start: off[i], end: off[end], text: string(rs[i:end])})
-			i = end
-			continue
-		}
-		i++
-	}
-	return out
-}
-
-// pathAt is the end of the shortest path starting at i, as the TS pattern's lazy match finds it.
-func pathAt(rs []rune, i int) (int, bool) {
-	start := i
-	if len(rs)-i >= 7 && strings.EqualFold(string(rs[i:i+7]), "file://") {
-		start = i + 7
-	}
-	// The ends one may stop at along the run of path characters (not inside a "\ ").
-	var stops []int
-	for j := start; j < len(rs); {
-		switch {
-		case rs[j] == '\\' && j+1 < len(rs) && rs[j+1] == ' ':
-			j += 2
-		case inPathRun(rs[j]):
-			j++
-		default:
-			j = len(rs) + 1
-			continue
-		}
-		stops = append(stops, j)
-	}
-	for _, e := range stops {
-		if !pathEnding(rs, i, start, e) {
-			continue
-		}
-		for _, end := range positionEnds(rs, e) {
-			if pathFollows(rs, end) {
-				return end, true
-			}
-		}
-	}
-	return 0, false
-}
-
-// pathEnding reports whether rs[from:e] ends as a path: an extension after a name, or a named file at the start
-// of a name.
-func pathEnding(rs []rune, i, from, e int) bool {
-	seg := rs[from:e]
-	if dot := lastRune(seg, '.'); dot > 0 {
-		before := seg[dot-1]
-		if (isWordRune(before) || strings.ContainsRune("-+@%=~", before)) && linkExt.MatchString(string(seg[dot+1:])) {
-			return true
-		}
-	}
-	for k := from; k < e; k++ {
-		if k > i && (isWordRune(rs[k-1]) || strings.ContainsRune("-.+@%=~", rs[k-1])) {
-			continue
-		}
-		if linkNamed.MatchString(string(rs[k:e])) {
-			return true
-		}
-	}
-	return false
-}
-
-// positionEnds are where a path may end after e: with ":line:column", ":line", or nothing, the longest first.
-func positionEnds(rs []rune, e int) []int {
-	digits := func(from, most int) int {
-		n := 0
-		for from+n < len(rs) && n < most && rs[from+n] >= '0' && rs[from+n] <= '9' {
-			n++
-		}
-		return n
-	}
-	var ends []int
-	if e < len(rs) && rs[e] == ':' {
-		if n := digits(e+1, 7); n > 0 {
-			line := e + 1 + n
-			if line < len(rs) && rs[line] == ':' {
-				if m := digits(line+1, 5); m > 0 {
-					ends = append(ends, line+1+m)
-				}
-			}
-			ends = append(ends, line)
-		}
-	}
-	return append(ends, e)
-}
-
-// pathFollows reports whether a path may end at e: not before more of a name.
-func pathFollows(rs []rune, e int) bool {
-	more := func(k int) bool {
-		return k < len(rs) && (isWordRune(rs[k]) || rs[k] == '-' || rs[k] == '/')
-	}
-	if more(e) {
-		return false
-	}
-	return !(e < len(rs) && rs[e] == '.' && more(e+1))
-}
-
-// lastRune is the index of the last r in rs, -1 when there is none.
-func lastRune(rs []rune, r rune) int {
-	for k := len(rs) - 1; k >= 0; k-- {
-		if rs[k] == r {
-			return k
-		}
-	}
-	return -1
 }
 
 // normalizePath resolves "." and ".." in an absolute path: "/a/./b/../c" → "/a/c".

@@ -1,7 +1,6 @@
 package backend
 
 import (
-	"github.com/PierreThiollent/adar-mygo/internal/shared"
 	"io"
 	"os"
 	"path/filepath"
@@ -9,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/PierreThiollent/adar-mygo/internal/shared"
 )
 
 var draftName = regexp.MustCompile("^[0-9a-z]{6,12}-[0-9a-f]{8}[.]txt$")

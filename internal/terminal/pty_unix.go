@@ -3,8 +3,6 @@
 package terminal
 
 import (
-	"github.com/creack/pty"
-	"golang.org/x/sys/unix"
 	"os"
 	"os/exec"
 	"runtime"
@@ -12,6 +10,9 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+
+	"github.com/creack/pty"
+	"golang.org/x/sys/unix"
 )
 
 type posixPTY struct {

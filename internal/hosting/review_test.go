@@ -63,29 +63,6 @@ func TestWhatGithubSaysAboutAReview(t *testing.T) {
 		}
 	})
 
-	t.Run("reads the signed-in user’s part from the list", func(t *testing.T) {
-		a := shared.ActivityOf(json.RawMessage(`{"viewerLatestReview":{"state":"CHANGES_REQUESTED","submittedAt":"2026-11-02T10:00:00Z","commit":{"oid":"cccccccccccccccccccccccccccccccccccccccc"}},"recent":{"totalCount":3,"nodes":[{"commit":{"oid":"cccccccccccccccccccccccccccccccccccccccc","committedDate":"2026-11-01T08:00:00Z","messageHeadline":"First","parents":{"totalCount":1}}},{"commit":{"oid":"dddddddddddddddddddddddddddddddddddddddd","committedDate":"2026-11-03T07:00:00Z","messageHeadline":"Merge branch 'main' into feat/x","parents":{"totalCount":2}}},{"commit":{"oid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","committedDate":"2026-11-03T07:30:00Z","messageHeadline":"Count only visible tabs","parents":{"totalCount":1}}}]},"talk":{"nodes":[{"author":{"login":"Mikel"},"createdAt":"2026-11-02T10:05:00Z"},{"author":{"login":"ane"},"createdAt":"2026-11-03T08:00:00Z"}]},"said":{"nodes":[{"author":{"login":"jon"},"state":"APPROVED","submittedAt":"2026-11-02T09:00:00Z"},{"author":{"login":"mikel"},"state":"COMMENTED","submittedAt":"2026-11-02T10:00:00Z"}]}}`), "mikel", "main")
-		same(t, a.ViewerReview, `{"commit":"`+sha40("c")+`","at":"2026-11-02T10:00:00Z","verdict":"changes-requested"}`)
-		if deref(a.ViewerCommentAt) != "2026-11-02T10:05:00Z" {
-			t.Errorf("comment at %v", deref(a.ViewerCommentAt))
-		}
-		same(t, pick(a.Commits, func(c shared.PullActivityCommit) []any { return []any{c.BaseMerge} }), `[[false],[true],[false]]`)
-		if a.MoreCommits {
-			t.Error("more commits")
-		}
-		same(t, a.Others, `[{"who":"jon","at":"2026-11-02T09:00:00Z","kind":"review","verdict":"approved"},{"who":"ane","at":"2026-11-03T08:00:00Z","kind":"comment"}]`)
-		// The list query carries it for open pull requests only.
-		list, ok := shared.PullsFromQuery(json.RawMessage(`{"viewer":{"login":"mikel"},"repository":{"url":"https://github.com/acme/widgets","open":{"nodes":[{"number":1,"url":"https://github.com/acme/widgets/pull/1","state":"OPEN","headRefName":"feat/x","baseRefName":"main","viewerLatestReview":{"state":"CHANGES_REQUESTED","submittedAt":"2026-11-02T10:00:00Z","commit":{"oid":"cccccccccccccccccccccccccccccccccccccccc"}},"recent":{"totalCount":3,"nodes":[{"commit":{"oid":"cccccccccccccccccccccccccccccccccccccccc","committedDate":"2026-11-01T08:00:00Z","messageHeadline":"First","parents":{"totalCount":1}}},{"commit":{"oid":"dddddddddddddddddddddddddddddddddddddddd","committedDate":"2026-11-03T07:00:00Z","messageHeadline":"Merge branch 'main' into feat/x","parents":{"totalCount":2}}},{"commit":{"oid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","committedDate":"2026-11-03T07:30:00Z","messageHeadline":"Count only visible tabs","parents":{"totalCount":1}}}]},"talk":{"nodes":[{"author":{"login":"Mikel"},"createdAt":"2026-11-02T10:05:00Z"},{"author":{"login":"ane"},"createdAt":"2026-11-03T08:00:00Z"}]},"said":{"nodes":[{"author":{"login":"jon"},"state":"APPROVED","submittedAt":"2026-11-02T09:00:00Z"},{"author":{"login":"mikel"},"state":"COMMENTED","submittedAt":"2026-11-02T10:00:00Z"}]}}]},"done":{"nodes":[{"number":2,"url":"https://github.com/acme/widgets/pull/2","state":"MERGED","headRefName":"feat/y","baseRefName":"main"}]}}}`), shared.PullsAt{Owner: "acme", Name: "widgets", Remote: "origin"})
-		if !ok || len(list.Pulls) != 2 {
-			t.Fatalf("list %+v", list)
-		}
-		if act := list.Pulls[0].Activity; act == nil || act.ViewerReview == nil || act.ViewerReview.Verdict != shared.ReviewVerdictChangesRequested {
-			t.Errorf("activity %+v", act)
-		}
-		if list.Pulls[1].Activity != nil {
-			t.Errorf("closed pull request with activity %+v", list.Pulls[1].Activity)
-		}
-	})
 }
 
 func TestWhatTheUIMayAskFor(t *testing.T) {

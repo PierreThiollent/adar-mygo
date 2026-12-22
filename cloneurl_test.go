@@ -74,13 +74,6 @@ func TestValidateCloneURL(t *testing.T) {
 		eq(t, "validateCloneURL", strings.Contains(validateCloneURL("just-some-words"), "HTTPS or SSH"), true)
 		eq(t, "validateCloneURL", strings.Contains(validateCloneURL("ssh://git@host:org/repo"), "Invalid URL"), true)
 	})
-	t.Run("classifies URLs", func(t *testing.T) {
-		eq(t, "cloneURLKind", string(cloneURLKind("https://h/o/r")), "https")
-		eq(t, "cloneURLKind", string(cloneURLKind("git@h:o/r")), "ssh")
-		eq(t, "cloneURLKind", string(cloneURLKind("ssh://h/o/r")), "ssh")
-		eq(t, "cloneURLKind", string(cloneURLKind("/x/y")), "local")
-		eq(t, "cloneURLKind", string(cloneURLKind("nonsense")), "")
-	})
 	t.Run("warns about embedded credentials and plain http", func(t *testing.T) {
 		eq(t, "cloneURLWarning", strings.Contains(cloneURLWarning("https://me:ghp_x@github.com/o/r.git"), "token"), true)
 		eq(t, "cloneURLWarning", strings.Contains(cloneURLWarning("http://host/o/r.git"), "HTTP"), true)

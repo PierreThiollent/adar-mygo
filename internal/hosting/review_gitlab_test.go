@@ -156,21 +156,6 @@ func TestWhatGitlabSaysAboutAReview(t *testing.T) {
 		same(t, act.Others, `[{"who":"ane","at":"2026-11-04T08:00:00Z","kind":"comment"},{"who":"jon","at":"2026-11-04T09:00:00Z","kind":"review","verdict":"approved"}]`)
 	})
 
-	t.Run("writes suggested changes the way each service reads them", func(t *testing.T) {
-		for _, c := range []struct {
-			kind  shared.ReviewFeaturesSuggestions
-			lines []string
-			want  string
-		}{
-			{shared.ReviewFeaturesSuggestionsGithub, []string{"a", "b"}, "```suggestion\na\nb\n```"},
-			{shared.ReviewFeaturesSuggestionsGitlab, []string{"a", "b"}, "```suggestion:-1+0\na\nb\n```"},
-			{shared.ReviewFeaturesSuggestionsGitlab, []string{"a"}, "```suggestion:-0+0\na\n```"},
-		} {
-			if got := shared.SuggestionBlock(c.kind, c.lines); got != c.want {
-				t.Errorf("SuggestionBlock(%s, %q) = %q, want %q", c.kind, c.lines, got, c.want)
-			}
-		}
-	})
 }
 
 // ── Against a fake GitLab ─────────────────────────────────────────────────────

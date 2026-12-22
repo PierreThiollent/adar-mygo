@@ -381,16 +381,6 @@ func PickHostingRemote(remotes []RemoteURL, servers KnownServers, preferred stri
 	return best, best.Remote != ""
 }
 
-// GithubRepoOf returns owner/name of a github.com remote (aliases such as "github.com-work" included).
-func GithubRepoOf(raw string) (GithubRepo, bool) {
-	p, ok := ParseRemoteURL(raw)
-	if !ok {
-		return GithubRepo{}, false
-	}
-	host, path := remoteParts(p)
-	return githubRemote(p, host, path)
-}
-
 // RemoteProvider returns a short provider label for menus ("GitHub", "GitLab"…), "" for unknown hosts.
 func RemoteProvider(raw string) string {
 	p, ok := ParseRemoteURL(raw)

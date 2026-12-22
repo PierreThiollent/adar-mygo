@@ -206,16 +206,6 @@ func TestRemindersInWords(t *testing.T) {
 		say(t, RemindersText(list(once(""), again("")), now, gb), "2 scheduled tasks")
 	})
 
-	t.Run("says it in the few words a header has room for", func(t *testing.T) {
-		say(t, RemindersShort(nil, now, gb), "")
-		say(t, RemindersShort(list(once("0 9 1 12 *")), now, gb), "tomorrow at 9:00")
-		say(t, RemindersShort(list(once("0 9 1 12 *"), again("*/5 * * * *")), now, gb), "2 · today at 18:35")
-		say(t, RemindersShort(list(once("33 18 30 11 *")), evening, gb), "due today at 18:33")
-		say(t, RemindersShort(list(once("")), now, gb), "reminder")
-		say(t, RemindersShort(list(again("")), now, gb), "repeating task")
-		say(t, RemindersShort(list(once(""), again("")), now, gb), "2 scheduled")
-	})
-
 	t.Run("says what closing terminals or quitting would lose", func(t *testing.T) {
 		claude := TerminalInfo{Name: "Claude Code", Owner: "/p/landing", Reminders: list(once("0 9 1 12 *"))}
 		loop := TerminalInfo{Owner: "group:g1", Reminders: list(again("*/5 * * * *"))}

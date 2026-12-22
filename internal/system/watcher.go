@@ -7,9 +7,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-)
-
-import (
 	"time"
 
 	"github.com/PierreThiollent/adar-mygo/internal/shared"

@@ -33,18 +33,6 @@ var refFields = []string{
 // lines).
 var ForEachRefFormat = strings.Join(refFields, "%00") + "%1e"
 
-// ForEachRefFormatNoTrack is the same layout without %(upstream:track), whose per-branch ahead/behind walks
-// dominate reading the refs of repositories with many tracking branches; ApplyTracking fills them in.
-var ForEachRefFormatNoTrack = func() string {
-	f := make([]string, len(refFields))
-	for i, x := range refFields {
-		if x != "%(upstream:track)" {
-			f[i] = x
-		}
-	}
-	return strings.Join(f, "%00") + "%1e"
-}()
-
 // StashFormat is the format of git stash list.
 const StashFormat = "%H%x00%gd%x00%P%x00%ct%x00%gs"
 
@@ -325,48 +313,11 @@ func Totals(files []shared.FileChange) (additions, deletions int) {
 	return additions, deletions
 }
 
-// ParseRefValues reads "<refname>\0<value>" lines (one per ref).
-func ParseRefValues(out string) map[string]string {
-	m := map[string]string{}
-	for _, line := range strings.Split(out, "\n") {
-		if name, value, ok := strings.Cut(line, "\x00"); ok && name != "" {
-			m[name] = strings.TrimSpace(value)
-		}
-	}
-	return m
-}
-
-// ParseAheadBehind reads "<ahead> <behind>" or "[gone]".
-func ParseAheadBehind(value string) (TrackInfo, bool) {
-	m := aheadBehindRe.FindStringSubmatch(strings.TrimSpace(value))
-	if m == nil {
-		return TrackInfo{}, false
-	}
-	a, _ := strconv.Atoi(m[1])
-	b, _ := strconv.Atoi(m[2])
-	return TrackInfo{Ahead: a, Behind: b}, true
-}
-
 var (
-	aheadBehindRe = regexp.MustCompile(`^(\d+) (\d+)$`)
-	goneRe        = regexp.MustCompile(`\bgone\b`)
-	aheadRe       = regexp.MustCompile(`ahead (\d+)`)
-	behindRe      = regexp.MustCompile(`behind (\d+)`)
+	goneRe   = regexp.MustCompile(`\bgone\b`)
+	aheadRe  = regexp.MustCompile(`ahead (\d+)`)
+	behindRe = regexp.MustCompile(`behind (\d+)`)
 )
-
-// ApplyTracking sets ahead, behind and gone on the branches that have an upstream.
-func ApplyTracking(branches []shared.Ref, tracking map[string]TrackInfo) {
-	for i := range branches {
-		b := &branches[i]
-		t, ok := tracking[b.FullName]
-		if !ok || b.Upstream == "" {
-			continue
-		}
-		ahead, behind := t.Ahead, t.Behind
-		b.Ahead, b.Behind = &ahead, &behind
-		b.UpstreamGone = t.Gone
-	}
-}
 
 // ParseTrack reads %(upstream:track): "[ahead 2, behind 1]", "[ahead 2]", "[behind 1]", "[gone]".
 func ParseTrack(track string) TrackInfo {

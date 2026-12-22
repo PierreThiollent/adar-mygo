@@ -2,18 +2,15 @@ package backend
 
 import (
 	"context"
-	gitrun "github.com/PierreThiollent/adar-mygo/internal/git"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
-)
-
-import (
 	"time"
 
+	gitrun "github.com/PierreThiollent/adar-mygo/internal/git"
 	"github.com/PierreThiollent/adar-mygo/internal/shared"
 )
 

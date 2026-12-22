@@ -1,13 +1,14 @@
 package backend
 
 import (
-	gitrun "github.com/PierreThiollent/adar-mygo/internal/git"
-	"github.com/PierreThiollent/adar-mygo/internal/shared"
 	"os"
 	"path/filepath"
 	"regexp"
 	"runtime"
 	"strings"
+
+	gitrun "github.com/PierreThiollent/adar-mygo/internal/git"
+	"github.com/PierreThiollent/adar-mygo/internal/shared"
 )
 
 func realFolder(p string) string {

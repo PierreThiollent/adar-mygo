@@ -6,7 +6,6 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/PierreThiollent/adar-mygo/internal/menubar"
 	"github.com/PierreThiollent/adar-mygo/internal/shared"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -14,6 +13,16 @@ import (
 
 //go:embed resources/tray/*.png
 var trayImages embed.FS
+
+// The tray's template images: at rest, with commits to pull, and the frames shown while git talks to a remote.
+const (
+	trayRest = "trayTemplate"
+	trayNews = "trayNewTemplate"
+	// trayFrameEvery is how long a frame shows.
+	trayFrameEvery = 170 * time.Millisecond
+)
+
+var trayFetching = []string{"trayFetch1Template", "trayFetch2Template", "trayFetch3Template", "trayFetch4Template", "trayFetch4Template", "trayFetch4Template"}
 
 func trayImage(name string) []byte {
 	data, _ := trayImages.ReadFile("resources/tray/" + name + "@2x.png")
@@ -69,10 +78,10 @@ func (a *app) installTray(post func(func())) {
 	ui.OnCleanup(destroy)
 	var animate func()
 	animate = func() {
-		_ = tray.SetIcon(trayImage(menubar.FetchFrames[frame]), true)
-		frame = (frame + 1) % len(menubar.FetchFrames)
+		_ = tray.SetIcon(trayImage(trayFetching[frame]), true)
+		frame = (frame + 1) % len(trayFetching)
 		var next *time.Timer
-		next = time.AfterFunc(menubar.FrameEvery, func() {
+		next = time.AfterFunc(trayFrameEvery, func() {
 			post(func() {
 				if timer == next {
 					animate()
@@ -93,7 +102,7 @@ func (a *app) installTray(post func(func())) {
 		tabs, active := a.tabs.Get(), a.active.Get()
 		refs, status, busy := a.refs.Get(), a.status.Get(), a.busy.Get()
 		items := []*mygo.MenuItem{item("Open Adar", func() {})}
-		icon := menubar.IconRest
+		icon := trayRest
 		if len(tabs) > 0 {
 			items = append(items, mygo.Separator())
 		}
@@ -107,7 +116,7 @@ func (a *app) installTray(post func(func())) {
 				label = "✓ " + label
 			}
 			if status[path].Behind > 0 {
-				icon = menubar.IconNew
+				icon = trayNews
 			}
 			items = append(items, item(label, func() {
 				for _, t := range a.tabs.Peek() {

@@ -1,50 +1,8 @@
 package main
 
 import (
-	"slices"
 	"testing"
 )
-
-// checkPaths compares the text of the links in display order.
-func checkPaths(t *testing.T, line string, want []string) {
-	t.Helper()
-	var got []string
-	for _, p := range findPaths(line) {
-		got = append(got, p.text)
-	}
-	if !slices.Equal(got, want) {
-		t.Errorf("%q: got %q, want %q", line, got, want)
-	}
-}
-
-// TestPathsInALineOfOutput covers paths in a line of output.
-func TestPathsInALineOfOutput(t *testing.T) {
-	t.Run("finds them as agents and shells print them", func(t *testing.T) {
-		checkPaths(t, "Read the guide (/tmp/adar-link-test/guide.html), see the screenshot (site/src/assets/review.png).", []string{"/tmp/adar-link-test/guide.html", "site/src/assets/review.png"})
-		checkPaths(t, "Viewed image final-proof.jpg", []string{"final-proof.jpg"})
-		checkPaths(t, "Abrir la guía: ~/Projects/alpi/guía-de-subida.HTML y ./out/informe.pdf", []string{"~/Projects/alpi/guía-de-subida.HTML", "./out/informe.pdf"})
-		checkPaths(t, "/Users/ana/My\\ Shots/a\\ b.png and file:///tmp/x.webp.", []string{"/Users/ana/My\\ Shots/a\\ b.png", "file:///tmp/x.webp"})
-		eq(t, "range", findPaths("see (shot.png)"), []terminalPath{{start: 5, end: 13, text: "shot.png"}})
-	})
-	t.Run("finds Markdown documents, which Adar previews", func(t *testing.T) {
-		checkPaths(t, "Plan written to ~/.claude/plans/quiet-fox.md. See also docs/GUIDE.markdown and README.md", []string{"~/.claude/plans/quiet-fox.md", "docs/GUIDE.markdown", "README.md"})
-		checkPaths(t, "notes.mdx, notes.mdb, a.md/b", []string{"notes.mdx"})
-	})
-	t.Run("finds files of text and code, with the line a program writes after them", func(t *testing.T) {
-		checkPaths(t, "Edited src/main/index.ts:120 and src/renderer/App.tsx:41:7, see package.json.", []string{"src/main/index.ts:120", "src/renderer/App.tsx:41:7", "package.json"})
-		checkPaths(t, "error in ./lib/util.py:8: unexpected indent", []string{"./lib/util.py:8"})
-		checkPaths(t, "Update .env and config/.env.local, then the Dockerfile (docker/Dockerfile) and the Makefile", []string{".env", "config/.env.local", "Dockerfile", "docker/Dockerfile", "Makefile"})
-		checkPaths(t, "a.c b.h c.cpp d.rs e.go f.yml g.yaml h.toml i.sql notes.txt", []string{"a.c", "b.h", "c.cpp", "d.rs", "e.go", "f.yml", "g.yaml", "h.toml", "i.sql", "notes.txt"})
-		eq(t, "range", findPaths("at (src/a.ts:12)"), []terminalPath{{start: 4, end: 15, text: "src/a.ts:12"}})
-	})
-	t.Run("leaves out what Adar opens nothing for, or what only looks like a file", func(t *testing.T) {
-		checkPaths(t, "archive.zip, movie.mp4 and a font.woff2", []string{})
-		checkPaths(t, "archive.png.bak, logo.pngx, a.html/b, .png, main.tsz, a.ts/b", []string{})
-		checkPaths(t, "myDockerfile, the.environment, x.envy, Makefiles", []string{})
-		checkPaths(t, "v1.2.3 e.g. this. node:18 example.com 10.0.0.1:8080", []string{})
-		checkPaths(t, "https://adargit.com/og.png http://x.test/a/b.html https://x.test/src/app.js:12", []string{})
-	})
-}
 
 // TestWhereALinkGoes covers where a link goes.
 func TestWhereALinkGoes(t *testing.T) {

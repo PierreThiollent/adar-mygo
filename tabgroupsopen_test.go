@@ -1,11 +1,12 @@
 package main
 
 import (
-	"github.com/PierreThiollent/adar-mygo/internal/shared"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/PierreThiollent/adar-mygo/internal/shared"
 )
 
 func TestOpeningGroups(t *testing.T) {

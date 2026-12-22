@@ -3,7 +3,6 @@ package main
 import (
 	"testing"
 
-	"github.com/PierreThiollent/adar-mygo/internal/menubar"
 	"github.com/PierreThiollent/adar-mygo/internal/shared"
 )
 
@@ -16,7 +15,7 @@ func TestTrayLabel(t *testing.T) {
 	if got := trayLabel("Adar", shared.HeadInfo{Detached: true}, shared.WorkingStatus{Branch: &branch}); got != "Adar · HEAD" {
 		t.Fatal(got)
 	}
-	for _, name := range append([]string{menubar.IconRest, menubar.IconNew}, menubar.FetchFrames...) {
+	for _, name := range append([]string{trayRest, trayNews}, trayFetching...) {
 		if len(trayImage(name)) == 0 {
 			t.Error(name)
 		}

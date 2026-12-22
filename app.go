@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/PierreThiollent/adar-mygo/internal/backend"
-	"github.com/PierreThiollent/adar-mygo/internal/menubar"
 	"github.com/PierreThiollent/adar-mygo/internal/shared"
 	"github.com/egoist/mygo/ui"
 )
@@ -31,7 +30,6 @@ type app struct {
 	updates updateChecker
 	// notifyCommits tells of the commits a fetch brought to repo; nil in tests.
 	notifyCommits func(title, body, repo string)
-	news          *menubar.MenuBar
 	// changed are the repositories to read again soon: all of them (true), or their status.
 	changed map[string]bool
 	// picture is the one a terminal's link shows large.
@@ -317,11 +315,6 @@ func newApp(b *backend.Backend) *app {
 		run:               func(work func(), done func()) { work(); done() },
 		terms:             &terminalSplits{backend: b, infos: map[string]shared.TerminalInfo{}, workspaces: map[string]terminalWorkspace{}, choices: map[string]terminalChoice{}},
 	}
-	a.news = menubar.New(menubar.Deps{Refs: b.Refs, Notify: func(title, body, repo string) {
-		if a.notifyCommits != nil {
-			a.notifyCommits(title, body, repo)
-		}
-	}})
 	a.avatarCandidates = ui.NewMemoFunc(func() map[string]string {
 		repo := a.active.Get()
 		pulls := a.pulls.Get()[repo].Data

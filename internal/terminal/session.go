@@ -2,13 +2,14 @@ package terminal
 
 import (
 	"encoding/json"
-	"github.com/PierreThiollent/adar-mygo/internal/shared"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"github.com/PierreThiollent/adar-mygo/internal/shared"
 )
 
 type session struct {

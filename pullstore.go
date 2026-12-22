@@ -143,12 +143,6 @@ func (a *app) loadConnections() {
 	}, func() { a.conns.Set(c) })
 }
 
-// setConnections takes the sign-ins a dialog changed: the lists read under other sign-ins go.
-func (a *app) setConnections(c pullConnections) {
-	a.conns.Set(c)
-	a.pulls.Set(map[string]repoPulls{})
-}
-
 // loadPulls reads a repository's pull requests, unless they are off for it, one reading runs, or (unless forced)
 // the last one is fresh.
 func (a *app) loadPulls(repo string, force bool) {

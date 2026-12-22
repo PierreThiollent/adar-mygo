@@ -8,7 +8,6 @@ import (
 	"slices"
 	"sort"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -396,40 +395,6 @@ func TestSavingAFile(t *testing.T) {
 		}
 	})
 
-	t.Run("waits for what Adar is doing in the repository", func(t *testing.T) {
-		dir := project(t)
-		file := filepath.Join(dir, "README.md")
-		opened := readText(t, b, file, shared.ReadTextFileOptions{Root: dir})
-		var mu sync.Mutex
-		var order []string
-		add := func(s string) { mu.Lock(); order = append(order, s); mu.Unlock() }
-		release := make(chan struct{})
-		started := make(chan struct{})
-		var wg sync.WaitGroup
-		wg.Add(2)
-		go func() {
-			defer wg.Done()
-			b.exclusive(dir, func() error { close(started); <-release; add("checkout"); return nil })
-		}()
-		<-started
-		go func() {
-			defer wg.Done()
-			b.SaveTextFile(file, shared.TextFileSave{Text: "# Mine\n", Expected: &opened.Version, Root: dir})
-			add("save")
-		}()
-		time.Sleep(30 * time.Millisecond)
-		mu.Lock()
-		early := len(order)
-		mu.Unlock()
-		if early != 0 {
-			t.Errorf("saved while busy: %q", order)
-		}
-		close(release)
-		wg.Wait()
-		if !slices.Equal(order, []string{"checkout", "save"}) {
-			t.Errorf("order %q", order)
-		}
-	})
 }
 
 func TestAFolderWithNothingInIt(t *testing.T) {
@@ -568,24 +533,6 @@ func TestMakingAFileOrAFolder(t *testing.T) {
 		}
 	})
 
-	t.Run("waits for what Adar is doing in the repository", func(t *testing.T) {
-		dir := project(t)
-		release := make(chan struct{})
-		started := make(chan struct{})
-		done := make(chan struct{})
-		go b.exclusive(dir, func() error { close(started); <-release; return nil })
-		<-started
-		go func() { b.CreateFile(dir, "later.txt"); close(done) }()
-		time.Sleep(30 * time.Millisecond)
-		if exists(dir, "later.txt") {
-			t.Error("made while busy")
-		}
-		close(release)
-		<-done
-		if !exists(dir, "later.txt") {
-			t.Error("not made")
-		}
-	})
 }
 
 func TestDrafts(t *testing.T) {

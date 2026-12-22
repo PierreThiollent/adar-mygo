@@ -1,12 +1,13 @@
 package backend
 
 import (
-	gitrun "github.com/PierreThiollent/adar-mygo/internal/git"
-	"github.com/PierreThiollent/adar-mygo/internal/shared"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	gitrun "github.com/PierreThiollent/adar-mygo/internal/git"
+	"github.com/PierreThiollent/adar-mygo/internal/shared"
 )
 
 var reviewObject = regexp.MustCompile("^(?:[0-9a-f]{40}|[0-9a-f]{64})$")

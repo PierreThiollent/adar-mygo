@@ -21,10 +21,6 @@ import (
 	"github.com/PierreThiollent/adar-mygo/internal/system"
 )
 
-// InteractiveRebaseMarker is the file, in the worktree's git dir, that marks a rebase started by Adar's
-// interactive rebase; removed once no rebase is in progress any more.
-const InteractiveRebaseMarker = interactiveRebaseMarker
-
 // The states that mean an operation of each family is still in progress.
 var (
 	mergeFamily      = []shared.RepoOperationState{shared.RepoOperationStateMerge}

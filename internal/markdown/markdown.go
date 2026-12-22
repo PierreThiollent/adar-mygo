@@ -15,9 +15,9 @@ import (
 	"runtime"
 	"strings"
 	"time"
-)
 
-import "github.com/PierreThiollent/adar-mygo/internal/shared"
+	"github.com/PierreThiollent/adar-mygo/internal/shared"
+)
 
 // ReadFile reads a Markdown file by its full path, by the type of the real file behind any link; nil when its
 // version is still unless (unchanged). Anything but a Markdown file is CodeInvalidArgument.
@@ -190,7 +190,7 @@ func SetHandler(bundleID string) error {
 		return e
 	}
 	if v != "0" {
-		return fmt.Errorf("Launch Services returned %s", v)
+		return fmt.Errorf("the system returned %s", v)
 	}
 	return nil
 }

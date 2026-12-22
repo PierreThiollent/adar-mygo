@@ -121,33 +121,6 @@ func AgentsNamed(values []string) []string {
 	return uniqueNames(names)
 }
 
-var agentSHA = regexp.MustCompile(`(?i)^[0-9a-f]{7,64}$`)
-
-// noticeFields requires all three text fields, even when empty.
-func noticeFields(r object) bool {
-	for _, k := range []string{"title", "subtitle", "body"} {
-		if _, ok := r[k].(string); !ok {
-			return false
-		}
-	}
-	return true
-}
-
-// CoAuthorAgents returns the coding agents named in the Co-Authored-By trailers of commit messages, in the order
-// first seen.
-func CoAuthorAgents(messages []string) []string {
-	var names []string
-	for _, message := range messages {
-		for line := range strings.SplitSeq(message, "\n") {
-			key, value, ok := strings.Cut(strings.TrimSpace(line), ":")
-			if ok && strings.EqualFold(key, "co-authored-by") {
-				names = append(names, strings.TrimSpace(value))
-			}
-		}
-	}
-	return AgentsNamed(names)
-}
-
 // AgentOf says which agent made some commits: their trailers, else the branch prefix, else the folder they were made
 // in. It returns "" when none is known; branch is "" for a detached HEAD.
 func AgentOf(coAuthors []string, branch, folder string) string {
@@ -165,20 +138,4 @@ func AgentOf(coAuthors []string, branch, folder string) string {
 		}
 	}
 	return ""
-}
-
-// ParseAgentNotice validates a notice the UI sends (decoded JSON: it reaches a system notification and, when
-// clicked, the UI again). Texts are cut to their limits, a SHA that is not one is dropped.
-func ParseAgentNotice(v any) (AgentNotice, bool) {
-	r := obj(v)
-	o := r.o("open")
-	view := AgentView(o.s("view"))
-	if !noticeFields(r) || view != "changes" && view != "commit" || o.s("repo") == "" || o.s("path") == "" {
-		return AgentNotice{}, false
-	}
-	a := AgentOpen{Path: shortText(o.s("path"), 4096), Repo: shortText(o.s("repo"), 4096), View: view}
-	if sha := o.s("sha"); agentSHA.MatchString(sha) {
-		a.SHA = sha
-	}
-	return AgentNotice{Title: shortText(r.s("title"), 200), Subtitle: shortText(r.s("subtitle"), 200), Body: shortText(r.s("body"), 500), Open: a}, true
 }

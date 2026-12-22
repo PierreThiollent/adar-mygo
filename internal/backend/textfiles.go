@@ -3,12 +3,13 @@ package backend
 import (
 	"crypto/sha256"
 	"fmt"
-	"github.com/PierreThiollent/adar-mygo/internal/shared"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/PierreThiollent/adar-mygo/internal/shared"
 )
 
 // editorPath permits links among directories, but never a link at the file.

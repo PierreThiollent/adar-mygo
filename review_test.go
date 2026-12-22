@@ -44,10 +44,6 @@ func TestReviewViewHelpers(t *testing.T) {
 			eq(t, path, isGenerated(path), false)
 		}
 	})
-	t.Run("finds the coding agents of Co-Authored-By trailers", func(t *testing.T) {
-		eq(t, "agents", shared.CoAuthorAgents([]string{"Fix\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>", "More\n\nCo-authored-by: Copilot <175728472+Copilot@users.noreply.github.com>\nCo-authored-by: Ane <ane@example.com>", "Claude wrote no trailer here"}), []string{"Claude", "Copilot"})
-		eq(t, "plain", len(shared.CoAuthorAgents([]string{"Plain\n\nCo-authored-by: Jon <jon@example.com>"})), 0)
-	})
 	t.Run("groups files: changed since the review, already reviewed, generated", func(t *testing.T) {
 		all := []shared.FileChange{{Path: "src/b.ts", Status: "modified"}, {Path: "src/a.ts", Status: "modified"}, {Path: "package-lock.json", Status: "modified"}, {Path: "README.md", Status: "added"}}
 		g := fileGroups(all, nil)

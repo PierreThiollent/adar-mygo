@@ -309,13 +309,6 @@ func toolActionIf(iconName, label string, enabled func() bool, onClick func()) u
 	})
 }
 
-// toolTool is an icon button on the toolbar's right.
-func toolTool(iconName, label string) {
-	ui.ButtonBase().Style(toolIcon).Label(label).Tooltip(label).Disabled(true).Children(func() {
-		ui.Icon(icon(iconName)).Style(s.Width(17), s.Height(17))
-	})
-}
-
 // branchPickerRow is a row of the branch picker: a header, a local or remote branch, or a note.
 type branchPickerRow struct {
 	Kind    string // "header", "local", "remote", "empty"

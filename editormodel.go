@@ -2,7 +2,6 @@ package main
 
 import (
 	"cmp"
-	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -50,18 +49,6 @@ type editorFoundFile struct {
 	ignored bool
 	indexes []int
 	score   int
-}
-
-// editorIndent describes the detected indentation unit.
-type editorIndent struct {
-	tabs bool
-	size int
-}
-
-// editorMatchCount records the current result and a possibly capped total.
-type editorMatchCount struct {
-	total, current int
-	more           bool
 }
 
 // editorNaming describes the position and validation of the new-name field.
@@ -247,35 +234,6 @@ func buildEditorTree(listing shared.FileListing, loaded map[string][]shared.Fold
 	return root
 }
 
-// nodeAt finds a node by repository-relative path.
-func nodeAt(root *editorNode, path string) *editorNode {
-	if path == "" {
-		return root
-	}
-	node := root
-	for from := 0; ; {
-		cut := strings.IndexByte(path[from:], '/')
-		upTo := path
-		if cut >= 0 {
-			upTo = path[:from+cut]
-		}
-		var next *editorNode
-		if node != nil {
-			for _, c := range node.children {
-				if c.path == upTo {
-					next = c
-					break
-				}
-			}
-		}
-		node = next
-		if node == nil || cut < 0 {
-			return node
-		}
-		from += cut + 1
-	}
-}
-
 // visibleRows walks the expanded portion of the tree.
 func visibleRows(root *editorNode, open map[string]bool) []editorTreeRow {
 	var rows []editorTreeRow
@@ -389,121 +347,6 @@ func findFiles(listing shared.FileListing, query string, limit int) []editorFoun
 	return found
 }
 
-// detectIndent infers indentation from the file's lines.
-// With tabs when more lines start with one than with spaces, else with the step most often found between a line and
-// the next deeper one; two spaces when the file does not say.
-func detectIndent(text string) editorIndent {
-	tabs, spaces, previous := 0, 0, 0
-	steps := map[int]int{}
-	for at, line := 0, 0; at < len(text) && line < 2000; line++ {
-		end := strings.IndexByte(text[at:], '\n')
-		if end < 0 {
-			end = len(text)
-		} else {
-			end += at
-		}
-		i := at
-		for i < end && text[i] == ' ' {
-			i++
-		}
-		width := i - at
-		var first byte
-		if i < end {
-			first = text[i]
-		}
-		switch {
-		case width == 0 && first == '\t':
-			tabs++
-			previous = 0
-		case first != 0 && first != '\r':
-			// A line of text. " * " of a comment block is no indent of its own.
-			if width > 0 && first != '*' {
-				spaces++
-				if step := width - previous; step > 1 && step <= 8 {
-					steps[step]++
-				}
-			}
-			if first != '*' {
-				previous = width
-			}
-		}
-		at = end + 1
-	}
-	if tabs > spaces {
-		return editorIndent{tabs: true, size: 4}
-	}
-	size, best := 2, 0
-	for _, step := range slices.Sorted(maps.Keys(steps)) {
-		if count := steps[step]; count > best {
-			size, best = step, count
-		}
-	}
-	if best == 0 {
-		size = 2
-	}
-	return editorIndent{size: size}
-}
-
-// lineOfChange returns a one-based editor line or zero for no change.
-// The line of the file (its new side) where change number index starts, counting the runs of added and removed lines
-// from 0; the first one when index is before it. A change that only removes lines is told by the line after it.
-func lineOfChange(hunks []shared.DiffHunk, index int) int {
-	seen, first := -1, 0
-	for _, h := range hunks {
-		inChange := false
-		before := max(1, h.NewStart)
-		for i, line := range h.Lines {
-			if line.Type == shared.DiffLineContext {
-				inChange = false
-				if line.NewLine != nil {
-					before = *line.NewLine + 1
-				}
-				continue
-			}
-			if inChange {
-				continue
-			}
-			inChange = true
-			seen++
-			at := 0
-			for j := i; j < len(h.Lines) && h.Lines[j].Type != shared.DiffLineContext; j++ {
-				if h.Lines[j].Type == shared.DiffLineAdd && h.Lines[j].NewLine != nil {
-					at = *h.Lines[j].NewLine
-					break
-				}
-			}
-			if at == 0 {
-				at = before
-			}
-			if first == 0 {
-				first = at
-			}
-			if seen == index {
-				return at
-			}
-		}
-	}
-	return first
-}
-
-// countLabel formats the search result count.
-func countLabel(count *editorMatchCount, text string) string {
-	if text == "" || count == nil {
-		return ""
-	}
-	if count.total == 0 {
-		return "No results"
-	}
-	total := strconv.Itoa(count.total)
-	if count.more {
-		total += "+"
-	}
-	if count.current > 0 {
-		return strconv.Itoa(count.current) + " of " + total
-	}
-	return total
-}
-
 // positionLabel formats the cursor and selection.
 func positionLabel(line, column, selected, lines int) string {
 	at := "Ln " + strconv.Itoa(line) + ", Col " + strconv.Itoa(column)
@@ -593,31 +436,3 @@ func rowID(row editorShownRow) string {
 
 // draftRowID distinguishes a draft from a repository path.
 func draftRowID(path string) string { return "//draft:" + path }
-
-// isChosen reports whether a row can be selected.
-func isChosen(row *editorShownRow) bool {
-	return row != nil && (row.kind == editorRowNode || row.kind == editorRowFound || row.kind == editorRowDraft)
-}
-
-// folderFor returns the destination folder and whether creation is allowed.
-// Nothing is made in a folder that was not listed (an ignored one, another repository), nor in what was read of it.
-func folderFor(row *editorShownRow, root *editorNode) (string, bool) {
-	above := func(p string) string { return p[:max(0, strings.LastIndexByte(p, '/'))] }
-	if row == nil || row.kind != editorRowNode && row.kind != editorRowFound {
-		return "", true
-	}
-	if row.kind == editorRowFound {
-		return above(row.file.path), true
-	}
-	node := row.row.node
-	if node.kind == editorFolder {
-		return node.path, !node.lazy
-	}
-	dir := above(node.path)
-	if dir != "" && root != nil {
-		if n := nodeAt(root, dir); n != nil && n.lazy {
-			return "", false
-		}
-	}
-	return dir, true
-}

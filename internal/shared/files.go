@@ -233,25 +233,6 @@ func ContentOf(version string) string {
 	return s
 }
 
-// HasLoneCarriageReturn reports whether text has a \r that is not part of a \r\n (an editor would not keep it).
-func HasLoneCarriageReturn(text string) bool {
-	for i := 0; i < len(text); i++ {
-		if text[i] == '\r' && (i+1 == len(text) || text[i+1] != '\n') {
-			return true
-		}
-	}
-	return false
-}
-
-// BaseName names a file by the end of its path, / or \ separated.
-func BaseName(p string) string {
-	s := strings.TrimRight(p, "/\\")
-	if s == "" {
-		return p
-	}
-	return s[strings.LastIndexAny(s, "/\\")+1:]
-}
-
 // SplitPosition splits a path from the line and column a program writes after it (index.ts:120:7, a.ts(12,3)).
 func SplitPosition(text string) PathPosition {
 	m := pathPosition.FindStringSubmatch(text)

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"math"
 	"regexp"
 	"slices"
 	"strconv"
@@ -9,18 +8,6 @@ import (
 )
 
 // The window's chrome, pure: tab reordering, progress and busy labels, version and path formatting, tab hints.
-
-// reorderIndex is where a tab dragged from from lands when dropped on over, on its right half when after.
-func reorderIndex(from, over int, after bool) int {
-	insertion := over
-	if after {
-		insertion++
-	}
-	if insertion > from {
-		return insertion - 1
-	}
-	return insertion
-}
 
 // progressState is what a long git operation reports.
 type progressState struct {
@@ -46,18 +33,6 @@ func pickProgress(progress map[string]progressState, ids []string, activePath st
 		state, has := progress[id]
 		if has && (state.RepoPath == "" || state.RepoPath == activePath || strings.HasPrefix(id, "clone")) {
 			found, ok = progressEntry{OpID: id, State: state}, true
-		}
-	}
-	return found, ok
-}
-
-// latestProgressWithPrefix is the latest progress whose id starts with prefix; ok is false when none.
-func latestProgressWithPrefix(progress map[string]progressState, ids []string, prefix string) (progressState, bool) {
-	var found progressState
-	ok := false
-	for _, id := range ids {
-		if state, has := progress[id]; has && strings.HasPrefix(id, prefix) {
-			found, ok = state, true
 		}
 	}
 	return found, ok
@@ -235,12 +210,6 @@ func headLabel(head *headView) string {
 		return "detached HEAD"
 	}
 	return "no branch"
-}
-
-// clampConsoleHeight keeps the git console between its minimum and most of the window.
-func clampConsoleHeight(h, windowHeight float64) float64 {
-	most := math.Max(160, math.Floor(windowHeight*0.8))
-	return math.Round(math.Max(120, math.Min(most, h)))
 }
 
 // badgeCount is a count on a badge: "" for none, "99+" past 99.

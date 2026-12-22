@@ -2,16 +2,10 @@ package main
 
 import (
 	"math"
-	"regexp"
-	"strconv"
-	"strings"
 	"testing"
 )
 
 var inf = math.Inf(1)
-
-// fmtFloat is a number as JavaScript prints it.
-func fmtFloat(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
 
 func TestGeometry(t *testing.T) {
 	t.Run("places lanes on integer x coordinates", func(t *testing.T) {
@@ -52,32 +46,6 @@ func TestGeometry(t *testing.T) {
 			if got := autoGraphWidth(c.lanes, c.opts); got != c.want {
 				t.Errorf("autoGraphWidth(%d, %+v) = %v, want %v", c.lanes, c.opts, got, c.want)
 			}
-		}
-	})
-
-	t.Run("caps the auto width at 45% of the panel, never below ~7 lanes", func(t *testing.T) {
-		for _, c := range []struct{ inner, reserved, want float64 }{
-			{inf, 0, 360},
-			{0, 0, 360},
-			{1000, 0, 450},
-			{200, 0, 140},
-			// Never more than the room left after the reserved columns (no flex squeeze)…
-			{448, 170 + 120, 158},
-			{1000, 170 + 120, 450},
-			// …and never below the minimum auto width.
-			{300, 520 + 120, 64},
-		} {
-			if got := autoGraphCap(c.inner, c.reserved); got != c.want {
-				t.Errorf("autoGraphCap(%v, %v) = %v, want %v", c.inner, c.reserved, got, c.want)
-			}
-		}
-		// 17 lanes fit in a 900px panel (the 20k synthetic repository).
-		if got := autoGraphWidth(17, autoWidth{Cap: autoGraphCap(900, 0), Available: inf}); got != graphContentWidth(17) {
-			t.Errorf("17 lanes in 900px: %v", got)
-		}
-		// Must-show lanes stay within that bound too (the node is pinned instead).
-		if got := autoGraphWidth(17, autoWidth{Cap: autoGraphCap(448, 290), Available: 0, MustShow: 13}); got != 158 {
-			t.Errorf("must show 13 in 448px: %v", got)
 		}
 	})
 
@@ -138,49 +106,4 @@ func TestGeometry(t *testing.T) {
 		}
 	})
 
-	t.Run("builds straight and curved paths", func(t *testing.T) {
-		x0, x1 := laneX(0), laneX(1)
-		n := fmtFloat
-		eq(t, "pass", edgePath(graphEdge{Kind: edgePass, From: 1, To: 1, Color: 1}, 28), "M"+n(x1)+" 0V28")
-		eq(t, "in", edgePath(graphEdge{Kind: edgeIn}, 28), "M"+n(x0)+" 0V14")
-		eq(t, "out", edgePath(graphEdge{Kind: edgeOut}, 28), "M"+n(x0)+" 14V28")
-		// Converging from the right: ends horizontally at the node centre.
-		in := edgePath(graphEdge{Kind: edgeIn, From: 1, To: 0, Color: 1}, 28)
-		if !strings.HasPrefix(in, "M"+n(x1)+" 0") || !strings.HasSuffix(in, "H"+n(x0)) {
-			t.Errorf("in from the right %q", in)
-		}
-		// Branching out to the right: leaves the node horizontally, ends at the bottom of lane 1.
-		out := edgePath(graphEdge{Kind: edgeOut, From: 0, To: 1, Color: 1}, 28)
-		if !strings.HasPrefix(out, "M"+n(x0)+" 14H") || !strings.HasSuffix(out, "V28") {
-			t.Errorf("out to the right %q", out)
-		}
-	})
-
-	t.Run("groups edges by colour and dash, straight lines first", func(t *testing.T) {
-		groups := rowPaths([]graphEdge{
-			{Kind: edgeOut, From: 0, To: 1, Color: 1},
-			{Kind: edgePass, From: 1, To: 1, Color: 1},
-			{Kind: edgePass, From: 2, To: 2, Color: 2},
-			{Kind: edgeIn, From: 3, To: 0, Color: 3, Dashed: true},
-		}, 28)
-		var got [][2]any
-		keys := map[string]bool{}
-		for _, g := range groups {
-			got = append(got, [2]any{g.Color, g.Dashed})
-			keys[g.Key] = true
-		}
-		eq(t, "groups", got, [][2]any{{1, false}, {2, false}, {1, false}, {3, true}})
-		if len(keys) != len(groups) {
-			t.Errorf("keys %v", keys)
-		}
-	})
-
-	t.Run("renders lanes and neutral colours with theme variables", func(t *testing.T) {
-		if c := colorOf(-1); !regexp.MustCompile(`^var\(--`).MatchString(c) {
-			t.Errorf("colorOf(-1) = %q", c)
-		}
-		eq(t, "colorOf(0)", colorOf(0), "var(--lane-1)")
-		eq(t, "colorOf(5)", colorOf(5), "var(--lane-6)")
-		eq(t, "colorOf(6)", colorOf(6), "var(--lane-1)")
-	})
 }

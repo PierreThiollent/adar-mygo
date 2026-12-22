@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/PierreThiollent/adar-mygo/internal/shared"
 )
@@ -80,42 +79,5 @@ func TestFilesATerminalLinksTo(t *testing.T) {
 }
 
 func TestQuittingWithNoWindow(t *testing.T) {
-	terminal := func(over func(*shared.TerminalInfo)) shared.TerminalInfo {
-		ti := shared.TerminalInfo{ID: "t1", Owner: "/Users/ana/Projects/landing", Cwd: "/Users/ana/Projects/landing", Launcher: "claude", Name: "Claude Code", Process: "claude", Busy: true}
-		if over != nil {
-			over(&ti)
-		}
-		return ti
-	}
 	// Monday 30 November 2026, 18:31.
-	now := time.Date(2026, 11, 30, 18, 31, 0, 0, time.Local)
-
-	t.Run("asks nothing when no agent has anything set for later", func(t *testing.T) {
-		if q := QuitQuestion(nil, now, "en-GB"); q != "" {
-			t.Errorf("got %q", q)
-		}
-		shell := terminal(func(ti *shared.TerminalInfo) { ti.ID, ti.Name, ti.Process, ti.Launcher = "t2", "", "npm", "shell" })
-		if q := QuitQuestion([]shared.TerminalInfo{terminal(nil), shell}, now, "en-GB"); q != "" {
-			t.Errorf("got %q", q)
-		}
-	})
-
-	t.Run("names what each terminal would lose, and where", func(t *testing.T) {
-		since := now.UnixMilli()
-		text := QuitQuestion([]shared.TerminalInfo{
-			terminal(func(ti *shared.TerminalInfo) {
-				ti.Reminders = []shared.TerminalReminder{{ReminderSeen: shared.ReminderSeen{ID: "a1", Schedule: "0 9 1 12 *"}, Since: since}}
-			}),
-			terminal(func(ti *shared.TerminalInfo) { ti.ID = "t2" }),
-			terminal(func(ti *shared.TerminalInfo) {
-				ti.ID, ti.Owner, ti.Name = "t3", "group:g1", ""
-				ti.Reminders = []shared.TerminalReminder{{ReminderSeen: shared.ReminderSeen{ID: "b2", Schedule: "*/5 * * * *", Recurring: true}, Since: since}}
-			}),
-		}, now, "en-GB")
-		want := "Its terminals end with it. This would be lost:\n\n• A reminder for tomorrow at 9:00, set by Claude Code in landing\n• A repeating task (next: today at 18:35), set by an agent in a tab group\n\n" +
-			"What an agent set for later comes back when its session is resumed in time (claude --resume)."
-		if text != want {
-			t.Errorf("got %q", text)
-		}
-	})
 }

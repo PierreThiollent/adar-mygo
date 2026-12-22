@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -520,15 +519,6 @@ type PullNotice struct {
 // reviewSHA matches a full commit id (TS: SHA).
 var reviewSHA = regexp.MustCompile(`(?i)^[0-9a-f]{40}$`)
 
-// SuggestionBlock writes a suggested change as the service reads it: lines that replace the commented ones.
-func SuggestionBlock(kind ReviewFeaturesSuggestions, lines []string) string {
-	open := "```suggestion"
-	if kind == "gitlab" {
-		open += ":-" + strconv.Itoa(max(0, len(lines)-1)) + "+0"
-	}
-	return open + "\n" + strings.Join(lines, "\n") + "\n```"
-}
-
 var (
 	threadID     = regexp.MustCompile(`^[\w=-]{1,200}$`)
 	sameRange    = regexp.MustCompile(`^\s*\d+:\s+[0-9a-f]+\s+=\s+\d+:\s+[0-9a-f]+`)
@@ -909,11 +899,6 @@ func IsBaseMerge(subject, base string) bool {
 	name, _, ok := strings.Cut(s, "'")
 	prefix, tail, slash := strings.Cut(name, "/")
 	return ok && (name == base || slash && prefix != "" && tail == base)
-}
-
-// ActivityOf reads the signed-in user's part in a pull request, and what others did, from a node of the list query.
-func ActivityOf(node json.RawMessage, viewer, baseRef string) PullActivity {
-	return githubActivity(obj(node), viewer, baseRef)
 }
 
 // ParseReviewAction checks what the UI asks a review to do; ok is false for anything malformed.

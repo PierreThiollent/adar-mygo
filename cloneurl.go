@@ -10,17 +10,6 @@ import (
 	"github.com/PierreThiollent/adar-mygo/internal/backend"
 )
 
-// cloneKind identifies a supported clone transport.
-type cloneKind string
-
-const (
-	cloneHTTPS cloneKind = "https"
-	cloneSSH   cloneKind = "ssh"
-	cloneGit   cloneKind = "git"
-	cloneFile  cloneKind = "file"
-	cloneLocal cloneKind = "local"
-)
-
 // isDotGitName recognises names equivalent to Git's private directory.
 func isDotGitName(name string) bool {
 	return backend.IsDotGitName(name)
@@ -149,34 +138,6 @@ func validateCloneURL(raw string) string {
 		return ""
 	}
 	return "Enter an HTTPS or SSH URL, e.g. https://host/org/repo.git or git@host:org/repo.git"
-}
-
-// cloneURLKind classifies Git addresses and local paths.
-func cloneURLKind(raw string) cloneKind {
-	u := strings.TrimSpace(raw)
-	if u == "" {
-		return ""
-	}
-	if m := protoRe.FindStringSubmatch(u); m != nil {
-		switch strings.ToLower(m[1]) {
-		case "https", "http":
-			return cloneHTTPS
-		case "ssh", "git+ssh", "ssh+git":
-			return cloneSSH
-		case "git":
-			return cloneGit
-		case "file":
-			return cloneFile
-		}
-		return ""
-	}
-	if isLocalPath(u) {
-		return cloneLocal
-	}
-	if _, _, _, ok := scpLike(u); ok {
-		return cloneSSH
-	}
-	return ""
 }
 
 // cloneURLWarning warns about credentials and insecure transport.

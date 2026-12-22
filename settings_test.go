@@ -1,9 +1,10 @@
 package main
 
 import (
-	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"testing"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func settingsPage(t *testing.T, page string) (*app, *ui.Tester) {

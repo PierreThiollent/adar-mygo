@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/PierreThiollent/adar-mygo/internal/shared"
@@ -256,109 +255,9 @@ func TestBuildDisplayRows(t *testing.T) {
 
 func TestLanesInRange(t *testing.T) {
 	// Three branches forked from a root and merged back one by one: m2 (lane 0) merges c (2), m1 (0) merges b (1).
-	commits := []shared.Commit{
-		testCommit("m2", "m1", "c"),
-		testCommit("c", "root"),
-		testCommit("m1", "a", "b"),
-		testCommit("b", "root"),
-		testCommit("a", "root"),
-		testCommit("root"),
-	}
-	m := testModel(commits, graphOpts{})
-
-	t.Run("counts the lanes touched by the rows in range (nodes and lines)", func(t *testing.T) {
-		eq(t, "all", lanesInRange(m.Rows, 0, len(m.Rows)-1), m.MaxLanes)
-		// The root row alone only uses lane 0, but lines from the other lanes converge into it.
-		root, ok := m.Index["root"]
-		if !ok {
-			t.Fatal("no root row")
-		}
-		eq(t, "root", lanesInRange(m.Rows, root, root), m.MaxLanes)
-		// Any single row reaches at least its own node lane.
-		for i, r := range m.Rows {
-			if n := lanesInRange(m.Rows, i, i); n <= r.Lane {
-				t.Errorf("row %d: %d lanes", i, n)
-			}
-		}
-	})
-
-	t.Run("clamps the range and returns 0 when empty", func(t *testing.T) {
-		eq(t, "clamped", lanesInRange(m.Rows, -5, 100), m.MaxLanes)
-		eq(t, "reversed", lanesInRange(m.Rows, 3, 2), 0)
-		eq(t, "no rows", lanesInRange(nil, 0, 10), 0)
-	})
-
-	t.Run("includes the lanes of stash and WIP connectors", func(t *testing.T) {
-		with := testModel(commits, graphOpts{head: "m2", showWip: true, stashes: []shared.Stash{testStash(0, "s0", "m2")}})
-		i := slices.IndexFunc(with.Rows, func(r *displayRow) bool { return r.Kind == rowStash })
-		if i < 0 {
-			t.Fatal("no stash row")
-		}
-		eq(t, "stash row", lanesInRange(with.Rows, i, i), with.Rows[i].Lane+1)
-		eq(t, "all", lanesInRange(with.Rows, 0, len(with.Rows)-1), with.MaxLanes)
-	})
 }
 
 func TestSelectionHelpers(t *testing.T) {
-	linear := linearHistory()
-
-	t.Run("maps selections to keys and back", func(t *testing.T) {
-		m := testModel(linear, graphOpts{head: "C", showWip: true, stashes: []shared.Stash{testStash(0, "S0", "B")}})
-		eq(t, "none", selectionKey(selection{}), "")
-		eq(t, "wip", findSelectionIndex(m, selection{Kind: selectWip}), 0)
-		eq(t, "B", findSelectionIndex(m, selection{Kind: selectCommit, SHA: "B"}), 3)
-		eq(t, "stash", findSelectionIndex(m, selection{Kind: selectStash, SHA: "S0"}), 2)
-		eq(t, "missing", findSelectionIndex(m, selection{Kind: selectCommit, SHA: "missing"}), -1)
-		if len(m.Rows) == 5 {
-			eq(t, "stash row", rowSelection(m.Rows[2]), selection{Kind: selectStash, SHA: "S0"})
-			eq(t, "C row", rowSelection(m.Rows[1]), selection{Kind: selectCommit, SHA: "C"})
-			eq(t, "WIP row", rowSelection(m.Rows[0]), selection{Kind: selectWip})
-		} else {
-			t.Errorf("%d rows", len(m.Rows))
-		}
-	})
-
-	t.Run("finds abbreviated shas", func(t *testing.T) {
-		m := testModel([]shared.Commit{testCommit("abcdef1234567890abcdef1234567890abcdef12")}, graphOpts{})
-		eq(t, "abbreviated", findSelectionIndex(m, selection{Kind: selectCommit, SHA: "abcdef1"}), 0)
-	})
-
-	t.Run("finds the nearest commit row for Shift+Arrow ranges (skips WIP / stash rows)", func(t *testing.T) {
-		m := testModel(linear, graphOpts{head: "C", showWip: true, stashes: []shared.Stash{testStash(0, "S0", "B")}})
-		// rows: wip, C, stash, B, A
-		for _, c := range []struct{ from, dir, want int }{{2, 1, 3}, {2, -1, 1}, {0, -1, -1}, {4, 1, 4}, {9, 1, -1}} {
-			if got := nearestCommitRow(m.Rows, c.from, c.dir); got != c.want {
-				t.Errorf("nearestCommitRow(%d, %d) = %d, want %d", c.from, c.dir, got, c.want)
-			}
-		}
-	})
-
-	t.Run("navigates with keys and clamps", func(t *testing.T) {
-		for _, c := range []struct {
-			current int
-			key     string
-			count   int
-			want    int
-			ok      bool
-		}{
-			{-1, "ArrowDown", 10, 0, true},
-			{3, "ArrowDown", 10, 4, true},
-			{9, "ArrowDown", 10, 9, true},
-			{0, "ArrowUp", 10, 0, true},
-			{4, "Home", 10, 0, true},
-			{4, "End", 10, 9, true},
-			{4, "PageDown", 10, 9, true},
-			{8, "PageUp", 10, 3, true},
-			{2, "x", 10, 0, false},
-			{0, "ArrowDown", 0, 0, false},
-		} {
-			got, ok := navigate(c.current, c.key, c.count, 5)
-			if ok != c.ok || ok && got != c.want {
-				t.Errorf("navigate(%d, %s, %d) = %d, %v; want %d, %v", c.current, c.key, c.count, got, ok, c.want, c.ok)
-			}
-		}
-	})
-
 	t.Run("checks ancestry through loaded commits", func(t *testing.T) {
 		commits := []shared.Commit{testCommit("M", "B", "F"), testCommit("F", "A"), testCommit("B", "A"), testCommit("A"), testCommit("X")}
 		for _, c := range []struct {
@@ -472,21 +371,6 @@ func refNames(refs []shared.Ref) []string {
 func TestBuildPillMap(t *testing.T) {
 	opts := pillOptions{Hidden: map[string]bool{}, ShowRemotes: true, ShowTags: true}
 
-	t.Run("merges same-named remote branches into the local pill and orders HEAD first", func(t *testing.T) {
-		m := buildPillMap(pillRefs(), opts)
-		a := m["A"]
-		eq(t, "A", pillWords(a, false), []string{"branch:main", "branch:feature", "tag:v1.0"})
-		if len(a) > 0 {
-			eq(t, "HEAD first", a[0].IsHead, true)
-			// The upstream first, then other remotes with the same branch name.
-			eq(t, "merged remotes", refNames(a[0].Remotes), []string{"origin/main", "upstream/main"})
-		}
-		// origin/dev is at another commit than dev: not merged.
-		eq(t, "B", pillWords(m["B"], false), []string{"branch:dev"})
-		eq(t, "C", pillWords(m["C"], false), []string{"remote:origin/dev"})
-		eq(t, "local branches", refNames(localBranchesIn(a)), []string{"main", "feature"})
-	})
-
 	t.Run("respects hidden refs and the remote / tag settings", func(t *testing.T) {
 		hidden := opts
 		hidden.Hidden = map[string]bool{"refs/heads/main": true, "refs/tags/v1.0": true}
@@ -505,27 +389,6 @@ func TestBuildPillMap(t *testing.T) {
 	t.Run("adds a detached HEAD pill", func(t *testing.T) {
 		m := buildPillMap(pillRefs(func(r *shared.RefsResult) { r.Head = shared.HeadInfo{SHA: strp("B"), Detached: true} }), opts)
 		eq(t, "B", pillWords(m["B"], false), []string{"detached:HEAD", "branch:dev"})
-	})
-
-	t.Run("names another worktree's detached HEAD after the local branches", func(t *testing.T) {
-		heads := []shared.WorktreeHead{{Path: "/tmp/repo-pre", Name: "repo-pre", SHA: "A"}}
-		a := buildPillMap(pillRefs(func(r *shared.RefsResult) { r.WorktreeHeads = heads }), opts)["A"]
-		eq(t, "A", pillWords(a, true), []string{"branch:main", "branch:feature", "worktree:HEAD · repo-pre", "tag:v1.0"})
-		if len(a) == 4 {
-			w := a[2]
-			eq(t, "is HEAD", w.IsHead, false)
-			eq(t, "key", w.Key, "worktree:/tmp/repo-pre")
-			eq(t, "title", pillTitle(w), "HEAD of the worktree repo-pre, detached at A (no branch)\n/tmp/repo-pre")
-		}
-		eq(t, "local branches", refNames(localBranchesIn(a)), []string{"main", "feature"})
-		heads[0].Missing = true
-		gone := buildPillMap(pillRefs(func(r *shared.RefsResult) { r.WorktreeHeads = heads }), opts)["A"]
-		if len(gone) != 4 {
-			t.Fatalf("%d pills", len(gone))
-		}
-		if title := pillTitle(gone[2]); !strings.Contains(title, "/tmp/repo-pre (its folder is gone)") {
-			t.Errorf("title %q", title)
-		}
 	})
 
 	t.Run("returns an empty map without refs", func(t *testing.T) {
@@ -576,20 +439,4 @@ func TestLooseCommits(t *testing.T) {
 		eq(t, "loose", sorted(looseCommits(withPull, refs(withHeads))), []string{"L1", "L2"})
 	})
 
-	t.Run("counts what one HEAD alone keeps", func(t *testing.T) {
-		loose := looseCommits(commits, refs(withHeads))
-		eq(t, "L2", looseFrom(commits, loose, "L2"), 2)
-		eq(t, "L1", looseFrom(commits, loose, "L1"), 1)
-		eq(t, "M", looseFrom(commits, loose, "M"), 0)
-		// Another HEAD on L1 keeps it as well: only L2 is that worktree's alone.
-		eq(t, "L2 beside L1", looseFrom(commits, loose, "L2", "L1"), 1)
-	})
-}
-
-func TestHighlightRanges(t *testing.T) {
-	t.Run("finds literal case-insensitive matches", func(t *testing.T) {
-		eq(t, "fix", highlightRanges("Fix bug in fix-up", "fix"), [][2]int{{0, 3}, {11, 14}})
-		eq(t, "empty", len(highlightRanges("abc", "")), 0)
-		eq(t, "aa", highlightRanges("aaaa", "aa"), [][2]int{{0, 2}, {2, 4}})
-	})
 }

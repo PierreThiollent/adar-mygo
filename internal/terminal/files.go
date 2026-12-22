@@ -9,9 +9,9 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-)
 
-import "github.com/PierreThiollent/adar-mygo/internal/shared"
+	"github.com/PierreThiollent/adar-mygo/internal/shared"
+)
 
 // MaxImageBytes is the largest picture a terminal's link shows.
 const MaxImageBytes = 25 * 1024 * 1024

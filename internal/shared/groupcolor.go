@@ -32,16 +32,6 @@ type GroupColorVariants struct {
 	DayInk CustomGroupColor `json:"dayInk"`
 }
 
-// HSV is a colour as the picker's square (saturation × brightness) and hue bar show it (the TS Hsv).
-type HSV struct {
-	// H is the hue, 0…360.
-	H float64 `json:"h"`
-	// S is the saturation, 0…1.
-	S float64 `json:"s"`
-	// V is the brightness, 0…1.
-	V float64 `json:"v"`
-}
-
 // NormalizeHexColor reads #rrggbb, rrggbb and #rgb (spaces around allowed) as lower-case #rrggbb; ok is false for
 // anything else.
 func NormalizeHexColor(raw string) (c CustomGroupColor, ok bool) {
@@ -140,30 +130,4 @@ func GroupColorVariantsOf(color CustomGroupColor) GroupColorVariants {
 		return groupShade(max(bounds[0], min(light, bounds[1])), a, blue)
 	}
 	return GroupColorVariants{Night: at(groupColorNight), Day: at(groupColorDayLine), DayInk: at(groupColorDayInk)}
-}
-
-// HexToHSV converts #rrggbb to hue, saturation and brightness.
-func HexToHSV(color CustomGroupColor) HSV {
-	r, g, b := colorChannels(color)
-	v := max(r, g, b)
-	d := v - min(r, g, b)
-	if d == 0 {
-		return HSV{V: v}
-	}
-	var h float64
-	switch v {
-	case r:
-		h = (g - b) / d
-	case g:
-		h = (b-r)/d + 2
-	default:
-		h = (r-g)/d + 4
-	}
-	return HSV{H: math.Mod(h*60+360, 360), S: d / v, V: v}
-}
-
-// HSVToHex converts hue, saturation and brightness to #rrggbb.
-func HSVToHex(c HSV) CustomGroupColor {
-	f := func(n float64) float64 { k := math.Mod(n+c.H/60, 6); return c.V - c.V*c.S*max(0, min(k, 4-k, 1)) }
-	return colorHex(f(5), f(3), f(1))
 }

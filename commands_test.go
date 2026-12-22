@@ -2,10 +2,11 @@ package main
 
 import (
 	"fmt"
-	"github.com/PierreThiollent/adar-mygo/internal/shared"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/PierreThiollent/adar-mygo/internal/shared"
 
 	"github.com/egoist/mygo/ui"
 )

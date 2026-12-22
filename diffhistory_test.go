@@ -100,17 +100,4 @@ func TestTargetHelpers(t *testing.T) {
 		eq(t, "deleted", contentSources(c, shared.FileDiff{Status: "deleted"}).new == nil, true)
 		eq(t, "untracked", contentSources(shared.DiffTarget{Kind: "stash", Index: new(0), Path: "n.png"}, shared.FileDiff{Status: "untracked"}).new, &contentSource{path: "n.png", rev: "stash@{0}", fallbackRev: "stash@{0}^3"})
 	})
-	t.Run("blame revisions, mime types, sizes and mode changes", func(t *testing.T) {
-		c := historyTarget()
-		eq(t, "commit", diffBlameRev(c), c.SHA)
-		eq(t, "working", diffBlameRev(shared.DiffTarget{Kind: "unstaged", Path: "a"}), "")
-		eq(t, "compare", diffBlameRev(shared.DiffTarget{Kind: "compare", From: "a", To: "b", Path: "x"}), "b")
-		eq(t, "jpg", imageMIME("x/Y.JPG"), "image/jpeg")
-		eq(t, "svg", imageMIME("x.svg"), "image/svg+xml")
-		eq(t, "bytes", formatBytes(812), "812 B")
-		eq(t, "KB", formatBytes(2048), "2.0 KB")
-		eq(t, "MB", formatBytes(3*1024*1024), "3.0 MB")
-		eq(t, "changed", modeChangeText(shared.FileDiff{OldMode: "100644", NewMode: "100755"}), "File mode changed from 100644 to 100755")
-		eq(t, "same", modeChangeText(shared.FileDiff{OldMode: "100644", NewMode: "100644"}), "")
-	})
 }

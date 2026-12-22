@@ -13,24 +13,6 @@ type groupColorChoice struct {
 	group string
 }
 
-// groupLine selects the theme line colour using shared.GroupColorVariantsOf for custom colours.
-func groupLine(color shared.GroupColor) string {
-	if !shared.IsCustomGroupColor(color) {
-		return "var(--group-" + string(color) + ")"
-	}
-	v := shared.GroupColorVariantsOf(shared.CustomGroupColor(color))
-	return "light-dark(" + string(v.Day) + ", " + string(v.Night) + ")"
-}
-
-// groupInk selects the readable text colour for a group.
-func groupInk(color shared.GroupColor) string {
-	if !shared.IsCustomGroupColor(color) {
-		return "var(--group-" + string(color) + "-ink)"
-	}
-	v := shared.GroupColorVariantsOf(shared.CustomGroupColor(color))
-	return "light-dark(" + string(v.DayInk) + ", " + string(v.Night) + ")"
-}
-
 // groupColorLabel names a palette colour or displays its hex code.
 func groupColorLabel(color shared.GroupColor) string {
 	if shared.IsCustomGroupColor(color) {

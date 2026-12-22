@@ -18,8 +18,3 @@ func DraftsFolder(userData, repo string) string {
 	}
 	return filepath.Join(userData, "drafts", fmt.Sprintf("%.40s-%.8x", label, sha256.Sum256([]byte(p))))
 }
-
-// exclusive runs fn when nothing else of Adar's changes repo, one at a time.
-func (b *Backend) exclusive(repo string, fn func() error) error {
-	return exclusive(repo, fn)
-}

@@ -1,11 +1,12 @@
 package main
 
 import (
-	"github.com/PierreThiollent/adar-mygo/internal/shared"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/PierreThiollent/adar-mygo/internal/shared"
 )
 
 func actionGit(t *testing.T, dir string, args ...string) string {

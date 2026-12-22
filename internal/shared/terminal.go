@@ -57,9 +57,6 @@ const (
 	TerminalCursorUnderline TerminalCursor = "underline"
 )
 
-// TerminalCursors lists every TerminalCursor, in the settings' order.
-var TerminalCursors = []TerminalCursor{TerminalCursorBlock, TerminalCursorBar, TerminalCursorUnderline}
-
 // TerminalViewMode is what a project's tab shows: the graph, the terminal, or the graph with the terminal docked
 // below.
 type TerminalViewMode string
@@ -181,10 +178,6 @@ type TypedPaths struct {
 
 // terminalWSLShare matches a \\wsl.localhost\<distro>\… (or \\wsl$\…) path: the distribution, then the rest.
 var terminalWSLShare = regexp.MustCompile(`(?i)^(?:\\\\|//)(?:wsl\.localhost|wsl\$)[\\/]+([^\\/]+)(?:[\\/]+(.*))?$`)
-
-// terminalPOSIXPlain matches the characters a POSIX shell takes as they are in a word; every other one of ASCII is
-// written behind a backslash.
-var terminalPOSIXPlain = regexp.MustCompile(`[A-Za-z0-9_\-./:@%+,=~]`)
 
 // ── Signals in a terminal's output ─────────────────────────────────────────
 
@@ -312,50 +305,9 @@ var terminalReports = regexp.MustCompile(`\x1b\[[IO]|\x1b\[<\d+;\d+;\d+[Mm]|\x1b
 // terminalUrgency ranks the states for topState: the most urgent wins.
 var terminalUrgency = map[AgentRunState]int{AgentRunStateNeedsYou: 3, AgentRunStateFinished: 2, AgentRunStateWorking: 1}
 
-// StateLabel is each state in words.
-var StateLabel = map[AgentRunState]string{
-	AgentRunStateWorking:  "working",
-	AgentRunStateNeedsYou: "needs you",
-	AgentRunStateFinished: "finished",
-}
-
-// TerminalWindowMethod is a call about the window a terminal is drawn in (not the backend's).
-type TerminalWindowMethod string
-
-// The calls about a terminal's window.
-const (
-	TerminalWindowMethodTerminalFocusChanged TerminalWindowMethod = "terminalFocusChanged"
-)
-
-// TerminalWindowMethods lists every TerminalWindowMethod.
-var TerminalWindowMethods = []TerminalWindowMethod{TerminalWindowMethodTerminalFocusChanged}
-
-// TerminalWindowAPI is what the window a terminal is drawn in answers.
-type TerminalWindowAPI interface {
-	// TerminalFocusChanged says a terminal took or lost the keyboard: elsewhere than macOS the menu's Ctrl
-	// shortcuts then go to the shell.
-	TerminalFocusChanged(focused bool) error
-}
-
-// ParseTerminalNotice validates a notice the UI sends (it reaches a system notification and, when clicked, the UI
-// again). v is decoded JSON; ok is false when it is no notice.
-func ParseTerminalNotice(v any) (n TerminalNotice, ok bool) {
-	r := obj(v)
-	o := r.o("open")
-	if !noticeFields(r) || o.s("owner") == "" || o.s("id") == "" {
-		return TerminalNotice{}, false
-	}
-	return TerminalNotice{
-		Title:    shortText(r.s("title"), 200),
-		Subtitle: shortText(r.s("subtitle"), 200),
-		Body:     shortText(r.s("body"), 500),
-		Open:     TerminalNoticeOpen{Owner: shortText(o.s("owner"), 4096), ID: shortText(o.s("id"), 64)},
-	}, true
-}
-
 var (
-	terminalDrive     = regexp.MustCompile(`(?i)^([a-z]):(?:[\\/](.*))?$`)
-	powershellPlain   = regexp.MustCompile(`^[A-Za-z0-9_\-./\\:]+$`)
+	terminalDrive = regexp.MustCompile(`(?i)^([a-z]):(?:[\\/](.*))?$`)
+
 	commandAssignment = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
 	terminalApp       = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,30}$`)
 )
@@ -513,44 +465,6 @@ func PathInWSL(distro, p string) (path string, ok bool) {
 		parts = append(parts, s)
 	}
 	return "/" + strings.Join(parts, "/"), true
-}
-
-// TypedPathsOf returns what dropping files on a terminal types: their paths as the shell there reads them back
-// whole (a space is "\ " in a POSIX shell, as other terminals type it, and quotes in PowerShell), one after another,
-// with a space after the last so that typing goes on. Never a line end: a path with control characters in it is
-// left out, as is one the shell cannot reach, and Left counts them. (The TS typedPaths: the name TypedPaths is the
-// result's type.)
-func TypedPathsOf(paths []string, style PathStyle) TypedPaths {
-	var text strings.Builder
-	left := len(paths)
-	for _, p := range paths {
-		if p == "" || controlText.MatchString(p) {
-			continue
-		}
-		if style.Shell == "wsl" {
-			var ok bool
-			p, ok = PathInWSL(style.Distro, p)
-			if !ok {
-				continue
-			}
-		}
-		if style.Shell == "powershell" {
-			if !powershellPlain.MatchString(p) {
-				p = "'" + strings.ReplaceAll(p, "'", "''") + "'"
-			}
-			text.WriteString(p)
-		} else {
-			for _, r := range p {
-				if r <= 127 && !terminalPOSIXPlain.MatchString(string(r)) {
-					text.WriteByte('\\')
-				}
-				text.WriteRune(r)
-			}
-		}
-		text.WriteByte(' ')
-		left--
-	}
-	return TypedPaths{Text: text.String(), Left: left}
 }
 
 // NewScan returns a reader of a terminal's output at its start.

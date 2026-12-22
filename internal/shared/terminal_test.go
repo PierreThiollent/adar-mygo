@@ -117,72 +117,6 @@ func TestScanOutput(t *testing.T) {
 	})
 }
 
-func TestFilesDroppedOnATerminal(t *testing.T) {
-	posix := PathStyle{Shell: PathShellPOSIX}
-	ps := PathStyle{Shell: PathShellPowerShell}
-	wsl := PathStyle{Shell: PathShellWSL, Distro: "Ubuntu"}
-	typed := func(t *testing.T, paths []string, style PathStyle, want TypedPaths) {
-		t.Helper()
-		if got := TypedPathsOf(paths, style); got != want {
-			t.Errorf("TypedPathsOf(%q, %s) = %+v, want %+v", paths, style.Shell, got, want)
-		}
-	}
-	text := func(t *testing.T, paths []string, style PathStyle, want string) {
-		t.Helper()
-		if got := TypedPathsOf(paths, style).Text; got != want {
-			t.Errorf("TypedPathsOf(%q, %s).Text = %q, want %q", paths, style.Shell, got, want)
-		}
-	}
-
-	t.Run("types their paths as a POSIX shell reads them back whole", func(t *testing.T) {
-		typed(t, []string{"/Users/ana/Desktop/shot.png"}, posix, TypedPaths{Text: "/Users/ana/Desktop/shot.png "})
-		text(t, []string{"/Users/ana/Desktop/Screenshot 2026-11-25 at 10.12.33.png"}, posix, "/Users/ana/Desktop/Screenshot\\ 2026-11-25\\ at\\ 10.12.33.png ")
-		// Letters of any alphabet stay as they are; what a shell would act on goes behind a backslash.
-		text(t, []string{"/tmp/Captura de pantalla (1) año's $HOME & `x`!.png"}, posix, "/tmp/Captura\\ de\\ pantalla\\ \\(1\\)\\ año\\'s\\ \\$HOME\\ \\&\\ \\`x\\`\\!.png ")
-		text(t, []string{"/tmp/a;b|c>d<e*f?g[h]{i}#j\"k\\l"}, posix, "/tmp/a\\;b\\|c\\>d\\<e\\*f\\?g\\[h\\]\\{i\\}\\#j\\\"k\\\\l ")
-		// Several: one after another, and typing goes on after the last.
-		typed(t, []string{"/a/b.png", "/c d/e.txt"}, posix, TypedPaths{Text: "/a/b.png /c\\ d/e.txt "})
-	})
-
-	t.Run("never types a line end: a path with control characters, or none, is left out", func(t *testing.T) {
-		typed(t, []string{"", "/tmp/evil\nrm -rf x", "/tmp/esc\x1b[201~", "/tmp/c1\xc2\x9b", "/ok"}, posix, TypedPaths{Text: "/ok ", Left: 4})
-		typed(t, []string{""}, posix, TypedPaths{Left: 1})
-		typed(t, nil, posix, TypedPaths{})
-		for _, style := range []PathStyle{posix, ps, wsl} {
-			text(t, []string{"C:\\a\r\nb", "/a\tb"}, style, "")
-		}
-	})
-
-	t.Run("quotes for PowerShell, and turns Windows paths into the ones a WSL shell reaches", func(t *testing.T) {
-		text(t, []string{"C:\\Users\\ana\\shot.png"}, ps, "C:\\Users\\ana\\shot.png ")
-		text(t, []string{"C:\\Users\\ana\\My Pictures\\it's.png"}, ps, "'C:\\Users\\ana\\My Pictures\\it''s.png' ")
-
-		text(t, []string{"C:\\Users\\ana\\My Pictures\\shot.png", "\\\\wsl.localhost\\Ubuntu\\home\\ana\\a b.png"}, wsl, "/mnt/c/Users/ana/My\\ Pictures/shot.png /home/ana/a\\ b.png ")
-		// Another distribution's files and network shares are not there.
-		typed(t, []string{"\\\\wsl.localhost\\Debian\\home\\ana\\a.png", "\\\\server\\share\\a.png", "/home/ana/a.png"}, wsl, TypedPaths{Left: 3})
-
-		for in, want := range map[string]string{
-			"\\\\wsl.localhost\\Ubuntu\\home\\ana\\repo": "Ubuntu",
-			"\\\\wsl$\\Ubuntu-22.04":                     "Ubuntu-22.04",
-			"C:\\code\\repo":                             "",
-			"/home/ana/repo":                             "",
-		} {
-			if got, ok := WSLDistroOf(in); got != want || ok != (want != "") {
-				t.Errorf("WSLDistroOf(%q) = %q, %v; want %q", in, got, ok, want)
-			}
-		}
-		for _, c := range []struct{ distro, p, want string }{
-			{"Ubuntu", "D:\\", "/mnt/d"},
-			{"ubuntu", "//wsl.localhost/Ubuntu/home/ana", "/home/ana"},
-			{"Ubuntu", "C:\\a\\..\\b", ""},
-		} {
-			if got, ok := PathInWSL(c.distro, c.p); got != c.want || ok != (c.want != "") {
-				t.Errorf("PathInWSL(%q, %q) = %q, %v; want %q", c.distro, c.p, got, ok, c.want)
-			}
-		}
-	})
-}
-
 func TestTheStateOfATerminal(t *testing.T) {
 	agent := terminalAgentSignal
 	run := func(sigs ...TerminalSignal) RunState {
@@ -344,24 +278,4 @@ func TestLaunchersAndNotices(t *testing.T) {
 		}
 	})
 
-	t.Run("validates a notice from the UI", func(t *testing.T) {
-		notice := func(change func(n, open map[string]any)) map[string]any {
-			open := map[string]any{"owner": "/p/landing", "id": "t1-abc"}
-			n := map[string]any{"title": "Claude Code needs you", "subtitle": "Basoa › landing", "body": "", "open": open}
-			if change != nil {
-				change(n, open)
-			}
-			return n
-		}
-		want := TerminalNotice{Title: "Claude Code needs you", Subtitle: "Basoa › landing", Open: TerminalNoticeOpen{Owner: "/p/landing", ID: "t1-abc"}}
-		if got, ok := ParseTerminalNotice(notice(nil)); !ok || got != want {
-			t.Errorf("got %+v, %v; want %+v", got, ok, want)
-		}
-		if got, ok := ParseTerminalNotice(notice(func(_, o map[string]any) { o["owner"] = ""; o["id"] = "t1" })); ok {
-			t.Errorf("no owner: %+v, want refused", got)
-		}
-		if got, ok := ParseTerminalNotice(notice(func(n, _ map[string]any) { n["title"] = 3 })); ok {
-			t.Errorf("title 3: %+v, want refused", got)
-		}
-	})
 }

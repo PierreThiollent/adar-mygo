@@ -333,18 +333,6 @@ func TestFlattenTree(t *testing.T) {
 
 // TestSidebarTreeQueries covers queries.
 func TestSidebarTreeQueries(t *testing.T) {
-	t.Run("finds the folders of the checked-out branch, and records folders opened and closed", func(t *testing.T) {
-		folders := headFolders(teamSections())
-		team := treeAt(t, folders, 0)
-		a := treeAt(t, folders, 1)
-		eq(t, "keys", []string{team.key, a.key}, []string{folderKey("local", "team"), folderKey("local", "team/a")})
-		choices := withToggled(nil, team)
-		eq(t, "closed", choices, folderChoices{{team.key, false}})
-		choices = withToggled(choices, team)
-		eq(t, "open", choices, folderChoices{{team.key, true}})
-		eq(t, "recency", withExpanded(folderChoices{{team.key, false}, {"f:local:x", true}}, []sidebarNode{team}, true), folderChoices{{"f:local:x", true}, {team.key, true}})
-		eq(t, "none", len(headFolders(treeSections())), 0)
-	})
 	t.Run("collectRefs returns every ref below a container", func(t *testing.T) {
 		sections := treeSections()
 		origin := treeAt(t, treeAt(t, sections, 1).children, 0)
@@ -364,28 +352,6 @@ func TestSidebarTreeQueries(t *testing.T) {
 		}
 		eq(t, "local", keys, []string{folderKey("local", "bugfix"), folderKey("local", "feature"), folderKey("local", "feature/ui")})
 		eq(t, "remote", slices.ContainsFunc(collectContainerKeys(sections, ""), func(n sidebarNode) bool { return n.kind == "remote" }), true)
-	})
-	t.Run("stepIndex skips hint rows and clamps", func(t *testing.T) {
-		rows := flattenTree(treeSections(), flattenOptions{})
-		idx := treeRowIndex(t, rows, remoteKey("empty"))
-		eq(t, "hint", treeAt(t, rows, idx+1).kind, sidebarKind("hint"))
-		last := len(rows) - 1
-		for _, tc := range []struct{ from, dir, steps, want int }{{idx, 1, 1, idx + 2}, {idx + 2, -1, 1, idx}, {0, -1, 1, 0}, {last, 1, 1, last}, {-1, 1, 1, 0}, {999, -1, 1, last}, {0, 1, 1000, last}} {
-			eq(t, "step", stepIndex(rows, tc.from, tc.dir, tc.steps), tc.want)
-		}
-		eq(t, "empty", stepIndex(nil, -1, 1, 1), -1)
-	})
-	t.Run("parentIndex finds the enclosing container", func(t *testing.T) {
-		rows := flattenTree(treeSections(), flattenOptions{})
-		main := treeRowIndex(t, rows, "refs/remotes/origin/main")
-		parent := parentIndex(rows, main)
-		eq(t, "parent", treeAt(t, rows, parent).key, remoteKey("origin"))
-		eq(t, "section", treeAt(t, rows, parentIndex(rows, parent)).key, sectionKey("remote"))
-		eq(t, "root", parentIndex(rows, 0), -1)
-	})
-	t.Run("firstLeafIndex finds the first selectable leaf", func(t *testing.T) {
-		rows := treeFiltered("v1.")
-		eq(t, "first", treeAt(t, rows, firstLeafIndex(rows)).key, "refs/tags/v1.2.0")
 	})
 }
 

@@ -78,17 +78,6 @@ func initialEntries(commits []shared.Commit) []rebaseEntry {
 	return out
 }
 
-// actionForKey maps a keyboard shortcut to its action ("" for none).
-func actionForKey(key string) shared.RebaseAction {
-	k := strings.ToLower(key)
-	for _, a := range rebaseActionList {
-		if a.key == k {
-			return a.action
-		}
-	}
-	return ""
-}
-
 var leadingBlankLineRe = regexp.MustCompile(`^\s*\n`)
 
 // fullMessage joins subject and body (its blank lines around trimmed).

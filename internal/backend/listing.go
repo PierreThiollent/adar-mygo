@@ -1,12 +1,13 @@
 package backend
 
 import (
-	gitrun "github.com/PierreThiollent/adar-mygo/internal/git"
-	"github.com/PierreThiollent/adar-mygo/internal/shared"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+
+	gitrun "github.com/PierreThiollent/adar-mygo/internal/git"
+	"github.com/PierreThiollent/adar-mygo/internal/shared"
 )
 
 // ListFiles combines the index with untracked and ignored paths.

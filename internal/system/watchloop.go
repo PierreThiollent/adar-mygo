@@ -2,15 +2,16 @@ package system
 
 import (
 	"context"
-	gitrun "github.com/PierreThiollent/adar-mygo/internal/git"
-	"github.com/PierreThiollent/adar-mygo/internal/shared"
-	"github.com/egoist/mygo"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	gitrun "github.com/PierreThiollent/adar-mygo/internal/git"
+	"github.com/PierreThiollent/adar-mygo/internal/shared"
+	"github.com/egoist/mygo"
 )
 
 type watchChange struct {

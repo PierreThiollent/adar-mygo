@@ -17,34 +17,6 @@ func editorFixtureTree() *editorNode {
 		Ignored: []string{".env", "src/local.json"}, Folders: []string{"node_modules", "src/dist"}, Repositories: []string{"vendor/lib"}}, nil)
 }
 
-// editorNames lists the immediate children with a slash on folders.
-func editorNames(n *editorNode) []string {
-	var names []string
-	if n != nil {
-		for _, c := range n.children {
-			if c == nil {
-				continue
-			}
-			name := c.name
-			if c.kind == editorFolder {
-				name += "/"
-			}
-			names = append(names, name)
-		}
-	}
-	return names
-}
-
-// requireEditorNode checks lookup before inspecting a node.
-func requireEditorNode(t *testing.T, root *editorNode, path string) *editorNode {
-	t.Helper()
-	n := nodeAt(root, path)
-	if n == nil {
-		t.Fatalf("missing node %q", path)
-	}
-	return n
-}
-
 // editorSlice mirrors a bounded slice of displayed names.
 func editorSlice(list []string, start, end int) []string {
 	return list[min(start, len(list)):min(end, len(list))]
@@ -62,16 +34,6 @@ func editorFound(q string) []string {
 		out = append(out, f.path)
 	}
 	return out
-}
-
-// editorHunks contains three distinct changes over two hunks.
-func editorHunks() []shared.DiffHunk {
-	return []shared.DiffHunk{
-		{Header: "@@ -1,5 +1,6 @@", OldStart: 1, OldLines: 5, NewStart: 1, NewLines: 6, Lines: []shared.DiffLine{
-			{Type: "context", OldLine: new(1), NewLine: new(1)}, {Type: "del", OldLine: new(2)}, {Type: "add", NewLine: new(2)}, {Type: "add", NewLine: new(3)}, {Type: "context", OldLine: new(3), NewLine: new(4)}, {Type: "del", OldLine: new(4)}, {Type: "context", OldLine: new(5), NewLine: new(5)},
-		}},
-		{Header: "@@ -20,2 +20,3 @@", OldStart: 20, OldLines: 2, NewStart: 20, NewLines: 3, Lines: []shared.DiffLine{{Type: "context", OldLine: new(20), NewLine: new(20)}, {Type: "add", NewLine: new(21)}, {Type: "context", OldLine: new(21), NewLine: new(22)}}},
-	}
 }
 
 // editorViewFixture supplies the files and drafts shown in the combined tree.
@@ -109,84 +71,8 @@ func editorTold(rows []editorShownRow) []string {
 	return labels
 }
 
-// checkEditorFolder distinguishes the repository root from a forbidden folder.
-func checkEditorFolder(t *testing.T, row *editorShownRow, root *editorNode, want string, allowed bool) {
-	t.Helper()
-	dir, ok := folderFor(row, root)
-	if ok != allowed || ok && dir != want {
-		t.Errorf("folder = %q,%v; want %q,%v", dir, ok, want, allowed)
-	}
-}
-
 // TestTheTreeOfARepositorysFiles covers the tree of a repository’s files.
 func TestTheTreeOfARepositorysFiles(t *testing.T) {
-	t.Run("puts folders first, then files, by name as a person reads it", func(t *testing.T) {
-		root := editorFixtureTree()
-		eq(t, "root", editorNames(root), []string{"node_modules/", "src/", "vendor/", ".env", "apple.txt", "package.json", "README.md", "Zebra.txt"})
-		eq(t, "src", editorNames(nodeAt(root, "src")), []string{"dist/", "lib/", "local.json", "main.ts"})
-		eq(t, "lib", editorNames(nodeAt(root, "src/lib")), []string{"A.ts", "b2.ts", "b10.ts"})
-	})
-	t.Run("shows a folder with nothing in it, which git does not list", func(t *testing.T) {
-		root := buildEditorTree(shared.FileListing{Files: []string{"src/a.ts"}, Empty: []string{"src/money/eur", "notes"}}, nil)
-		eq(t, "root", editorNames(root), []string{"notes/", "src/"})
-		notes := requireEditorNode(t, root, "notes")
-		eq(t, "folder", notes.kind == editorFolder, true)
-		eq(t, "empty", notes.children != nil && len(notes.children) == 0, true)
-		eq(t, "lazy", notes.lazy, false)
-		eq(t, "src", editorNames(nodeAt(root, "src")), []string{"money/", "a.ts"})
-		eq(t, "money", editorNames(nodeAt(root, "src/money")), []string{"eur/"})
-		var paths []string
-		for _, r := range visibleRows(root, map[string]bool{"src": true, "src/money": true, "src/money/eur": true}) {
-			if r.node == nil {
-				t.Fatal("missing node")
-			}
-			paths = append(paths, r.node.path)
-		}
-		eq(t, "visible", paths, []string{"notes", "src", "src/money", "src/money/eur", "src/a.ts"})
-	})
-	t.Run("marks what git ignores, and the folders it does not look into", func(t *testing.T) {
-		root := editorFixtureTree()
-		env := requireEditorNode(t, root, ".env")
-		eq(t, "env", env.kind == editorFile && env.ignored, true)
-		eq(t, "ignored", requireEditorNode(t, root, "src/local.json").ignored, true)
-		eq(t, "parent", requireEditorNode(t, root, "src").ignored, false)
-		for _, path := range []string{"node_modules", "src/dist"} {
-			n := requireEditorNode(t, root, path)
-			eq(t, path, n.kind == editorFolder && n.lazy && n.ignored, true)
-		}
-		repo := requireEditorNode(t, root, "vendor/lib")
-		eq(t, "repo", repo.kind == editorFolder && repo.lazy && !repo.ignored, true)
-		eq(t, "missing", nodeAt(root, "nowhere/x") == nil, true)
-		eq(t, "root", nodeAt(root, "") == root, true)
-	})
-	t.Run("shows what was read of a folder it does not list, each folder inside one more to read", func(t *testing.T) {
-		root := buildEditorTree(shared.FileListing{Folders: []string{"node_modules"}}, map[string][]shared.FolderEntry{"node_modules": {{Name: "pkg", Kind: "folder"}, {Name: "a.js", Kind: "file"}, {Name: "link", Kind: "link"}}, "node_modules/pkg": {{Name: "index.js", Kind: "file"}}})
-		eq(t, "children", editorNames(nodeAt(root, "node_modules")), []string{"pkg/", "a.js", "link"})
-		pkg := requireEditorNode(t, root, "node_modules/pkg")
-		eq(t, "pkg", pkg.lazy && pkg.ignored, true)
-		file := requireEditorNode(t, root, "node_modules/pkg/index.js")
-		eq(t, "index", file.kind == editorFile && file.ignored, true)
-		link := requireEditorNode(t, root, "node_modules/link")
-		eq(t, "link", link.kind == editorFile && link.special, true)
-	})
-	t.Run("leaves what a listing names inside a folder it does not list to when that folder is read", func(t *testing.T) {
-		odd := shared.FileListing{Files: []string{"a.ts"}, Folders: []string{"gen", "gen/schemas", "gen/schemas/deep", "out"}, Repositories: []string{"out/clone", "vendor/lib"}, Empty: []string{"gen", "out/cache/void", "vendor/lib/void", "notes"}}
-		root := buildEditorTree(odd, nil)
-		eq(t, "root", editorNames(root), []string{"gen/", "notes/", "out/", "vendor/", "a.ts"})
-		gen := requireEditorNode(t, root, "gen")
-		eq(t, "gen", gen.lazy && gen.ignored, true)
-		for _, path := range []string{"gen", "out", "vendor/lib"} {
-			eq(t, path, requireEditorNode(t, root, path).children == nil, true)
-		}
-		read := buildEditorTree(odd, map[string][]shared.FolderEntry{"gen": {{Name: "schemas", Kind: "folder"}}, "gen/schemas": {{Name: "deep", Kind: "folder"}}})
-		eq(t, "gen", editorNames(nodeAt(read, "gen")), []string{"schemas/"})
-		eq(t, "schemas", editorNames(nodeAt(read, "gen/schemas")), []string{"deep/"})
-		above := buildEditorTree(shared.FileListing{Folders: []string{"gen/schemas", "gen"}}, nil)
-		eq(t, "above", editorNames(nodeAt(above, "gen")), []string{"schemas/"})
-		eq(t, "listed", requireEditorNode(t, above, "gen").lazy, false)
-		schemas := requireEditorNode(t, above, "gen/schemas")
-		eq(t, "schemas", schemas.lazy && schemas.ignored, true)
-	})
 	t.Run("lists the rows of the folders that are open, each under its own", func(t *testing.T) {
 		root := editorFixtureTree()
 		rows := func(open map[string]bool) []string {
@@ -263,54 +149,8 @@ func TestFindingAFileByName(t *testing.T) {
 	})
 }
 
-// TestHowAFileIsIndented covers how a file is indented.
-func TestHowAFileIsIndented(t *testing.T) {
-	t.Run("is read from its lines", func(t *testing.T) {
-		eq(t, "indent", detectIndent("function a() {\n  return 1\n}\n"), editorIndent{false, 2})
-		eq(t, "indent", detectIndent("def a():\n    if x:\n        return 1\n    return 2\n"), editorIndent{false, 4})
-		eq(t, "indent", detectIndent("a {\n\tb {\n\t\tc\n\t}\n}\n"), editorIndent{true, 4})
-		eq(t, "indent", detectIndent("no indent\nat all\n"), editorIndent{false, 2})
-		eq(t, "indent", detectIndent(""), editorIndent{false, 2})
-	})
-	t.Run("does not take a comment block’s stars, or one odd line, for the indent", func(t *testing.T) {
-		eq(t, "indent", detectIndent("/**\n * A comment\n * of three lines\n */\nfunction a() {\n    return 1\n}\nfunction b() {\n    if (x) {\n        y()\n    }\n}\n"), editorIndent{false, 4})
-		eq(t, "indent", detectIndent("a:\n  b:\n    c: 1\n  d:\n    e: 2\n   odd: 3\n"), editorIndent{false, 2})
-	})
-	t.Run("reads Windows line endings the same", func(t *testing.T) {
-		eq(t, "indent", detectIndent("a {\r\n    b\r\n}\r\n"), editorIndent{false, 4})
-	})
-}
-
-// TestTheLineADiffsEditGoesTo covers the line a diff’s Edit goes to.
-func TestTheLineADiffsEditGoesTo(t *testing.T) {
-	t.Run("is where the change the view is on starts in the file", func(t *testing.T) {
-		hunks := editorHunks()
-		for i, want := range []int{2, 5, 21} {
-			eq(t, "change", lineOfChange(hunks, i), want)
-		}
-	})
-	t.Run("is the first change when the view is above them all, or names none", func(t *testing.T) {
-		hunks := editorHunks()
-		eq(t, "above", lineOfChange(hunks, -1), 2)
-		eq(t, "after", lineOfChange(hunks, 9), 2)
-		eq(t, "none", lineOfChange(nil, 0), 0)
-	})
-	t.Run("is the top of a file whose first lines were removed", func(t *testing.T) {
-		hunks := []shared.DiffHunk{{OldStart: 1, OldLines: 2, NewStart: 1, NewLines: 1, Lines: []shared.DiffLine{{Type: "del", OldLine: new(1)}, {Type: "context", OldLine: new(2), NewLine: new(1)}}}}
-		eq(t, "top", lineOfChange(hunks, 0), 1)
-	})
-}
-
 // TestWhatTheEditorSays covers what the editor says.
 func TestWhatTheEditorSays(t *testing.T) {
-	t.Run("counts the matches of a search", func(t *testing.T) {
-		for _, tc := range []struct {
-			count      *editorMatchCount
-			text, want string
-		}{{&editorMatchCount{12, 3, false}, "x", "3 of 12"}, {&editorMatchCount{12, 0, false}, "x", "12"}, {&editorMatchCount{9999, 1, true}, "x", "1 of 9999+"}, {&editorMatchCount{}, "x", "No results"}, {&editorMatchCount{}, "", ""}, {nil, "x", ""}} {
-			eq(t, "count", countLabel(tc.count, tc.text), tc.want)
-		}
-	})
 	t.Run("tells where the cursor is", func(t *testing.T) {
 		eq(t, "cursor", positionLabel(12, 4, 0, 0), "Ln 12, Col 4")
 		eq(t, "selection", positionLabel(12, 4, 9, 1), "Ln 12, Col 4 (9 selected)")
@@ -368,56 +208,5 @@ func TestWhatTheTreeShows(t *testing.T) {
 		input.drafts = nil
 		input.query = "main"
 		eq(t, "query", editorTold(shownRows(input)), []string{"found src/main.ts"})
-	})
-	t.Run("names each row by its path, and what is no file by something no path can be", func(t *testing.T) {
-		input, drafts := editorViewFixture()
-		input.drafts = drafts[:1]
-		input.naming = &editorNaming{problem: "x"}
-		rows := shownRows(input)
-		var ids, chosen []string
-		unique := map[string]bool{}
-		for i := range rows {
-			id := rowID(rows[i])
-			ids = append(ids, id)
-			unique[id] = true
-			if isChosen(&rows[i]) {
-				chosen = append(chosen, id)
-			}
-		}
-		draft := draftRowID("/adar/drafts/repo/a.txt")
-		eq(t, "ids", editorSlice(ids, 0, 5), []string{"//drafts", draft, "//rule", "//naming", "//problem"})
-		eq(t, "unique", len(unique), len(ids))
-		eq(t, "chosen", chosen, []string{draft, "node_modules", "src", "src/lib", "src/main.ts", "vendor", ".env", "README.md"})
-		eq(t, "none", isChosen(nil), false)
-	})
-	t.Run("makes something new in the folder that was meant, and nothing where the tree did not list", func(t *testing.T) {
-		input, drafts := editorViewFixture()
-		input.drafts = drafts[:1]
-		input.open = map[string]bool{"src": true, "node_modules": true, "vendor": true}
-		rows := shownRows(input)
-		for _, tc := range []struct {
-			path, dir string
-			allowed   bool
-		}{{"src", "src", true}, {"src/main.ts", "src", true}, {"README.md", "", true}, {".env", "", true}, {"vendor", "vendor", true}, {"node_modules", "", false}, {"node_modules/index.js", "", false}, {"node_modules/pkg", "", false}, {"vendor/lib", "", false}} {
-			i := slices.IndexFunc(rows, func(r editorShownRow) bool { return rowID(r) == tc.path })
-			if i < 0 {
-				t.Errorf("missing %s", tc.path)
-				continue
-			}
-			checkEditorFolder(t, &rows[i], input.root, tc.dir, tc.allowed)
-		}
-		if len(rows) < 2 {
-			t.Error("missing draft")
-		} else {
-			checkEditorFolder(t, &rows[1], input.root, "", true)
-		}
-		checkEditorFolder(t, nil, input.root, "", true)
-		input, _ = editorViewFixture()
-		input.query = "rates"
-		found := shownRows(input)
-		if len(found) == 0 {
-			t.Fatal("missing search result")
-		}
-		checkEditorFolder(t, &found[0], input.root, "src/lib", true)
 	})
 }

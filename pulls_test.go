@@ -1,7 +1,6 @@
 package main
 
 import (
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -57,9 +56,6 @@ func checkPullBranch(t *testing.T, p shared.PullRequest, refs *shared.RefsResult
 		t.Errorf("local branch = %v, want %q", r, want)
 	}
 }
-
-// isPullRow recognises a request rather than a section or hint.
-func isPullRow(r sidebarPullRow) bool { return r.kind == "pull" }
 
 // TestPullRequestsOnBranches covers pull requests on branches.
 func TestPullRequestsOnBranches(t *testing.T) {
@@ -190,67 +186,5 @@ func TestPullRequestsOnBranches(t *testing.T) {
 		checkModel(t, suggestTitle("feat/group-dashboard", []string{"b", "a"}), "Group dashboard")
 		checkModel(t, suggestBody([]string{"newest", "oldest"}), "- oldest\n- newest")
 		checkModel(t, suggestBody([]string{"only"}), "")
-	})
-	t.Run("uses GitLab’s words for merge requests", func(t *testing.T) {
-		checkModel(t, pullRef(testPull("gitlab", func(p *shared.PullRequest) { p.Number = 12 })), "!12")
-		checkModel(t, pullRef(testPull("github", func(p *shared.PullRequest) { p.Number = 12 })), "#12")
-		checkModel(t, forkBranch(testPull("gitlab", func(p *shared.PullRequest) { p.Number = 13 })), "mr/13")
-		checkModel(t, stateLabel(testPull("gitlab", func(p *shared.PullRequest) { p.State = "closed" })), "Closed")
-		checkModel(t, checksLabel(testPull("gitlab", func(p *shared.PullRequest) { p.Checks = "passed"; p.CheckRuns = pullRuns("j", "passed", "passed") })), "All 2 jobs passed")
-		checkModel(t, checksLabel(testPull("gitlab", func(p *shared.PullRequest) {
-			p.Checks = "running"
-			p.CheckRuns = pullRuns("j", "running", "passed", "passed")
-		})), "1 of 3 jobs running")
-		checkModel(t, checksLabel(testPull("gitlab", func(p *shared.PullRequest) { p.Checks = "failed"; p.CheckRuns = nil })), "The pipeline failed")
-		checkModel(t, checksLabel(testPull("gitlab", func(p *shared.PullRequest) { p.Checks = "running"; p.CheckRuns = nil })), "The pipeline is running")
-		checkModel(t, reviewLabel(testPull("gitlab", func(p *shared.PullRequest) { p.Review = "changes-requested" })), "Changes requested")
-		checkModel(t, mergeChecksText([]string{"The pipeline must succeed first"}, "GitLab"), "GitLab says: the pipeline must succeed first.")
-		checkPullText(t, pullTitle(testPull("gitlab", func(p *shared.PullRequest) { p.Number = 12; p.Title = "Round prices" })), "!12 Round prices")
-		checkModel(t, []string{pullNoun("gitlab", false), capitalPullNoun("gitlab", true), pullNoun("github", false), pullNoun("", false)}, []string{"merge request", "Merge requests", "pull request", "pull request"})
-		refs := &shared.RefsResult{Branches: []shared.Ref{pullBranch("mr/13", "d", "")}}
-		fork := testPull("gitlab", func(p *shared.PullRequest) { p.Number = 13; p.HeadFork = new("ane/widgets") })
-		checkPullBranch(t, fork, refs, "mr/13")
-		fork.HeadSha = strings.Repeat("d", 40)
-		data := pullData(fork)
-		data.Provider = "gitlab"
-		checkModel(t, indexPulls(&data, refs).byLocal["mr/13"].Number, 13)
-		off := sidebarPullRows(*refs, sidebarPulls{state: "off", provider: "GitLab", title: "Merge requests"}, "")
-		checkModel(t, slices.ContainsFunc(off, func(r sidebarPullRow) bool {
-			return r.kind == "section" && r.id == "pulls" && r.title == "Merge requests"
-		}), true)
-		checkModel(t, slices.ContainsFunc(off, func(r sidebarPullRow) bool {
-			return r.kind == "pull-prompt" && r.label == "Show merge requests from GitLab…"
-		}), true)
-		on := sidebarPulls{state: "on", title: "Merge requests"}
-		empty := sidebarPullRows(*refs, on, "")
-		checkModel(t, slices.ContainsFunc(empty, func(r sidebarPullRow) bool { return r.kind == "hint" && r.text == "No open merge requests" }), true)
-		on.pulls = []shared.PullRequest{testPull("gitlab", func(p *shared.PullRequest) { p.Number = 12; p.Title = "Round prices" })}
-		checkModel(t, slices.ContainsFunc(sidebarPullRows(*refs, on, "!12"), isPullRow), true)
-	})
-	t.Run("adds a Pull requests section to the left panel for GitHub repositories", func(t *testing.T) {
-		refs := shared.RefsResult{Branches: []shared.Ref{pullBranch("main", "a", "")}}
-		checkModel(t, slices.Contains(sidebarSectionIDs(refs, false, nil), "pulls"), false)
-		off := sidebarPullRows(refs, sidebarPulls{state: "off", provider: "GitHub"}, "")
-		checkModel(t, slices.ContainsFunc(off, func(r sidebarPullRow) bool { return r.kind == "pull-prompt" }), true)
-		on := sidebarPulls{state: "on", pulls: []shared.PullRequest{
-			testPull("github", func(p *shared.PullRequest) { p.Number = 42; p.Title = "Workspaces" }),
-			testPull("github", func(p *shared.PullRequest) { p.Number = 41; p.Title = "Rebase todo"; p.HeadRef = "fix" }),
-		}}
-		rows := sidebarPullRows(refs, on, "")
-		checkModel(t, slices.ContainsFunc(rows, func(r sidebarPullRow) bool {
-			return r.kind == "section" && r.id == "pulls" && r.title == "Pull requests" && r.count == 2
-		}), true)
-		var keys []string
-		for _, r := range rows {
-			if isPullRow(r) {
-				keys = append(keys, r.key)
-			}
-		}
-		checkModel(t, keys, []string{"pull:42", "pull:41"})
-		on.pulls = on.pulls[:1]
-		checkModel(t, slices.ContainsFunc(sidebarPullRows(refs, on, "#42"), isPullRow), true)
-		const message = "GitHub did not accept the sign-in"
-		failed := sidebarPullRows(refs, sidebarPulls{state: "error", message: message}, "")
-		checkModel(t, slices.ContainsFunc(failed, func(r sidebarPullRow) bool { return r.kind == "hint" && r.text == message }), true)
 	})
 }

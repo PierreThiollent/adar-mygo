@@ -331,7 +331,7 @@ func (h *harness) appSettings(t *testing.T) shared.AppSettings {
 
 func ok(json any) route    { return func(any) reply { return reply{json: json} } }
 func answer(r reply) route { return func(any) reply { return r } }
-func sp(s string) *string  { return &s }
+
 func obj(kv ...any) map[string]any {
 	m := map[string]any{}
 	for i := 0; i+1 < len(kv); i += 2 {

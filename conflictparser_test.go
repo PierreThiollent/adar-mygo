@@ -264,18 +264,6 @@ func TestPaneRows(t *testing.T) {
 		r := a[1]
 		eq(t, "chunk", r.kind == "chunk" && r.chunk == 0 && r.text == "o1" && r.first && !r.last, true)
 	})
-	t.Run("computes chunk start rows", func(t *testing.T) {
-		eq(t, "starts", chunkRowStarts(parseConflicts(paneConflict)), []int{1, 5})
-	})
-	t.Run("reconstructs side texts", func(t *testing.T) {
-		segs := parseConflicts(paneConflict)
-		eq(t, "ours", sideText(segs, "ours", "\n"), "c1\no1\no2\no3\nc2\n")
-		eq(t, "theirs", sideText(segs, "theirs", "\n"), "c1\nt1\nc2\nt2\n")
-	})
-	t.Run("measures the longest line with tabs as 4 columns", func(t *testing.T) {
-		eq(t, "maxLineColumns", maxLineColumns(parseConflicts("ab\n\tx\n")), 5)
-		eq(t, "maxLineColumns", maxLineColumns(parseConflicts("<<<<<<< a\nlonger line\n=======\nb\n>>>>>>> b\n")), 11)
-	})
 }
 
 // TestConflictKinds covers conflict kinds.

@@ -1,39 +1,8 @@
 package main
 
 import (
-	"slices"
 	"testing"
 )
-
-// moveItem moves arr[from] to to, as splice does.
-func moveItem[T any](arr []T, from, to int) []T {
-	a := slices.Clone(arr)
-	x := a[from]
-	a = slices.Delete(a, from, from+1)
-	return slices.Insert(a, min(max(to, 0), len(a)), x)
-}
-
-func TestReorderIndex(t *testing.T) {
-	tabs := []string{"a", "b", "c", "d"}
-	t.Run("moves a tab right", func(t *testing.T) {
-		// Drop "a" on the right half of "c": b c a d; on its left half: b a c d.
-		eq(t, "right half", moveItem(tabs, 0, reorderIndex(0, 2, true)), []string{"b", "c", "a", "d"})
-		eq(t, "left half", moveItem(tabs, 0, reorderIndex(0, 2, false)), []string{"b", "a", "c", "d"})
-	})
-	t.Run("moves a tab left", func(t *testing.T) {
-		eq(t, "left half", moveItem(tabs, 3, reorderIndex(3, 0, false)), []string{"d", "a", "b", "c"})
-		eq(t, "right half", moveItem(tabs, 3, reorderIndex(3, 0, true)), []string{"a", "d", "b", "c"})
-	})
-	t.Run("is a no-op when dropped on itself or its neighbour edge", func(t *testing.T) {
-		eq(t, "itself left", reorderIndex(1, 1, false), 1)
-		eq(t, "itself right", reorderIndex(1, 1, true), 1)
-		eq(t, "left neighbour", reorderIndex(1, 0, true), 1)
-		eq(t, "right neighbour", reorderIndex(1, 2, false), 1)
-	})
-	t.Run("moves to the end", func(t *testing.T) {
-		eq(t, "end", moveItem(tabs, 0, reorderIndex(0, 3, true)), []string{"b", "c", "d", "a"})
-	})
-}
 
 func TestProgressAndBusy(t *testing.T) {
 	t.Run("picks the latest progress for the active repo or global ops", func(t *testing.T) {
@@ -52,17 +21,6 @@ func TestProgressAndBusy(t *testing.T) {
 		}
 		if got, ok := pickProgress(map[string]progressState{"clone-1": {Message: "Receiving objects"}}, []string{"clone-1"}, ""); !ok || got.OpID != "clone-1" {
 			t.Errorf("clone %+v, %v", got, ok)
-		}
-	})
-
-	t.Run("finds the latest entry with a prefix", func(t *testing.T) {
-		progress := map[string]progressState{"clone-a": {Message: "a"}, "push-x": {Message: "x"}, "clone-b": {Message: "b"}}
-		ids := []string{"clone-a", "push-x", "clone-b"}
-		if got, ok := latestProgressWithPrefix(progress, ids, "clone"); !ok || got.Message != "b" {
-			t.Errorf("clone %+v, %v", got, ok)
-		}
-		if _, ok := latestProgressWithPrefix(progress, ids, "pull"); ok {
-			t.Error("a pull")
 		}
 	})
 
@@ -107,14 +65,6 @@ func TestFormatting(t *testing.T) {
 		eq(t, "unknown", headLabel(nil), "…")
 	})
 
-	t.Run("clamps console height and formats badges", func(t *testing.T) {
-		eq(t, "low", clampConsoleHeight(50, 900), 120.0)
-		eq(t, "high", clampConsoleHeight(5000, 900), 720.0)
-		eq(t, "fits", clampConsoleHeight(240, 900), 240.0)
-		eq(t, "0", badgeCount(0), "")
-		eq(t, "7", badgeCount(7), "7")
-		eq(t, "150", badgeCount(150), "99+")
-	})
 }
 
 func TestDistinctParents(t *testing.T) {

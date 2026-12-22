@@ -682,17 +682,6 @@ func SummarizeChecks(list []PullCheck, overall string) (ChecksState, []PullCheck
 	return state, runs[:min(len(runs), MaxChecks)]
 }
 
-// ChecksOf reads GitHub's statusCheckRollup (raw JSON, null for none).
-func ChecksOf(rollup json.RawMessage) (ChecksState, []PullCheck) {
-	return githubChecks(obj(rollup))
-}
-
-// PullFromNode maps a pull request node of GitHub's GraphQL answer (raw JSON); ok is false for what cannot be
-// trusted (a URL that is not GitHub's, an unsafe branch name, no number).
-func PullFromNode(node json.RawMessage, viewer string) (PullRequest, bool) {
-	return githubPull(obj(node), viewer)
-}
-
 // PullsAt is the repository a pull request list query was made for.
 type PullsAt struct {
 	Owner  string

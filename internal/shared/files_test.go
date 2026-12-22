@@ -31,22 +31,6 @@ func TestFilesAdarEdits(t *testing.T) {
 		}
 	})
 
-	t.Run("finds the line endings an editor would not keep", func(t *testing.T) {
-		for in, want := range map[string]bool{"a\r\nb\r\n": false, "a\nb": false, "a\rb": true, "a\r\nb\r": true} {
-			if got := HasLoneCarriageReturn(in); got != want {
-				t.Errorf("HasLoneCarriageReturn(%q) = %v, want %v", in, got, want)
-			}
-		}
-	})
-
-	t.Run("names a file by the end of its path", func(t *testing.T) {
-		for in, want := range map[string]string{"/a/b/c.ts": "c.ts", `C:\a\b.txt`: "b.txt", ".env": ".env", "/a/b/": "b"} {
-			if got := BaseName(in); got != want {
-				t.Errorf("BaseName(%q) = %q, want %q", in, got, want)
-			}
-		}
-	})
-
 	t.Run("splits a path from the line and column a program writes after it", func(t *testing.T) {
 		at := func(p string, line, column int) PathPosition {
 			return PathPosition{Path: p, FilePosition: FilePosition{Line: line, Column: column}}

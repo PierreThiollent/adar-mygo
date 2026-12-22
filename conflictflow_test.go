@@ -1,11 +1,12 @@
 package main
 
 import (
-	"github.com/PierreThiollent/adar-mygo/internal/shared"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/PierreThiollent/adar-mygo/internal/shared"
 )
 
 func conflictFixture(t *testing.T, n int, cherry bool) (*app, string) {

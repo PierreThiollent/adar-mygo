@@ -58,11 +58,6 @@ func (o object) num(k string) int {
 	return int(n)
 }
 
-func (o object) flag(k string) bool {
-	b, _ := o[k].(bool)
-	return b
-}
-
 func (a *apiClient) get(path string) (json.RawMessage, error) { return a.json("GET", path, nil) }
 
 func (a *apiClient) read(path string) (object, error) {

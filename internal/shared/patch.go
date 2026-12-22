@@ -44,20 +44,6 @@ type PatchApplyOptions struct {
 	Reverse bool `json:"reverse,omitempty"`
 }
 
-// HunkLineNumber is the old and new line number of one line of a hunk (the TS inline { old; new }); nil on the side
-// the line is not on.
-type HunkLineNumber struct {
-	Old *int `json:"old"`
-	New *int `json:"new"`
-}
-
-// RemappedSelection is a selection re-expressed on a fresh diff (the TS inline result of remapSelection); Complete
-// is false when some selected change no longer exists there.
-type RemappedSelection struct {
-	Selection []HunkSelection `json:"selection"`
-	Complete  bool            `json:"complete"`
-}
-
 // patchOutLine is one line of a partial patch being built (the TS private OutLine).
 type patchOutLine struct {
 	typ       DiffLineType
@@ -110,70 +96,6 @@ func SupportsPartialPatch(diff FileDiff, mode PatchMode) bool {
 // IsChange reports whether a diff line is an addition or a deletion.
 func IsChange(line DiffLine) bool { return line.Type == DiffLineAdd || line.Type == DiffLineDel }
 
-// HunkLineNumbers returns each line's number on the old and the new side (nil where it has none), from the header.
-func HunkLineNumbers(hunk DiffHunk) []HunkLineNumber {
-	o, n := hunk.OldStart, hunk.NewStart
-	if hunk.OldLines == 0 {
-		o++
-	}
-	if hunk.NewLines == 0 {
-		n++
-	}
-	out := make([]HunkLineNumber, len(hunk.Lines))
-	for i, l := range hunk.Lines {
-		switch l.Type {
-		case DiffLineAdd:
-			out[i] = HunkLineNumber{New: new(n)}
-			n++
-		case DiffLineDel:
-			out[i] = HunkLineNumber{Old: new(o)}
-			o++
-		default:
-			out[i] = HunkLineNumber{Old: new(o), New: new(n)}
-			o++
-			n++
-		}
-	}
-	return out
-}
-
-// ChangeKey names a changed line by its type, number and content, to find it again in another diff of the file.
-func ChangeKey(typ DiffLineType, lineNo *int, content string) string {
-	side := "d"
-	if typ == DiffLineAdd {
-		side = "a"
-	}
-	n := 0
-	if lineNo != nil {
-		n = *lineNo
-	}
-	return fmt.Sprintf("%s:%d:%s", side, n, content)
-}
-
-// lineKey is the change key of a hunk's line i.
-func lineKey(l DiffLine, num HunkLineNumber) string {
-	if l.Type == DiffLineAdd {
-		return ChangeKey(l.Type, num.New, l.Content)
-	}
-	return ChangeKey(l.Type, num.Old, l.Content)
-}
-
-// SelectedChangeKeys returns the keys of the changed lines a selection holds.
-func SelectedChangeKeys(diff FileDiff, selection []HunkSelection) map[string]bool {
-	keys := map[string]bool{}
-	chosen := normaliseSelection(diff, selection)
-	for hunkIndex, sel := range chosen {
-		hunk := diff.Hunks[hunkIndex]
-		nums := HunkLineNumbers(hunk)
-		for i, l := range hunk.Lines {
-			if IsChange(l) && (sel == nil || sel[i]) {
-				keys[lineKey(l, nums[i])] = true
-			}
-		}
-	}
-	return keys
-}
-
 // normaliseSelection merges the selection's entries by hunk; a nil set is the whole hunk. Hunks out of range
 // are left out.
 func normaliseSelection(diff FileDiff, selection []HunkSelection) map[int]map[int]bool {
@@ -197,32 +119,6 @@ func normaliseSelection(diff FileDiff, selection []HunkSelection) map[int]map[in
 		}
 		out[s.HunkIndex] = prev
 	}
-	return out
-}
-
-// RemapSelection maps a selection made on one diff of a file (say with full context) onto another (the -U3 diff
-// a patch is built from); Complete is false when a selected line is not in the other.
-func RemapSelection(from FileDiff, selection []HunkSelection, to FileDiff) RemappedSelection {
-	wanted := SelectedChangeKeys(from, selection)
-	found := map[string]bool{}
-	out := RemappedSelection{Selection: []HunkSelection{}}
-	for hunkIndex, hunk := range to.Hunks {
-		nums := HunkLineNumbers(hunk)
-		var lines []int
-		for i, l := range hunk.Lines {
-			if !IsChange(l) {
-				continue
-			}
-			if key := lineKey(l, nums[i]); wanted[key] {
-				lines = append(lines, i)
-				found[key] = true
-			}
-		}
-		if len(lines) > 0 {
-			out.Selection = append(out.Selection, HunkSelection{HunkIndex: hunkIndex, LineIndexes: lines})
-		}
-	}
-	out.Complete = len(found) == len(wanted)
 	return out
 }
 

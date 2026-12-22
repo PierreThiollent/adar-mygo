@@ -120,22 +120,6 @@ func buildDetailsTree(files []shared.FileChange, compact bool) detailsNode {
 	return finish(root)
 }
 
-// allDirPaths lists directory paths in tree order.
-func allDirPaths(root detailsNode) []string {
-	var out []string
-	var walk func(n detailsNode)
-	walk = func(n detailsNode) {
-		for _, c := range n.children {
-			if c.file == nil {
-				out = append(out, c.path)
-				walk(c)
-			}
-		}
-	}
-	walk(root)
-	return out
-}
-
 // flattenDetailsTree walks visible rows depth first.
 func flattenDetailsTree(root detailsNode, collapsed map[string]bool) []detailsRow {
 	var rows []detailsRow
@@ -166,20 +150,6 @@ func buildRows(files []shared.FileChange, mode detailsViewMode, collapsed map[st
 		rows = append(rows, detailsRow{kind: detailsFile, key: "f:" + f.Path, path: f.Path, name: fileBaseName(f.Path), file: f})
 	}
 	return rows
-}
-
-// displayOrder orders files as displayed.
-func displayOrder(files []shared.FileChange, mode detailsViewMode) []shared.FileChange {
-	if mode != detailsTree {
-		return sortByPath(files)
-	}
-	var out []shared.FileChange
-	for _, r := range flattenDetailsTree(buildDetailsTree(files, true), nil) {
-		if r.kind == detailsFile {
-			out = append(out, r.file)
-		}
-	}
-	return out
 }
 
 // filesUnder selects files under an exact folder prefix.

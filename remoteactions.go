@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/PierreThiollent/adar-mygo/internal/incoming"
 	"github.com/PierreThiollent/adar-mygo/internal/shared"
 )
 
@@ -244,19 +245,22 @@ func (a *app) fetchThen(repo string, opts shared.FetchOptions, then func(error))
 		return
 	}
 	a.fetching[repo] = true
-	a.news.Apply(a.settings.Peek())
+	var came []incoming.Commits
 	var err error
 	label := "Fetching…"
 	if opts.Remote != "" {
 		label = "Fetching " + opts.Remote + "…"
 	}
 	a.runBusy("fetch", repo, label, func() {
-		// Refs that cannot be read before the fetch only cost its notification.
-		known := a.news.BeforeFetch(repo) == nil
-		if err = a.b.Fetch(repo, opts); err == nil && known {
-			_ = a.news.AfterFetch(repo)
+		before, unknown := a.b.Refs(repo)
+		if err = a.b.Fetch(repo, opts); err != nil || unknown != nil {
+			return
+		}
+		if after, err := a.b.Refs(repo); err == nil {
+			came = incoming.Between(before, after)
 		}
 	}, func() {
+		a.tellIncoming(repo, came)
 		a.fetching[repo] = false
 		if err == nil {
 			a.markFetched(repo)
@@ -264,6 +268,19 @@ func (a *app) fetchThen(repo string, opts shared.FetchOptions, then func(error))
 		then(err)
 		a.loadRefs(repo)
 	})
+}
+
+// tellIncoming notifies the commits a fetch brought to a repository's branches.
+func (a *app) tellIncoming(repo string, came []incoming.Commits) {
+	st := a.settings.Peek()
+	if len(came) == 0 || !st.NotifyNewCommits || a.notifyCommits == nil {
+		return
+	}
+	title := folderName(repo)
+	if g := settingsGroupOf(st.TabGroups, repo); g != nil && g.Name != "" {
+		title += " · " + g.Name
+	}
+	a.notifyCommits(title, incoming.Text(came), repo)
 }
 
 // markFetched remembers when a repository was fetched last, for the status bar.

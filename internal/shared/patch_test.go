@@ -359,36 +359,3 @@ func TestBuildPartialPatchStrings(t *testing.T) {
 		}
 	})
 }
-
-func TestHunkLineNumbersAndRemapSelection(t *testing.T) {
-	n := func(v int) *int { return &v }
-
-	t.Run("derives line numbers from the header", func(t *testing.T) {
-		got := HunkLineNumbers(patchHunk("@@ -4,3 +4,3 @@", " a", "-b", "+B", " c"))
-		want := []HunkLineNumber{{Old: n(4), New: n(4)}, {Old: n(5)}, {New: n(5)}, {Old: n(6), New: n(6)}}
-		if !reflect.DeepEqual(got, want) {
-			t.Errorf("got %v, want %v", got, want)
-		}
-		if got := HunkLineNumbers(patchHunk("@@ -0,0 +1,1 @@", "+x")); !reflect.DeepEqual(got, []HunkLineNumber{{New: n(1)}}) {
-			t.Errorf("an insertion: %v", got)
-		}
-	})
-
-	t.Run("maps a selection between diffs with different context", func(t *testing.T) {
-		narrow := patchFile("f", patchHunk("@@ -5,1 +5,1 @@", "-e", "+E"), patchHunk("@@ -9,0 +10,1 @@", "+new"))
-		wide := patchFile("f", patchHunk("@@ -2,11 +2,12 @@", " b", " c", " d", "-e", "+E", " f", " g", " h", " i", "+new", " j", " k", " l"))
-		got := RemapSelection(narrow, patchSels(patchSel(0, 1), patchWhole(1)), wide)
-		if want := (RemappedSelection{Selection: patchSels(patchSel(0, 4, 9)), Complete: true}); !reflect.DeepEqual(got, want) {
-			t.Errorf("got %+v, want %+v", got, want)
-		}
-	})
-
-	t.Run("reports an incomplete mapping when a selected line changed", func(t *testing.T) {
-		a := patchFile("f", patchHunk("@@ -1,1 +1,1 @@", "-x", "+y"))
-		b := patchFile("f", patchHunk("@@ -1,1 +1,1 @@", "-x", "+z"))
-		got := RemapSelection(a, patchSels(patchWhole(0)), b)
-		if want := (RemappedSelection{Selection: patchSels(patchSel(0, 0))}); !reflect.DeepEqual(got, want) {
-			t.Errorf("got %+v, want %+v", got, want)
-		}
-	})
-}

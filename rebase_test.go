@@ -85,11 +85,6 @@ func TestRebaseBasics(t *testing.T) {
 		eq(t, "order", shas, rebaseSHAs())
 		eq(t, "modified", isModified(entries, commits), false)
 	})
-	t.Run("maps shortcut keys", func(t *testing.T) {
-		for k, want := range map[string]shared.RebaseAction{"p": "pick", "R": "reword", "e": "edit", "s": "squash", "f": "fixup", "d": "drop", "x": ""} {
-			eq(t, k, actionForKey(k), want)
-		}
-	})
 	t.Run("builds full messages", func(t *testing.T) {
 		for body, want := range map[string]string{"": "s", "b\n\n": "s\n\nb", "\nb": "s\n\nb"} {
 			eq(t, "message", fullMessage(shared.Commit{Subject: "s", Body: body}), want)

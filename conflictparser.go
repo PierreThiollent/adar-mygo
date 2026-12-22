@@ -375,67 +375,6 @@ func buildPaneRows(segments []conflictSegment, side conflictSide) []conflictPane
 	return rows
 }
 
-// chunkRowStarts locates the first pane row of each chunk.
-func chunkRowStarts(segments []conflictSegment) []int {
-	var starts []int
-	row := 0
-	for _, seg := range segments {
-		if seg.kind == segmentCommon {
-			row += len(seg.lines)
-			continue
-		}
-		for len(starts) <= seg.index {
-			starts = append(starts, 0)
-		}
-		starts[seg.index] = row
-		row += max(len(seg.ours), len(seg.theirs), 1)
-	}
-	return starts
-}
-
-// sideText reconstructs one version of the file.
-func sideText(segments []conflictSegment, side conflictSide, eol string) string {
-	if eol == "" {
-		eol = "\n"
-	}
-	var pieces [][]string
-	for _, seg := range segments {
-		if seg.kind == segmentCommon {
-			pieces = append(pieces, seg.lines)
-		} else {
-			pieces = append(pieces, seg.sideLines(side))
-		}
-	}
-	return joinPieces(pieces, eol)
-}
-
-// maxLineColumns measures the widest line of either side, a tab counting 4 columns.
-func maxLineColumns(segments []conflictSegment) int {
-	widest := 0
-	measure := func(lines []string) {
-		for _, l := range lines {
-			cols := 0
-			for _, r := range stripEOL(l) {
-				if r == '\t' {
-					cols += 4
-				} else {
-					cols++
-				}
-			}
-			widest = max(widest, cols)
-		}
-	}
-	for _, seg := range segments {
-		if seg.kind == segmentCommon {
-			measure(seg.lines)
-		} else {
-			measure(seg.ours)
-			measure(seg.theirs)
-		}
-	}
-	return widest
-}
-
 // needsChooser checks whether resolution requires a whole-file choice.
 func needsChooser(kind shared.ConflictKind, binary bool) bool {
 	return binary || kind != shared.ConflictBothModified && kind != shared.ConflictBothAdded

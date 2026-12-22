@@ -56,10 +56,6 @@ func (h *repoHistory) pushHistory(entry historyEntry) {
 	h.redoStack = nil
 }
 
-// canUndo and canRedo report whether there is something to undo or redo.
-func (h *repoHistory) canUndo() bool { h.mu.Lock(); defer h.mu.Unlock(); return len(h.undoStack) > 0 }
-func (h *repoHistory) canRedo() bool { h.mu.Lock(); defer h.mu.Unlock(); return len(h.redoStack) > 0 }
-
 // step runs the last entry of one stack, from the HEAD it expects, and moves it to the other stack; ok is false
 // when there is nothing to do or another undo or redo still runs.
 func (h *repoHistory) step(redo bool) (bool, error) {

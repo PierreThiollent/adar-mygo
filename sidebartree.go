@@ -494,26 +494,6 @@ func collectContainerKeys(sections []sidebarNode, only sectionID) []sidebarNode 
 	return out
 }
 
-// headFolders finds the ancestors of the checked-out branch.
-func headFolders(sections []sidebarNode) []sidebarNode {
-	var out []sidebarNode
-	var walk func(nodes []sidebarNode)
-	walk = func(nodes []sidebarNode) {
-		for _, n := range nodes {
-			if n.kind == sidebarKindFolder && n.containsHead {
-				out = append(out, n)
-				walk(n.children)
-			}
-		}
-	}
-	for _, s := range sections {
-		if s.id == sectionLocal {
-			walk(s.children)
-		}
-	}
-	return out
-}
-
 // withToggled records an explicit expansion toggle.
 func withToggled(folders folderChoices, node sidebarNode) folderChoices {
 	return withExpanded(folders, []sidebarNode{node}, !isContainerExpanded(node, folders))
@@ -527,63 +507,6 @@ func withExpanded(folders folderChoices, nodes []sidebarNode, expanded bool) fol
 		out = append(out, folderChoice{Key: n.key, Expanded: expanded})
 	}
 	return out
-}
-
-// stepIndex moves through navigable rows without passing either end.
-func stepIndex(rows []sidebarRow, from, dir, steps int) int {
-	navigable := func(i int) bool { return i >= 0 && i < len(rows) && rows[i].kind != sidebarKindHint }
-	start := max(-1, min(len(rows), from))
-	idx, found, remaining := start, -1, max(1, steps)
-	for remaining > 0 {
-		idx += dir
-		if idx < 0 || idx >= len(rows) {
-			break
-		}
-		if navigable(idx) {
-			found = idx
-			remaining--
-		}
-	}
-	if found >= 0 {
-		return found
-	}
-	if navigable(start) {
-		return start
-	}
-	if dir == 1 {
-		for i := len(rows) - 1; i >= 0; i-- {
-			if navigable(i) {
-				return i
-			}
-		}
-		return -1
-	}
-	for i := range rows {
-		if navigable(i) {
-			return i
-		}
-	}
-	return -1
-}
-
-// parentIndex finds the enclosing container.
-func parentIndex(rows []sidebarRow, index int) int {
-	if index < 0 || index >= len(rows) {
-		return -1
-	}
-	for i := index - 1; i >= 0; i-- {
-		if rows[i].depth < rows[index].depth {
-			return i
-		}
-	}
-	return -1
-}
-
-// firstLeafIndex finds the first selectable leaf.
-func firstLeafIndex(rows []sidebarRow) int {
-	return slices.IndexFunc(rows, func(r sidebarRow) bool {
-		return r.kind == sidebarKindRef || r.kind == sidebarKindStash || r.kind == sidebarKindHead || r.kind == sidebarKindSubmodule
-	})
 }
 
 // splitMatch marks every case-insensitive occurrence.

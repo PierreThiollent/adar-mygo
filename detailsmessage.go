@@ -30,11 +30,6 @@ var (
 	newlines          = strings.NewReplacer("\r\n", "\n", "\r", "\n")
 	leadingBlankLines = regexp.MustCompile(`^(?:[ \t]*\n)+`)
 	lineBreaks        = regexp.MustCompile(`[\r\n]+`)
-	trailingBlanks    = regexp.MustCompile(`(?m)[ \t]+$`)
-	blankRuns         = regexp.MustCompile(`\n{3,}`)
-	wrappedSubject    = regexp.MustCompile(`^[^\n]*\n[ \t]*\S`)
-	wipStash          = regexp.MustCompile(`(?is)^WIP on [^:]+:\s*(?:[0-9a-f]{4,40}\s+)?(.*)$`)
-	namedStash        = regexp.MustCompile(`(?is)^On [^:]+:\s*(.*)$`)
 )
 
 // joinMessage combines nonempty fields with a blank line.
@@ -55,39 +50,3 @@ func summaryLength(summary string) int { return utf8.RuneCountInString(summary) 
 
 // isSummaryTooLong checks the soft length limit.
 func isSummaryTooLong(summary string) bool { return summaryLength(summary) > summarySoftLimit }
-
-// stashTitle shortens the Git stash subject for display.
-func stashTitle(message string) string {
-	raw := strings.TrimSpace(message)
-	if m := wipStash.FindStringSubmatch(raw); m != nil {
-		if t := strings.TrimSpace(m[1]); t != "" {
-			return "WIP: " + t
-		}
-		return "WIP"
-	}
-	if m := namedStash.FindStringSubmatch(raw); m != nil && strings.TrimSpace(m[1]) != "" {
-		return strings.TrimSpace(m[1])
-	}
-	if raw == "" {
-		return "Stash"
-	}
-	return raw
-}
-
-// cleanMessage normalises whitespace as git stripspace does.
-func cleanMessage(message string) string {
-	out := trailingBlanks.ReplaceAllString(newlines.Replace(message), "")
-	out = blankRuns.ReplaceAllString(out, "\n\n")
-	return strings.Trim(out, "\n")
-}
-
-// composeEditedMessage preserves an unchanged wrapped subject.
-func composeEditedMessage(original, summary, description string) string {
-	first := leadingBlankLines.ReplaceAllString(newlines.Replace(original), "")
-	body := strings.TrimRightFunc(newlines.Replace(description), unicode.IsSpace)
-	// git's subject is the whole first paragraph: keep a wrapped one as it was when the summary is unchanged.
-	if wrappedSubject.MatchString(first) && body != "" && strings.TrimSpace(summary) == splitMessage(original).summary {
-		return strings.TrimSpace(summary) + "\n" + body
-	}
-	return joinMessage(summary, description)
-}

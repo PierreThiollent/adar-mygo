@@ -1,10 +1,11 @@
 package main
 
 import (
-	"github.com/PierreThiollent/adar-mygo/internal/shared"
-	"github.com/egoist/mygo/ui"
 	"path"
 	"time"
+
+	"github.com/PierreThiollent/adar-mygo/internal/shared"
+	"github.com/egoist/mygo/ui"
 )
 
 type continueOffer struct {

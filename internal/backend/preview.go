@@ -1,10 +1,11 @@
 package backend
 
 import (
-	"github.com/PierreThiollent/adar-mygo/internal/markdown"
-	"github.com/PierreThiollent/adar-mygo/internal/shared"
 	"path/filepath"
 	"strings"
+
+	"github.com/PierreThiollent/adar-mygo/internal/markdown"
+	"github.com/PierreThiollent/adar-mygo/internal/shared"
 )
 
 // PickFile asks for a file to edit.

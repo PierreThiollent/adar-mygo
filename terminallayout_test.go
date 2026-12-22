@@ -1,8 +1,6 @@
 package main
 
 import (
-	"encoding/json"
-	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -21,14 +19,6 @@ func testSplit(dir paneAxis, ratio float64, a, b *paneTree) *paneTree {
 	return &paneTree{Kind: "split", Dir: dir, Ratio: ratio, A: a, B: b}
 }
 
-// checkRatios verifies the specified nonzero ratios.
-func checkRatios(t *testing.T, tree *paneTree, outer, inner float64) {
-	t.Helper()
-	if tree == nil || outer != 0 && tree.Ratio != outer || inner != 0 && (tree.B == nil || tree.B.Ratio != inner) {
-		t.Errorf("expected ratios %g,%g; got %+v", outer, inner, tree)
-	}
-}
-
 // terminalIDs joins the tab identifiers.
 func terminalIDs(tabs []terminalTab) string {
 	var s string
@@ -36,16 +26,6 @@ func terminalIDs(tabs []terminalTab) string {
 		s += tab.id
 	}
 	return s
-}
-
-// storedPanes serialises the tree exactly as persisted.
-func storedPanes(t *testing.T, tree *paneTree) []byte {
-	t.Helper()
-	b, err := json.Marshal(tree)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return b
 }
 
 // TestPaneTree covers pane tree.
@@ -74,17 +54,6 @@ func TestPaneTree(t *testing.T) {
 		eq(t, "direction", neighbour(setRatio(tree, []int{1}, 0.3), "a", "right"), "c")
 		eq(t, "direction", stepPane(tree, "c", 1), "a")
 		eq(t, "direction", stepPane(tree, "a", -1), "c")
-	})
-	t.Run("resizes: a divider by its path, the nearest one by direction, all at once", func(t *testing.T) {
-		tree := threePanes()
-		checkRatios(t, setRatio(tree, nil, .7), .7, 0)
-		checkRatios(t, setRatio(tree, []int{1}, .02), 0, .1)
-		checkRatios(t, nudge(tree, "c", "up", .05), .5, .45)
-		checkRatios(t, nudge(tree, "c", "right", .05), .55, .5)
-		eq(t, "no divider", nudge(tree, "a", "down", .05) == tree, true)
-		row := splitPane(splitPane(pane("a"), "a", "b", "row"), "b", "c", "row")
-		checkRatios(t, equalize(setRatio(row, nil, .8)), 1.0/3, .5)
-		checkRatios(t, equalize(setRatio(tree, nil, .8)), .5, .5)
 	})
 	t.Run("moves a pane to a side of another one", func(t *testing.T) {
 		two := setRatio(splitPane(pane("a"), "a", "b", "row"), nil, .3)
@@ -137,28 +106,6 @@ func TestPaneTree(t *testing.T) {
 		if got := moveBefore(tabs, "a", "x"); len(got) != len(tabs) || &got[0] != &tabs[0] {
 			t.Error("slice replaced")
 		}
-	})
-	t.Run("reads a stored tree, dropping the panes that are gone", func(t *testing.T) {
-		stored := storedPanes(t, threePanes())
-		eq(t, "all", parseTree(stored, []string{"a", "b", "c"}), threePanes())
-		eq(t, "partial", parseTree(stored, []string{"a", "c"}), testSplit("row", .5, pane("a"), pane("c")))
-		eq(t, "none", parseTree(stored, nil) == nil, true)
-		invalid := []byte(fmt.Sprintf(`{"kind":"split","dir":"diagonal","a":%s,"b":%s}`, stored, stored))
-		eq(t, "invalid", parseTree(invalid, []string{"a"}) == nil, true)
-		eq(t, "scalar", parseTree([]byte(`"a"`), []string{"a"}) == nil, true)
-	})
-	t.Run("gives a choice’s place to the terminal started there", func(t *testing.T) {
-		choice := newChoiceID()
-		eq(t, "choice", isChoice(choice), true)
-		eq(t, "terminal", isChoice("t1"), false)
-		eq(t, "unique", newChoiceID() != choice, true)
-		split := splitPane(threePanes(), "b", choice, "row")
-		eq(t, "live", terminalsOf(split), []string{"a", "b", "c"})
-		started := replacePane(split, choice, "d")
-		eq(t, "replace", started, splitPane(threePanes(), "b", "d", "row"))
-		eq(t, "unchanged sibling", started != nil && split != nil && started.A == split.A, true)
-		eq(t, "missing", replacePane(split, "nope", "d") == split, true)
-		eq(t, "restored", parseTree(storedPanes(t, split), []string{"a", "b", "c"}), threePanes())
 	})
 	t.Run("names a tab after its terminal while its focused pane offers what to start", func(t *testing.T) {
 		choice := newChoiceID()

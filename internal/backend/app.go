@@ -1,13 +1,14 @@
 package backend
 
 import (
-	"github.com/PierreThiollent/adar-mygo/internal/system"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
 	"strings"
+
+	"github.com/PierreThiollent/adar-mygo/internal/system"
 )
 
 // OpenPlan is how a path is opened when no editor command is set: never by running what a repository holds.

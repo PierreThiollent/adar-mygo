@@ -606,11 +606,9 @@ func (a *app) editorPane(key string, onClose func()) {
 			if d.repo != "" {
 				a.treeButton()
 			}
-			shown := key
+			shown := tildify(key, a.info.Peek().HomeDir)
 			if d.repo != "" {
 				shown = strings.TrimPrefix(key, strings.TrimRight(d.repo, "/")+"/")
-			} else {
-				shown = tildify(key, a.info.Peek().HomeDir)
 			}
 			dir, base := path.Split(shown)
 			ui.Row().Style(s.Align(s.Center), s.MinWidth(0), s.Shrink(1), s.PaddingLeft(4)).Tooltip(key).Children(func() {

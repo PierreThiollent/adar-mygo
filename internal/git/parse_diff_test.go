@@ -343,38 +343,3 @@ func TestCombinedRawNumstatZ(t *testing.T) {
 		}
 	})
 }
-
-func TestBatchedTrackingHelpers(t *testing.T) {
-	t.Run("parses ahead-behind values and applies them to branches", func(t *testing.T) {
-		if len(strings.Split(ForEachRefFormatNoTrack, "%00")) != len(strings.Split(ForEachRefFormat, "%00")) || strings.Contains(ForEachRefFormatNoTrack, "upstream:track") {
-			t.Errorf("ForEachRefFormatNoTrack = %q", ForEachRefFormatNoTrack)
-		}
-		same(t, "values", ParseRefValues("refs/heads/a\x003 1\nrefs/heads/b\x00[gone]\n\n"), map[string]string{"refs/heads/a": "3 1", "refs/heads/b": "[gone]"})
-		if got, ok := ParseAheadBehind("3 1"); !ok || got != (TrackInfo{Ahead: 3, Behind: 1}) {
-			t.Errorf("3 1: %+v, %v", got, ok)
-		}
-		if got, ok := ParseAheadBehind(""); ok {
-			t.Errorf("empty: %+v", got)
-		}
-		branch := shared.RefTypeBranch
-		branches := []shared.Ref{
-			{Name: "a", FullName: "refs/heads/a", Type: branch, SHA: "1", Upstream: "origin/a", Ahead: intp(0), Behind: intp(0)},
-			{Name: "b", FullName: "refs/heads/b", Type: branch, SHA: "2", Upstream: "origin/b", Ahead: intp(0), Behind: intp(0)},
-			{Name: "c", FullName: "refs/heads/c", Type: branch, SHA: "3"},
-		}
-		ApplyTracking(branches, map[string]TrackInfo{
-			"refs/heads/a": {Ahead: 3, Behind: 1},
-			"refs/heads/b": {Gone: true},
-			"refs/heads/c": {Ahead: 9, Behind: 9},
-		})
-		if a := branches[0]; a.Ahead == nil || *a.Ahead != 3 || a.Behind == nil || *a.Behind != 1 || a.UpstreamGone {
-			t.Errorf("a: %+v", a)
-		}
-		if !branches[1].UpstreamGone {
-			t.Errorf("b: %+v", branches[1])
-		}
-		if branches[2].Ahead != nil {
-			t.Errorf("c has no upstream but ahead %d", *branches[2].Ahead)
-		}
-	})
-}

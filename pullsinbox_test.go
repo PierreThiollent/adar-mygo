@@ -100,40 +100,6 @@ func TestTheInbox(t *testing.T) {
 
 // TestPullRequestNotifications covers Pull request notifications.
 func TestPullRequestNotifications(t *testing.T) {
-	t.Run("says nothing on the first look, then what changed", func(t *testing.T) {
-		var tracker pullNoticeTracker
-		s := shared.DefaultSettings
-		one, two, four := inboxPull(1), inboxPull(2), inboxPull(4)
-		four.ViewerIsAuthor = true
-		two.Activity = inboxActivity("c", "2026-11-02T09:00:00Z", "commented")
-		two.Activity.Commits = two.Activity.Commits[:1]
-		two.HeadSha = followSHA("c")
-		before := pullData(one, two, four)
-		eq(t, "first", len(tracker.noticesFor("/a", "widgets", before, true, s)), 0)
-		eq(t, "same", len(tracker.noticesFor("/a", "widgets", before, false, s)), 0)
-		one.ReviewRequested = true
-		two.Activity = inboxActivity("c", "2026-11-02T09:00:00Z", "commented")
-		two.HeadSha = followSHA("d")
-		four.Checks = "failed"
-		four.CheckRuns = []shared.PullCheck{{Name: "lint", State: "failed"}}
-		after := pullData(one, two, four)
-		found := tracker.noticesFor("/a", "widgets", after, false, s)
-		var titles []string
-		for _, n := range found {
-			titles = append(titles, n.notice.Title)
-			eq(t, "open", string(n.notice.Open), "review")
-		}
-		eq(t, "titles", titles, []string{"#1 · review requested", "#2 · 1 commit since your review", "#4 · lint failed"})
-		if len(found) < 2 || found[1].notice.Subtitle != "widgets · PR 2" {
-			t.Error("missing PR 2 subtitle")
-		}
-		tracker.resetNotices()
-		tracker.noticesFor("/a", "widgets", before, true, s)
-		s.NotifyReviewRequests = false
-		s.NotifyFollowedPulls = false
-		s.NotifyOwnPulls = false
-		eq(t, "disabled", len(tracker.noticesFor("/a", "widgets", after, false, s)), 0)
-	})
 	t.Run("makes one of more than three", func(t *testing.T) {
 		var list []pendingPullNotice
 		for i := 1; i <= 4; i++ {

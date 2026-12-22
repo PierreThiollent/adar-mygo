@@ -5,7 +5,6 @@ package main
 // between panes and moving a pane do to it; and the order of an owner's terminal tabs.
 
 import (
-	"encoding/json"
 	"math"
 	"slices"
 	"strconv"
@@ -431,82 +430,4 @@ func stepPane(tree *paneTree, id string, step int) string {
 		return id
 	}
 	return all[((i+step)%len(all)+len(all))%len(all)]
-}
-
-// nudge moves the divider nearest to id in a direction by amount of its split; the same tree when there is none.
-func nudge(tree *paneTree, id, dir string, amount float64) *paneTree {
-	axis := paneAxisColumn
-	if dir == "left" || dir == "right" {
-		axis = paneAxisRow
-	}
-	delta := -amount
-	if dir == "right" || dir == "down" {
-		delta = amount
-	}
-	done := false
-	var walk func(t *paneTree) *paneTree
-	walk = func(t *paneTree) *paneTree {
-		if t.Kind == paneKindPane {
-			return t
-		}
-		inA := hasPane(t.A, id)
-		if !inA && !hasPane(t.B, id) {
-			return t
-		}
-		next := *t
-		if inA {
-			next.A = walk(t.A)
-		} else {
-			next.B = walk(t.B)
-		}
-		if !done && t.Dir == axis {
-			done = true
-			next.Ratio = clampRatio(t.Ratio + delta)
-		}
-		return &next
-	}
-	next := walk(tree)
-	if !done {
-		return tree
-	}
-	return next
-}
-
-// parseTree restores a stored tree retaining only known terminals; nil when it is none. A pane that is gone leaves
-// its room to the other side.
-func parseTree(raw []byte, known []string) *paneTree {
-	var v any
-	if json.Unmarshal(raw, &v) != nil {
-		return nil
-	}
-	return parseTreeValue(v, known, 0)
-}
-
-func parseTreeValue(raw any, known []string, depth int) *paneTree {
-	t, ok := raw.(map[string]any)
-	if !ok || depth > 12 {
-		return nil
-	}
-	if t["kind"] == "pane" {
-		if id, ok := t["id"].(string); ok && slices.Contains(known, id) {
-			return pane(id)
-		}
-		return nil
-	}
-	dir, _ := t["dir"].(string)
-	if t["kind"] != "split" || dir != "row" && dir != "column" {
-		return nil
-	}
-	a, b := parseTreeValue(t["a"], known, depth+1), parseTreeValue(t["b"], known, depth+1)
-	if a == nil || b == nil {
-		if a != nil {
-			return a
-		}
-		return b
-	}
-	ratio := 0.5
-	if r, ok := t["ratio"].(float64); ok && !math.IsInf(r, 0) && !math.IsNaN(r) {
-		ratio = clampRatio(r)
-	}
-	return &paneTree{Kind: paneKindSplit, Dir: paneAxis(dir), Ratio: ratio, A: a, B: b}
 }

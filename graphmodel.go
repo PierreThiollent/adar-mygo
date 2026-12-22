@@ -243,20 +243,6 @@ func branchTipColors(rows []*displayRow, refs *shared.RefsResult) map[string]int
 	return out
 }
 
-// lanesInRange is how many lanes drawing rows from..to (inclusive, clamped) needs: the highest lane any of them
-// touches, plus one; 0 for an empty range.
-func lanesInRange(rows []*displayRow, from, to int) int {
-	most := -1
-	for i := max(0, from); i <= min(to, len(rows)-1); i++ {
-		r := rows[i]
-		most = max(most, r.Lane)
-		for _, e := range r.Edges {
-			most = max(most, e.From, e.To)
-		}
-	}
-	return most + 1
-}
-
 // selectionKey is the key of the row a selection is on, "" for none.
 func selectionKey(sel selection) string {
 	switch sel.Kind {
@@ -279,68 +265,6 @@ func rowSelection(row *displayRow) selection {
 		return selection{Kind: selectStash, Index: row.Stash.Index, SHA: row.Stash.SHA}
 	}
 	return selection{Kind: selectCommit, SHA: row.Commit.SHA}
-}
-
-// findSelectionIndex is the row of a selection, looking abbreviated shas up by prefix; -1 when not shown.
-func findSelectionIndex(m displayModel, sel selection) int {
-	key := selectionKey(sel)
-	if key == "" {
-		return -1
-	}
-	if i, ok := m.Index[key]; ok {
-		return i
-	}
-	if sel.Kind == selectCommit && len(sel.SHA) >= 4 && len(sel.SHA) < 40 {
-		for i, r := range m.Rows {
-			if r.Kind == rowCommit && strings.HasPrefix(r.Commit.SHA, sel.SHA) {
-				return i
-			}
-		}
-	}
-	return -1
-}
-
-// navigate is the row a navigation key moves to; ok is false for another key or nothing to move through.
-func navigate(current int, key string, count, pageRows int) (row int, ok bool) {
-	if count <= 0 {
-		return 0, false
-	}
-	last, page := count-1, max(1, pageRows)
-	step := func(d int) int {
-		if current < 0 {
-			return 0
-		}
-		return current + d
-	}
-	var next int
-	switch key {
-	case "ArrowDown":
-		next = step(1)
-	case "ArrowUp":
-		next = step(-1)
-	case "Home":
-		next = 0
-	case "End":
-		next = last
-	case "PageDown":
-		next = step(page)
-	case "PageUp":
-		next = step(-page)
-	default:
-		return 0, false
-	}
-	return max(0, min(last, next)), true
-}
-
-// nearestCommitRow is the first commit row from from on, stepping by dir (1 or -1), for Shift+Arrow ranges; -1
-// when none.
-func nearestCommitRow(rows []*displayRow, from, dir int) int {
-	for i := from; i >= 0 && i < len(rows); i += dir {
-		if rows[i].Kind == rowCommit {
-			return i
-		}
-	}
-	return -1
 }
 
 // isAncestor reports whether ancestor is descendant or one of its ancestors, through the loaded commits.
@@ -582,17 +506,6 @@ func remoteBranchName(r shared.Ref) string {
 	return r.Name
 }
 
-// localBranchesIn is the local branches of a commit's pills.
-func localBranchesIn(pills []pill) []shared.Ref {
-	var out []shared.Ref
-	for _, p := range pills {
-		if p.Kind == pillBranch {
-			out = append(out, p.Ref)
-		}
-	}
-	return out
-}
-
 // pillTitle is a pill's tooltip.
 func pillTitle(p pill) string {
 	short := p.Ref.SHA[:min(7, len(p.Ref.SHA))]
@@ -699,53 +612,6 @@ func looseCommits(commits []shared.Commit, refs *shared.RefsResult) map[string]b
 				reached[p] = true
 			}
 		}
-	}
-	return out
-}
-
-// looseFrom counts the loose commits head alone keeps: those it reaches that the other heads do not.
-func looseFrom(commits []shared.Commit, loose map[string]bool, head string, otherHeads ...string) int {
-	if !loose[head] {
-		return 0
-	}
-	bySHA := make(map[string]*shared.Commit, len(commits))
-	for i := range commits {
-		bySHA[commits[i].SHA] = &commits[i]
-	}
-	walk := func(from []string, skip map[string]bool) map[string]bool {
-		seen := map[string]bool{}
-		todo := slices.Clone(from)
-		for len(todo) > 0 {
-			at := todo[len(todo)-1]
-			todo = todo[:len(todo)-1]
-			if seen[at] || skip[at] || !loose[at] {
-				continue
-			}
-			seen[at] = true
-			if c := bySHA[at]; c != nil {
-				todo = append(todo, c.Parents...)
-			}
-		}
-		return seen
-	}
-	return len(walk([]string{head}, walk(otherHeads, map[string]bool{})))
-}
-
-// highlightRanges is where query appears in text, case-insensitively, as [start, end) byte ranges.
-func highlightRanges(text, query string) [][2]int {
-	q := strings.ToLower(strings.TrimSpace(query))
-	if q == "" {
-		return nil
-	}
-	t := strings.ToLower(text)
-	var out [][2]int
-	for from := 0; from <= len(t)-len(q); {
-		i := strings.Index(t[from:], q)
-		if i < 0 {
-			break
-		}
-		out = append(out, [2]int{from + i, from + i + len(q)})
-		from += i + len(q)
 	}
 	return out
 }

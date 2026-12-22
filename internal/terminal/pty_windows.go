@@ -1,7 +1,6 @@
 package terminal
 
 import (
-	"golang.org/x/sys/windows"
 	"os"
 	"os/exec"
 	"slices"
@@ -9,6 +8,8 @@ import (
 	"sync"
 	"unicode/utf16"
 	"unsafe"
+
+	"golang.org/x/sys/windows"
 )
 
 type windowsPTY struct {

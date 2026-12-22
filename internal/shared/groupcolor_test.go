@@ -1,7 +1,6 @@
 package shared
 
 import (
-	"fmt"
 	"math"
 	"sort"
 	"strconv"
@@ -79,34 +78,4 @@ func TestGroupColours(t *testing.T) {
 		}
 	})
 
-	t.Run("keeps every group name readable on the tab bar, whatever the colour", func(t *testing.T) {
-		for h := 0.0; h < 360; h += 15 {
-			for _, s := range []float64{0, 0.4, 1} {
-				for _, v := range []float64{0.1, 0.5, 1} {
-					color := HSVToHex(HSV{H: h, S: s, V: v})
-					vs := GroupColorVariantsOf(color)
-					if c := groupColorContrast(string(vs.Night), groupColorGaua); c < 7 {
-						t.Errorf("%s in Gaua: contrast %.2f, want >= 7", color, c)
-					}
-					if c := groupColorContrast(string(vs.DayInk), groupColorEguna); c < 4.5 {
-						t.Errorf("%s in Eguna: contrast %.2f, want >= 4.5", color, c)
-					}
-				}
-			}
-		}
-	})
-
-	t.Run("converts to and from hue, saturation and brightness", func(t *testing.T) {
-		if got, want := HexToHSV("#ff0000"), (HSV{H: 0, S: 1, V: 1}); got != want {
-			t.Errorf("HexToHSV(#ff0000) = %+v, want %+v", got, want)
-		}
-		if got := HSVToHex(HSV{H: 120, S: 1, V: 1}); got != "#00ff00" {
-			t.Errorf("HSVToHex(120, 1, 1) = %s, want #00ff00", got)
-		}
-		for _, c := range []CustomGroupColor{"#e8559a", "#00b8c4", "#7a2d8c", "#808080", "#000000"} {
-			if got := HSVToHex(HexToHSV(c)); got != c {
-				t.Errorf("round trip of %s = %s", c, fmt.Sprint(got))
-			}
-		}
-	})
 }
