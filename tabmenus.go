@@ -117,22 +117,25 @@ func (a *app) groupsPeek() []*shared.TabGroup {
 
 // closeOthers closes every tab but path's.
 func (a *app) closeOthers(path string) {
+	var others []string
 	for _, t := range a.tabs.Peek() {
 		if t.Path != path {
-			a.closeTab(t.Path)
+			others = append(others, t.Path)
 		}
 	}
 	a.active.Set(path)
-	a.saveTabs()
+	a.closeTabs(others)
 }
 
 // closeToRight closes the tabs after path's.
 func (a *app) closeToRight(path string) {
 	tabs := a.tabs.Peek()
 	i := slices.IndexFunc(tabs, func(t openTab) bool { return t.Path == path })
+	var after []string
 	for _, t := range tabs[i+1:] {
-		a.closeTab(t.Path)
+		after = append(after, t.Path)
 	}
+	a.closeTabs(after)
 }
 
 // saveGroups keeps the groups in the settings.

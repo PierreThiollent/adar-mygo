@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/PierreThiollent/adar-mygo/internal/backend"
+	"github.com/PierreThiollent/adar-mygo/internal/menubar"
 	"github.com/PierreThiollent/adar-mygo/internal/shared"
 	"github.com/egoist/mygo/ui"
 )
@@ -28,6 +29,15 @@ type app struct {
 	b *backend.Backend
 	// updates checks for new versions of Adar; nil in tests.
 	updates updateChecker
+	// notifyCommits tells of the commits a fetch brought to repo; nil in tests.
+	notifyCommits func(title, body, repo string)
+	news          *menubar.MenuBar
+	// changed are the repositories to read again soon: all of them (true), or their status.
+	changed map[string]bool
+	// picture is the one a terminal's link shows large.
+	picture *ui.Signal[*terminalPicture]
+	// quitting: the user agreed to lose what is open.
+	quitting bool
 
 	settings         *ui.Signal[shared.AppSettings]
 	commitAvatars    commitAvatarQueue
@@ -202,6 +212,8 @@ func deepEqual[T any](a, b T) bool { return reflect.DeepEqual(a, b) }
 func newApp(b *backend.Backend) *app {
 	a := &app{
 		b:                 b,
+		changed:           map[string]bool{},
+		picture:           ui.NewSignal[*terminalPicture](nil),
 		settings:          ui.NewSignalFunc(shared.DefaultSettings, deepEqual[shared.AppSettings]),
 		recent:            ui.NewSignalFunc([]shared.RecentRepo(nil), deepEqual[[]shared.RecentRepo]),
 		info:              ui.NewSignalFunc(shared.AppInfo{}, deepEqual[shared.AppInfo]),
@@ -290,6 +302,11 @@ func newApp(b *backend.Backend) *app {
 		run:               func(work func(), done func()) { work(); done() },
 		terms:             &terminalSplits{backend: b, infos: map[string]shared.TerminalInfo{}, workspaces: map[string]terminalWorkspace{}, choices: map[string]terminalChoice{}},
 	}
+	a.news = menubar.New(menubar.Deps{Refs: b.Refs, Notify: func(title, body, repo string) {
+		if a.notifyCommits != nil {
+			a.notifyCommits(title, body, repo)
+		}
+	}})
 	a.avatarCandidates = ui.NewMemoFunc(func() map[string]string {
 		repo := a.active.Get()
 		pulls := a.pulls.Get()[repo].Data
@@ -429,8 +446,8 @@ func (a *app) showTab(info shared.RepoInfo) {
 	a.saveTabs()
 }
 
-// closeTab closes the tab of path; the one beside it shows when it was active.
-func (a *app) closeTab(path string) {
+// removeTab closes the tab of path without asking; the one beside it shows when it was active.
+func (a *app) removeTab(path string) {
 	a.dismissContinue(path)
 	tabs := slices.Clone(a.tabs.Peek())
 	i := slices.IndexFunc(tabs, func(t openTab) bool { return t.Path == path })
@@ -482,11 +499,13 @@ func (a *app) loadRefs(path string) {
 	)
 	st := a.settings.Peek()
 	hidden, solo := a.hidden.Peek()[path], a.solo.Peek()[path]
+	// As many commits as the graph shows already, so that reading it again does not cut it short.
+	loaded := max(st.GraphPageSize, len(a.logs.Peek()[path]))
 	a.run(func() {
 		if refs, refsErr = a.b.Refs(path); refsErr != nil {
 			return
 		}
-		page, logErr = a.b.Log(path, shared.LogOptions{MaxCount: st.GraphPageSize, Revisions: graphRevisions(&refs, hidden, solo, st.GraphShowRemotes)})
+		page, logErr = a.b.Log(path, shared.LogOptions{MaxCount: loaded, Revisions: graphRevisions(&refs, hidden, solo, st.GraphShowRemotes)})
 		status, statusErr = a.b.Status(path)
 	}, func() {
 		if statusErr == nil {
@@ -558,6 +577,10 @@ func (a *app) onEvent(ev shared.AdarEvent) {
 		a.ops.Set(a.ops.Peek().with(ev))
 	case shared.EventCredentialRequest:
 		a.onCredentialRequest(ev)
+	case shared.EventRepoChanged:
+		a.onRepoChanged(ev.RepoPath, ev.Scopes)
+	case shared.EventAgents:
+		a.onAgentEvents(ev.Events)
 	default:
 		a.onTerminalEvent(ev)
 	}

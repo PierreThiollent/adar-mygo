@@ -70,6 +70,8 @@ type editorDoc struct {
 	// updated is when the text last followed what something else wrote.
 	updated time.Time
 	state   *editor.State
+	// goTo is where to put the caret once the text is read.
+	goTo *editor.Pos
 }
 
 // docsChanged publishes a change of the open files.
@@ -101,6 +103,10 @@ func (a *app) readDoc(d *editorDoc) {
 		case file != nil:
 			a.takeDisk(d, file)
 			d.phase, d.err, d.missing = docReady, "", false
+			if d.goTo != nil {
+				d.state.GoTo(*d.goTo)
+				d.goTo = nil
+			}
 		}
 		a.docsChanged()
 	})

@@ -130,6 +130,12 @@ func (a *app) commands() []command {
 		{id: "terminal-split-down", label: "Split Terminal Down", group: groupTerminal, shortcut: termSplitDown(), when: terminalShowing, run: withRepo(func(r string) { a.splitTerminal(r, r, paneAxisColumn) })},
 		{id: "terminal-zoom", label: "Zoom Terminal Pane", group: groupTerminal, shortcut: termSpec("Enter", true), when: terminalShowing, run: withRepo(a.toggleTermZoom)},
 		{id: "terminal-find", label: "Find in Terminal…", group: groupTerminal, when: terminalShowing, run: withRepo(func(r string) { a.findInTerminal(r) })},
+		{id: "terminal-next-pane", label: "Next Terminal Pane", group: groupTerminal, shortcut: termSpec("]", false), when: terminalShowing, run: withRepo(func(r string) { a.moveTermFocus(r, "next") })},
+		{id: "terminal-previous-pane", label: "Previous Terminal Pane", group: groupTerminal, shortcut: termSpec("[", false), when: terminalShowing, run: withRepo(func(r string) { a.moveTermFocus(r, "previous") })},
+		{id: "terminal-next-tab", label: "Next Terminal Tab", group: groupTerminal, when: terminalShowing, run: withRepo(func(r string) { a.stepTermTab(r, 1) })},
+		{id: "terminal-previous-tab", label: "Previous Terminal Tab", group: groupTerminal, when: terminalShowing, run: withRepo(func(r string) { a.stepTermTab(r, -1) })},
+		{id: "terminal-equalize", label: "Equalize Terminal Splits", group: groupTerminal, when: terminalShowing, run: withRepo(a.equalizeTerms)},
+		{id: "terminal-clear", label: "Clear Terminal", group: groupTerminal, when: terminalShowing, run: withRepo(a.clearTerm)},
 		{id: "terminal-close", label: "Close Terminal Pane", group: groupTerminal, when: terminalShowing, run: withRepo(func(r string) {
 			if id := a.terms.currentTerminal(r); id != "" {
 				a.closeTerminal(id)

@@ -67,6 +67,13 @@ func (c *termConn) Read(p []byte) (int, error) {
 	return n, nil
 }
 
+// rest is the output the view has not read yet.
+func (c *termConn) rest() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return string(c.buf)
+}
+
 // Write sends what was typed to the terminal's program.
 func (c *termConn) Write(p []byte) (int, error) {
 	if err := c.b.TerminalWrite(c.id, string(p)); err != nil {
@@ -105,16 +112,27 @@ func (a *app) termOf(id string) (*termEntry, error) {
 	if err != nil {
 		return nil, err
 	}
-	conn := newTermConn(id, a.b)
-	conn.feed(att.Replay)
-	search := ui.NewSignal(terminal.SearchStatus{})
-	t, err := terminal.New(terminal.Options{Conn: conn, NoExitMessage: true, Font: terminal.Font{Family: fontMono, Size: 13}, OnSearch: search.Set})
-	if err != nil {
+	if err := a.drawTerm(id, att.Replay); err != nil {
 		return nil, err
 	}
-	e := &termEntry{term: t, conn: conn, search: search}
-	a.termObjs[id] = e
-	return e, nil
+	return a.termObjs[id], nil
+}
+
+// drawTerm makes the drawn terminal of a backend terminal, showing first what it shows already.
+func (a *app) drawTerm(id, shown string) error {
+	conn := newTermConn(id, a.b)
+	conn.feed(shown)
+	search := ui.NewSignal(terminal.SearchStatus{})
+	opts := terminalLookOf(a.settings.Peek()).options()
+	opts.Conn = conn
+	opts.OnSearch = search.Set
+	opts.OpenLink = func(link string) bool { return a.openTerminalLink(id, link) }
+	t, err := terminal.New(opts)
+	if err != nil {
+		return err
+	}
+	a.termObjs[id] = &termEntry{term: t, conn: conn, search: search}
+	return nil
 }
 
 // dropTerm forgets a drawn terminal.
@@ -138,8 +156,7 @@ func (a *app) onTerminalEvent(ev shared.AdarEvent) bool {
 		}
 	case shared.EventTerminalInfo:
 		if ev.Info != nil {
-			a.terms.infos[ev.Info.ID] = *ev.Info
-			a.termsChanged()
+			a.onTerminalInfo(*ev.Info)
 		}
 	case shared.EventTerminalExit:
 		delete(a.terms.infos, ev.ID)
@@ -170,8 +187,11 @@ func (a *app) closeTerminal(id string) {
 		a.dropTerm(id)
 		a.termsChanged()
 	}
-	if info, ok := a.terms.infos[id]; ok && info.Busy {
-		a.confirmAction("Close this terminal?", terminalLabel(&info)+" is still running: closing the terminal stops it.", "Close", true, run)
+	question := a.askTerminals(a.terminalInfos([]string{id}), func(busy []shared.TerminalInfo) string {
+		return programName(busy[0], "A program") + " is still running in it and will be stopped."
+	})
+	if question != "" {
+		a.confirmAction("Close this terminal?", question, "Close", true, run)
 		return
 	}
 	run()
@@ -202,12 +222,6 @@ func (a *app) closeTermTab(owner, id string) {
 		return
 	}
 	panes := panesOf(ws.tabs[i].tree)
-	busy := 0
-	for _, p := range panes {
-		if a.terms.infos[p].Busy {
-			busy++
-		}
-	}
 	run := func() {
 		for _, p := range panes {
 			// A terminal already gone is not there to close.
@@ -216,8 +230,11 @@ func (a *app) closeTermTab(owner, id string) {
 		}
 		a.termsChanged()
 	}
-	if busy > 0 {
-		a.confirmAction("Close this tab?", pluralize(busy, "program is", "programs are")+" still running in it: closing the tab stops them.", "Close", true, run)
+	question := a.askTerminals(a.terminalInfos(panes), func(busy []shared.TerminalInfo) string {
+		return countIs(len(busy), programName(busy[0], "A program")+" is", "programs are") + " still running in it and will be stopped."
+	})
+	if question != "" {
+		a.confirmAction("Close this terminal tab?", question, "Close", true, run)
 		return
 	}
 	run()

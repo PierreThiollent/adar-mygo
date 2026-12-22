@@ -231,12 +231,19 @@ func (a *app) fetch(repo string, opts shared.FetchOptions, success string, quiet
 		return
 	}
 	a.fetching[repo] = true
+	a.news.Apply(a.settings.Peek())
 	var err error
 	label := "Fetching…"
 	if opts.Remote != "" {
 		label = "Fetching " + opts.Remote + "…"
 	}
-	a.runBusy("fetch", repo, label, func() { err = a.b.Fetch(repo, opts) }, func() {
+	a.runBusy("fetch", repo, label, func() {
+		// Refs that cannot be read before the fetch only cost its notification.
+		known := a.news.BeforeFetch(repo) == nil
+		if err = a.b.Fetch(repo, opts); err == nil && known {
+			_ = a.news.AfterFetch(repo)
+		}
+	}, func() {
 		a.fetching[repo] = false
 		if err == nil {
 			a.markFetched(repo)

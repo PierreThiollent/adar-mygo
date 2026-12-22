@@ -43,6 +43,8 @@ func (a *app) view() {
 	})
 	a.shortcuts()
 	a.syncPulls()
+	a.followOutside(c)
+	a.followTerminalLook()
 	ui.Column().Style(appRoot).Children(func() {
 		a.tabBar()
 		ui.Column().Style(appBody).Children(func() {
@@ -52,6 +54,7 @@ func (a *app) view() {
 		a.statusBar()
 	})
 	a.toastViewport()
+	a.pictureDialog()
 	a.trustDialog()
 	a.settingsDialog(a.settingsOpen)
 	a.initDialog()

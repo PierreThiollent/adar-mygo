@@ -7,6 +7,7 @@ package main
 import (
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/PierreThiollent/adar-mygo/internal/shared"
 	"github.com/egoist/mygo/plugins/terminal"
@@ -323,7 +324,17 @@ func (a *app) terminalPane(owner, cwd string, tab terminalTab, id string, only b
 		return
 	}
 	focused := tab.focused == id
-	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.MinWidth(0), s.MinHeight(0), s.Dynamic(func() s.Attr {
+	var box ui.Element
+	side := ui.NewSignal("")
+	sideOf := func(at ui.Point) string {
+		x, y, ok := box.WindowToLocal(at.X, at.Y)
+		b := box.Bounds()
+		if !ok || b.W == 0 || b.H == 0 {
+			return ""
+		}
+		return sideAt(float64(x/b.W), float64(y/b.H))
+	}
+	ui.Column().Ref(&box).Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.MinWidth(0), s.MinHeight(0), s.Dynamic(func() s.Attr {
 		if !only && !focused && a.settings.Get().TerminalDimUnfocused {
 			return s.Opacity(0.72)
 		}
@@ -332,12 +343,104 @@ func (a *app) terminalPane(owner, cwd string, tab terminalTab, id string, only b
 		if down && !focused {
 			a.focusTermPane(id)
 		}
-	}).ContextMenu(func(m *ui.Menu) { fillMenu(m, a.paneMenu(owner, cwd, tab, id, only)) }).Children(func() {
+	}).ContextMenu(func(m *ui.Menu) { fillMenu(m, a.paneMenu(owner, cwd, tab, id, only)) }).
+		OnDragOver(func(_ draggedPane, over bool) {
+			if !over {
+				side.Set("")
+			}
+		}).
+		OnDragMove(func(from draggedPane, at ui.Point) {
+			if from.tab == tab.id && from.id != id {
+				side.Set(sideOf(at))
+			}
+		}).
+		OnDrop(func(from draggedPane, at ui.Point) {
+			if to := sideOf(at); from.tab == tab.id && to != "" {
+				a.moveTermPane(owner, from, id, to)
+			}
+		}).Children(func() {
+		a.paneHeader(tab, id, focused, only)
+		ui.Show(func() bool { return side.Get() != "" }, func() {
+			ui.Box().Style(s.Position(s.Absolute), s.BorderWidth(1), s.BorderColor(tk.Accent), s.Radius(4), s.Background(tk.Accent.Alpha(0.16)), s.Dynamic(func() s.Attr { return paneDropEdge(side.Get()) }))
+		})
 		v := terminal.View(e.term).Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0))
 		if focused {
 			v.Focus()
 			a.seenTerminal(id)
 		}
+	})
+}
+
+// draggedPane is a pane dragged by its header, within its tab.
+type draggedPane struct{ tab, id string }
+
+// paneDropEdge covers the half of a pane where a dragged one would go.
+func paneDropEdge(side string) s.Attr {
+	half := s.Percent(50)
+	switch side {
+	case "left":
+		return s.Of(s.Left(0), s.Top(0), s.Bottom(0), s.Width(half))
+	case "right":
+		return s.Of(s.Right(0), s.Top(0), s.Bottom(0), s.Width(half))
+	case "up":
+		return s.Of(s.Left(0), s.Right(0), s.Top(0), s.Height(half))
+	}
+	return s.Of(s.Left(0), s.Right(0), s.Bottom(0), s.Height(half))
+}
+
+// moveTermPane moves a dragged pane to a side of another.
+func (a *app) moveTermPane(owner string, from draggedPane, target, side string) {
+	a.workspaceEdit(owner, func(ws *terminalWorkspace) {
+		for i := range ws.tabs {
+			if ws.tabs[i].id == from.tab {
+				ws.tabs[i].tree = movePane(ws.tabs[i].tree, from.id, target, side)
+				ws.tabs[i].focused = from.id
+			}
+		}
+	})
+}
+
+// stateLabels say what an agent does, in a pane's header.
+var stateLabels = map[shared.AgentRunState]string{
+	shared.AgentRunStateWorking:  "working",
+	shared.AgentRunStateNeedsYou: "needs you",
+	shared.AgentRunStateFinished: "finished",
+}
+
+// paneHeader names a pane: its program and folder, what its agent set for later and does, and a button to close it. A
+// pane that is not alone is dragged by it.
+func (a *app) paneHeader(tab terminalTab, id string, focused, only bool) {
+	info := a.terms.infos[id]
+	name, edge := tk.Text2, s.Of()
+	if focused {
+		name = tk.Text0
+		if !only {
+			edge = s.Of(s.BorderWidth(2, 0, 1, 0), s.BorderColor(tk.BorderStrong))
+		}
+	}
+	head := ui.Row().Style(s.Align(s.Center), s.Gap(9), s.Height(27), s.NoShrink(true), s.Width(s.Fill), s.Padding(0, 6, 0, 12), s.Background(tk.Bg1), s.BorderWidth(0, 0, 1, 0), s.BorderColor(tk.Border), s.FontSize(fsXS), s.TextColor(tk.Text3), edge)
+	if !only {
+		head.Drag(draggedPane{tab: tab.id, id: id}).Style(s.Cursor(s.CursorGrab))
+	}
+	head.Children(func() {
+		ui.Text(terminalLabel(&info)).Style(s.Font(fontMono), s.FontWeight(s.Medium), s.TextColor(name), s.MaxLines(1), s.NoShrink(true))
+		ui.Text(shortFolder(info.Cwd)).Style(s.Grow(1), s.MinWidth(0), s.MaxLines(1)).Tooltip(info.Cwd)
+		if len(info.Reminders) > 0 {
+			ui.Row().Style(s.Align(s.Center), s.Gap(4), s.MinWidth(0)).Tooltip(shared.ReminderTitle(info.Reminders, info.Name, time.Now(), dateLocale)).Children(func() {
+				ui.Icon(icon("alarm-clock")).Style(s.Width(12), s.Height(12))
+				ui.Text(pluralize(len(info.Reminders), "reminder", "reminders")).Style(s.MaxLines(1))
+			})
+		}
+		if info.State != nil && stateLabels[*info.State] != "" {
+			state := ui.Row().Style(s.Align(s.Center), s.Gap(5), s.NoShrink(true)).Children(func() {
+				stateDot(*info.State)
+				ui.Text(stateLabels[*info.State])
+			})
+			if info.Message != "" {
+				state.Tooltip(info.Message)
+			}
+		}
+		searchButton("x", "Close pane ("+termShortcut("W", false)+")", func() { a.closeTerminal(id) })
 	})
 }
 

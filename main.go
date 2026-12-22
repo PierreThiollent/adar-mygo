@@ -58,18 +58,20 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	b := backend.New(backend.Options{UserDataDir: dir, AppVersion: mygo.App.Version(), Platform: &platform{}, Emit: emit, AskpassExe: exe, Keychain: keychain{}, NotifyPull: showPullNotice})
+	b := backend.New(backend.Options{UserDataDir: dir, AppVersion: mygo.App.Version(), Platform: &platform{}, Emit: emit, AskpassExe: exe, Keychain: keychain{}, NotifyPull: showPullNotice, NotifyTerminal: showTerminalNotice, NotifyAgent: showAgentNotice})
 	defer b.Close()
 	a = newApp(b)
 	a.updates = pluginUpdates{}
+	a.notifyCommits = showCommitsNotice
+	mygo.App.OnBeforeQuit(a.guardQuit)
 	a.store = &fileStorage{path: filepath.Join(dir, "palette.json")}
-	// A pull request notification brings its repository up, on the pull request (main thread, so through Post).
+	// A click on a notification shows what it was about (main thread, so through Post).
 	mygo.App.OnNotificationClick(func(id string) {
 		postMu.Lock()
 		p := post
 		postMu.Unlock()
-		if repo, number, ok := parsePullNoticeID(id); ok && p != nil {
-			p(func() { a.openFromNotice(repo, number) })
+		if p != nil {
+			p(func() { a.openNotice(id) })
 		}
 	})
 	mygo.App.WhenReady(func() {

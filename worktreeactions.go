@@ -75,7 +75,10 @@ func (a *app) sidebarWorktreesFor(repo string, refs *shared.RefsResult) *sidebar
 }
 
 // OpenWorktree opens a worktree in a tab (or shows its tab), in the group of the tab it was opened from.
-func (a *app) OpenWorktree(from, path string) {
+func (a *app) OpenWorktree(from, path string) { a.openWorktreeThen(from, path, nil) }
+
+// openWorktreeThen is OpenWorktree, then calls then with the worktree's tab.
+func (a *app) openWorktreeThen(from, path string, then func(repo string)) {
 	group := ""
 	if g := groupOf(a.groupsPeek(), from); g != nil {
 		group = g.ID
@@ -83,6 +86,9 @@ func (a *app) OpenWorktree(from, path string) {
 	a.openRepoThen(path, func(info shared.RepoInfo) {
 		if group != "" && groupOf(a.groupsPeek(), info.Path) == nil {
 			a.setMembership(info.Path, group)
+		}
+		if then != nil {
+			then(info.Path)
 		}
 	})
 }

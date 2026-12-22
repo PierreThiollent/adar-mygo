@@ -25,7 +25,7 @@ var settingsSections = []settingsSection{
 	{"general", "General", "sliders-horizontal", 0},
 	{"graph", "Graph", "git-graph", 0},
 	{"diff", "Diff", "file-diff", 0},
-	{"terminal", "Terminal", "square-terminal", 8},
+	{"terminal", "Terminal", "square-terminal", 0},
 	{"integrations", "Integrations", "plug", 0},
 	{"git", "Git", "git-branch", 0},
 }
@@ -109,6 +109,8 @@ func (a *app) settingsDialog(open *ui.Signal[bool]) {
 								a.graphSettings()
 							case "diff":
 								a.diffSettings()
+							case "terminal":
+								a.terminalSettings()
 							case "git":
 								a.gitSettings()
 							case "integrations":
@@ -216,6 +218,7 @@ func (a *app) generalSettings() {
 		switchRow("Gravatar avatars", "Load author pictures from gravatar.com (sends a hash of the email). Initials are used otherwise.", "gravatar", st.Gravatar)
 		switchRow("Pictures from GitHub, GitLab and Bitbucket", "For repositories whose pull requests are on: authors' pictures from their accounts there, when Gravatar has none.", "providerAvatars", st.ProviderAvatars)
 	})
+	a.notificationSettings()
 	a.updateSettings()
 }
 
