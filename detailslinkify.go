@@ -6,7 +6,23 @@ package main
 import (
 	"regexp"
 	"strings"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
 )
+
+// linkedText is a paragraph whose web addresses open in the browser.
+func (a *app) linkedText(text string) ui.Element {
+	return ui.RichText(func() {
+		for _, part := range linkify(text) {
+			if part.kind == linkURLKind {
+				ui.Link(part.text, part.href).OnClick(func() { a.OpenURL(part.href) }).Style(s.TextColor(tk.Link))
+				continue
+			}
+			ui.Text(part.text)
+		}
+	})
+}
 
 var (
 	linkURL       = regexp.MustCompile(`(?i)\b(?:https?://|www\.)[^\s<>"'\x60]+`)

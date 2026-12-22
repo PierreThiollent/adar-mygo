@@ -77,6 +77,7 @@ func main() {
 	mygo.App.WhenReady(func() {
 		// Opening the tabs again watches their folders, which MyGo allows once the app runs.
 		a.load()
+		a.recallWindow()
 		a.installAppMenu(func(id string) {
 			postMu.Lock()
 			p := post

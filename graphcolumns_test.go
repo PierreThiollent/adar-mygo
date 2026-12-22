@@ -1,26 +1,16 @@
 package main
 
-import (
-	"math"
-	"testing"
-)
+import "testing"
 
 func ip(v int) *int         { return &v }
 func fp(v float64) *float64 { return &v }
 
 func TestColumnWidths(t *testing.T) {
-	t.Run("sanitizes persisted data", func(t *testing.T) {
-		eq(t, "null", sanitizeWidths(nil), defaultWidths)
-		eq(t, "junk", sanitizeWidths("junk"), defaultWidths)
-		w := sanitizeWidths(map[string]any{"refs": 9999.0, "graph": 120.0, "author": "x", "date": math.NaN(), "sha": 10.0})
-		eq(t, "refs", w.Refs, 520)
-		if w.Graph == nil || *w.Graph != 120 {
-			t.Errorf("graph %v", w.Graph)
-		}
-		eq(t, "author", w.Author, defaultWidths.Author)
-		eq(t, "date", w.Date, defaultWidths.Date)
-		eq(t, "sha", w.SHA, 52)
-		if g := sanitizeWidths(map[string]any{"graph": nil}).Graph; g != nil {
+	t.Run("keeps the widths kept within their limits", func(t *testing.T) {
+		w := columnWidths{Refs: 9999, Graph: ip(12), Author: 130, SHA: 10}.clamped()
+		eq(t, "widths", w, columnWidths{Refs: 520, Graph: w.Graph, Author: 130, Date: 60, SHA: 52})
+		eq(t, "graph", *w.Graph, 40)
+		if g := defaultWidths.clamped().Graph; g != nil {
 			t.Errorf("graph %d", *g)
 		}
 	})

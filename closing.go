@@ -168,14 +168,42 @@ func (a *app) guardQuit(e *mygo.QuitEvent) {
 	if a.quitting || e.SessionEnding || a.window == nil {
 		return
 	}
-	question := a.quitQuestion(time.Now())
-	if question == "" {
-		return
-	}
-	e.PreventDefault()
-	focusAdar()
-	a.confirmAction("Quit Adar?", question, "Quit", true, func() {
+	quit := func() {
 		a.quitting = true
 		mygo.App.Quit()
+	}
+	ask := func(question string) {
+		focusAdar()
+		a.confirmAction("Quit Adar?", question, "Quit", true, quit)
+	}
+	question := a.quitQuestion(time.Now())
+	if !a.draftsToKeep() {
+		if question != "" {
+			e.PreventDefault()
+			ask(question)
+		}
+		return
+	}
+	// What was just typed in a draft is written first.
+	e.PreventDefault()
+	a.keepDrafts("", func(failed []*editorDoc) {
+		if len(failed) > 0 {
+			question = strings.TrimSpace(unsavedText(failed) + "\n\n" + question)
+		}
+		if question == "" {
+			quit()
+			return
+		}
+		ask(question)
 	})
+}
+
+// draftsToKeep tells whether an open draft has text not written yet.
+func (a *app) draftsToKeep() bool {
+	for _, d := range a.docs {
+		if d.draft && d.state.Buffer.Modified() {
+			return true
+		}
+	}
+	return false
 }

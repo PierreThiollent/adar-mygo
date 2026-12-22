@@ -165,7 +165,7 @@ func (a *app) commitPanel(repo, sha string) {
 		}
 		ui.Text(subject).Style(s.FontSize(fsLG), s.FontWeight(s.Medium), s.LineHeight(1.35), s.TextColor(tk.Text0))
 		if c.Body != "" {
-			ui.Text(c.Body).Style(s.FontSize(fsSM), s.LineHeight(1.5), s.TextColor(tk.Text1), s.MaxLines(8))
+			a.linkedText(c.Body).Style(s.FontSize(fsSM), s.LineHeight(1.5), s.TextColor(tk.Text1), s.MaxLines(8))
 		}
 		ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
 			a.commitAvatar(repo, c.AuthorName, c.AuthorEmail, sha, 32)

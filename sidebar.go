@@ -4,6 +4,7 @@ package main
 // branches, remotes, tags and stashes as a tree; a click selects the commit a ref points at.
 
 import (
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -40,7 +41,7 @@ func (a *app) leftPanel() {
 				return nil
 			}
 			tree := buildTree(refs, t.Info.Remotes, a.sidebarPullsFor(t), a.sidebarWorktreesFor(t.Path, &refs))
-			return flattenTree(tree, flattenOptions{filter: filter.Get(), collapsedSections: a.collapsedSections.Get(), folders: a.folders.Get(), filterCollapsed: map[string]bool{}})
+			return flattenTree(tree, flattenOptions{filter: filter.Get(), collapsedSections: a.collapsedSections.Get(), folders: a.folders.Get()[t.Path], filterCollapsed: map[string]bool{}})
 		}, func(x, y []sidebarRow) bool { return false })
 		// The worktrees are read again whenever a branch moves: a commit or a checkout in any of them.
 		ui.Watch(func() string {
@@ -60,14 +61,17 @@ func (a *app) leftPanel() {
 	})
 }
 
-// sidebarBranchColors keeps a branch's identity independent of the window accent.
-// A local branch and its same-named remote use the same palette entry.
-func sidebarBranchColors(ref shared.Ref) (s.Color, s.Color) {
-	name := ref.Name
-	if ref.Type == shared.RefTypeRemote {
-		name = remoteBranchName(ref)
+// branchColors are a branch's colours: its commit's lane in the graph, so that both show it alike; until the graph has
+// that commit, a lane stable for its name, which a local branch shares with its remote one.
+func (a *app) branchColors(ref shared.Ref) (line, ink s.Color) {
+	lane, ok := a.tipColors.Get()[ref.SHA]
+	if !ok {
+		name := ref.Name
+		if ref.Type == shared.RefTypeRemote {
+			name = remoteBranchName(ref)
+		}
+		lane = laneForString(name)
 	}
-	lane := laneForString(name)
 	return laneColor(lane), laneInk(lane)
 }
 
@@ -117,7 +121,11 @@ func (a *app) sidebarRow(r sidebarRow, filter *ui.Signal[string]) {
 		})
 	case sidebarKindRef:
 		ref := *r.node.ref
-		line, ink := sidebarBranchColors(ref)
+		// The colours come with the graph, after the row is made.
+		inLine := func(look func(line s.Color) s.Attr) s.Attr {
+			return s.Dynamic(func() s.Attr { line, _ := a.branchColors(ref); return look(line) })
+		}
+		inInk := s.Dynamic(func() s.Attr { _, ink := a.branchColors(ref); return s.TextColor(ink) })
 		row := ui.ButtonBase().Label(ref.Name).Tooltip(ref.Name).Style(sbRow, s.PaddingLeft(indent)).OnClick(func() { a.revealRef(ref) })
 		a.refDragging(row, a.active.Peek(), ref)
 		row.Children(func() {
@@ -125,9 +133,9 @@ func (a *app) sidebarRow(r sidebarRow, filter *ui.Signal[string]) {
 			case ref.Type == shared.RefTypeTag:
 				ui.Icon(icon("tag")).Style(s.Width(13), s.Height(13), s.NoShrink(true), s.TextColor(tk.RefTag))
 			case ref.IsHead:
-				ui.Box().Style(s.Width(9), s.Height(9), s.Radius(5), s.NoShrink(true), s.Background(line), s.MarginX(2))
+				ui.Box().Style(s.Width(9), s.Height(9), s.Radius(5), s.NoShrink(true), s.MarginX(2), inLine(func(line s.Color) s.Attr { return s.Background(line) }))
 			default:
-				ui.Box().Style(s.Width(9), s.Height(9), s.Radius(5), s.NoShrink(true), s.BorderWidth(2), s.BorderColor(line), s.MarginX(2))
+				ui.Box().Style(s.Width(9), s.Height(9), s.Radius(5), s.NoShrink(true), s.BorderWidth(2), s.MarginX(2), inLine(func(line s.Color) s.Attr { return s.BorderColor(line) }))
 			}
 			look := s.Of()
 			if ref.IsHead {
@@ -135,10 +143,10 @@ func (a *app) sidebarRow(r sidebarRow, filter *ui.Signal[string]) {
 			}
 			label(r.node.label, look)
 			if ref.Ahead != nil && *ref.Ahead > 0 {
-				ui.Text("↑"+strconv.Itoa(*ref.Ahead)).Style(s.Font(fontMono), s.FontSize(fsXS), s.TextColor(ink))
+				ui.Text("↑"+strconv.Itoa(*ref.Ahead)).Style(s.Font(fontMono), s.FontSize(fsXS), inInk)
 			}
 			if ref.Behind != nil && *ref.Behind > 0 {
-				ui.Text("↓"+strconv.Itoa(*ref.Behind)).Style(s.Font(fontMono), s.FontSize(fsXS), s.TextColor(ink))
+				ui.Text("↓"+strconv.Itoa(*ref.Behind)).Style(s.Font(fontMono), s.FontSize(fsXS), inInk)
 			}
 		})
 	case sidebarKindStash:
@@ -208,9 +216,16 @@ func (a *app) toggleSection(id sectionID) {
 	a.collapsedSections.Set(m)
 }
 
+// changeFolders changes which folders of a repository are open in the left panel.
+func (a *app) changeFolders(repo string, change func(folderChoices) folderChoices) {
+	m := maps.Clone(a.folders.Peek())
+	m[repo] = change(m[repo])
+	a.folders.Set(m)
+}
+
 // toggleFolder opens or closes a folder or remote of the left panel.
 func (a *app) toggleFolder(node sidebarNode) {
-	a.folders.Set(withToggled(a.folders.Peek(), node))
+	a.changeFolders(a.active.Peek(), func(f folderChoices) folderChoices { return withToggled(f, node) })
 }
 
 // revealRef selects the commit a ref points at.
@@ -289,7 +304,11 @@ func (a *app) containerMenu(repo string, n sidebarNode) sidebarContainerMenu {
 	return sidebarContainerMenu{
 		refs:         collectRefs(n),
 		canExpandAll: len(folders) > 0,
-		expandAll:    func() { a.folders.Set(withExpanded(a.folders.Peek(), folders, true)) },
-		collapseAll:  func() { a.folders.Set(withExpanded(a.folders.Peek(), folders, false)) },
+		expandAll: func() {
+			a.changeFolders(repo, func(f folderChoices) folderChoices { return withExpanded(f, folders, true) })
+		},
+		collapseAll: func() {
+			a.changeFolders(repo, func(f folderChoices) folderChoices { return withExpanded(f, folders, false) })
+		},
 	}
 }

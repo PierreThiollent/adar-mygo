@@ -41,39 +41,17 @@ var columnLimits = map[columnID]columnLimit{
 	columnSHA:    {52, 200},
 }
 
-// sanitizeWidths reads stored widths (decoded JSON, untrusted): unknown or invalid values fall back to defaults.
-func sanitizeWidths(raw any) columnWidths {
-	out := defaultWidths
-	m, ok := raw.(map[string]any)
-	if !ok {
-		return out
+// clamped is w with every width within its limits: what was kept may come from another version.
+func (w columnWidths) clamped() columnWidths {
+	out := columnWidths{
+		Refs:   clampWidth(columnRefs, float64(w.Refs)),
+		Author: clampWidth(columnAuthor, float64(w.Author)),
+		Date:   clampWidth(columnDate, float64(w.Date)),
+		SHA:    clampWidth(columnSHA, float64(w.SHA)),
 	}
-	for _, id := range []columnID{columnRefs, columnGraph, columnAuthor, columnDate, columnSHA} {
-		v, set := m[string(id)]
-		if !set {
-			continue
-		}
-		if id == columnGraph && v == nil {
-			out.Graph = nil
-			continue
-		}
-		n, ok := v.(float64)
-		if !ok || math.IsNaN(n) || math.IsInf(n, 0) {
-			continue
-		}
-		w := clampWidth(id, n)
-		switch id {
-		case columnRefs:
-			out.Refs = w
-		case columnGraph:
-			out.Graph = &w
-		case columnAuthor:
-			out.Author = w
-		case columnDate:
-			out.Date = w
-		case columnSHA:
-			out.SHA = w
-		}
+	if w.Graph != nil {
+		graph := clampWidth(columnGraph, float64(*w.Graph))
+		out.Graph = &graph
 	}
 	return out
 }

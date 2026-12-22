@@ -45,6 +45,7 @@ func (a *app) view() {
 	a.syncPulls()
 	a.followOutside(c)
 	a.followTerminalLook()
+	a.rememberWindow(c)
 	ui.Column().Style(appRoot).Children(func() {
 		a.tabBar()
 		ui.Column().Style(appBody).Children(func() {

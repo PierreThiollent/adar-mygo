@@ -115,6 +115,12 @@ func (a *app) graph() {
 		t, _ := a.activeTab()
 		return a.buildGraphView(t.Path, prefs.Get())
 	}, func(x, y *graphView) bool { return x == y })
+	ui.Effect(func() {
+		if v := view.Get(); v != nil {
+			refs := a.refs.Get()[a.active.Get()]
+			a.tipColors.Set(branchTipColors(v.model.Rows, &refs))
+		}
+	})
 	search := newGraphSearch()
 	ui.Watch(func() string { return a.active.Get() }, func(_, _ string) {
 		search.reset()

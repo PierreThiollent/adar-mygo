@@ -9,6 +9,7 @@ import (
 	"maps"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -163,6 +164,8 @@ func (a *app) fileTree(repo, current string) {
 		})
 	}
 	read()
+	// The drafts are read from disk once more too; an open one keeps its title as typed.
+	a.run(func() { a.fileDrafts.loadDrafts(repo, a.isOpenDraft) }, a.docsChanged)
 	// The files that come and go with the status: a file made, one deleted.
 	first := true
 	ui.Watch(func() int { st := a.status.Get()[repo]; return len(st.Unstaged) + len(st.Staged) }, func(int, int) {
@@ -282,7 +285,8 @@ func (a *app) fileTree(repo, current string) {
 		if c := creation.Get(); c != nil {
 			naming = &editorNaming{dir: c.dir, problem: problem.Get()}
 		}
-		return shownRows(editorTreeInput{listing: listing.Get(), root: root.Get(), open: open.Get(), query: query.Get(), naming: naming})
+		a.docsRev.Get()
+		return shownRows(editorTreeInput{listing: listing.Get(), root: root.Get(), open: open.Get(), query: query.Get(), naming: naming, drafts: a.fileDrafts.draftsOf(repo)})
 	}, func(x, y []editorShownRow) bool { return false })
 	marks := ui.NewMemoFunc(func() editorChangeMarks {
 		st := a.status.Get()[repo]
@@ -306,6 +310,8 @@ func (a *app) fileTree(repo, current string) {
 			}
 		case editorRowFound:
 			a.editFile(repo, r.file.path)
+		case editorRowDraft:
+			a.editDraft(repo, r.draft.Path)
 		}
 	}
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(tk.Bg1)).Children(func() {
@@ -432,6 +438,25 @@ func (a *app) treeRow(repo string, r editorShownRow, current string, marks ui.Re
 		})
 	}
 	switch r.kind {
+	case editorRowDrafts:
+		ui.Row().Style(edRow, s.FontSize(fsXS), s.FontWeight(s.Bold), s.LetterSpacing(0.66), s.TextColor(tk.Text2)).Children(func() {
+			ui.Text("DRAFTS").Style(s.Grow(1))
+			ui.Text(strconv.Itoa(r.count))
+		})
+	case editorRowRule:
+		ui.Row().Style(s.Height(26), s.Width(s.Fill), s.Align(s.Center)).Children(func() {
+			ui.Box().Style(s.Height(1), s.Width(s.Fill), s.Background(tk.Border))
+		})
+	case editorRowDraft:
+		draft := r.draft
+		title := cmpOr(draft.Title, "Untitled")
+		if current == "draft:"+draft.Path {
+			look = s.Of(edRow, s.Background(tk.Bg4), s.TextColor(tk.Text0))
+		}
+		ui.Row().Style(look).Tooltip(title).OnClick(func() { choose(r) }).ContextMenu(func(m *ui.Menu) { fillMenu(m, a.draftMenu(repo, draft.Path)) }).Children(func() {
+			ui.Icon(icon("square-pen")).Style(iconLook)
+			ui.Text(title).Style(s.Grow(1), s.MinWidth(0), s.MaxLines(1))
+		})
 	case editorRowFound:
 		cut := strings.LastIndexByte(r.file.path, '/') + 1
 		ui.Row().Style(look).Tooltip(r.file.path).OnClick(func() { choose(r) }).ContextMenu(func(m *ui.Menu) {

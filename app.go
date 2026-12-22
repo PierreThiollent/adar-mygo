@@ -40,6 +40,8 @@ type app struct {
 	// already offered to group.
 	groupColorFor *ui.Signal[*shared.TabGroup]
 	suggested     map[string]bool
+	// tipColors are the lanes of the branches' commits in the graph, which the left panel draws them in.
+	tipColors *ui.Signal[map[string]int]
 	// revealed counts the branches chosen in the left panel, for the graph to show each one's commit.
 	revealed *ui.Signal[int]
 	// refDrop is the menu of a ref dropped on another.
@@ -65,7 +67,7 @@ type app struct {
 	loadingMore map[string]bool
 	// collapsedSections and folders are what the user closed or opened in the left panel.
 	collapsedSections *ui.Signal[map[sectionID]bool]
-	folders           *ui.Signal[folderChoices]
+	folders           *ui.Signal[map[string]folderChoices]
 	// details are the commits' details read, by detailsKey.
 	details *ui.Signal[map[string]shared.CommitDetails]
 	// selected is each open repository's selection in the graph.
@@ -224,6 +226,7 @@ func newApp(b *backend.Backend) *app {
 		picture:           ui.NewSignal[*terminalPicture](nil),
 		refDrop:           ui.NewSignal[*refDropMenu](nil),
 		revealed:          ui.NewSignal(0),
+		tipColors:         ui.NewSignalFunc(map[string]int{}, maps.Equal[map[string]int]),
 		groupColorFor:     ui.NewSignal[*shared.TabGroup](nil),
 		suggested:         map[string]bool{},
 		settings:          ui.NewSignalFunc(shared.DefaultSettings, deepEqual[shared.AppSettings]),
@@ -308,7 +311,7 @@ func newApp(b *backend.Backend) *app {
 		details:           ui.NewSignalFunc(map[string]shared.CommitDetails{}, deepEqual[map[string]shared.CommitDetails]),
 		more:              map[string]bool{},
 		collapsedSections: ui.NewSignalFunc(map[sectionID]bool{}, deepEqual[map[sectionID]bool]),
-		folders:           ui.NewSignalFunc(folderChoices(nil), deepEqual[folderChoices]),
+		folders:           ui.NewSignalFunc(map[string]folderChoices{}, deepEqual[map[string]folderChoices]),
 		loadingMore:       map[string]bool{},
 		untrusted:         ui.NewSignal[*untrustedRepo](nil),
 		run:               func(work func(), done func()) { work(); done() },

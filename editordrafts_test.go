@@ -172,12 +172,4 @@ func TestTheDraftsOfARepository(t *testing.T) {
 		eq(t, "deleted", len(disk.deleted), 0)
 		eq(t, "kept", draftPaths(s.draftsOf(draftRepo)), []string{started.Path})
 	})
-	t.Run("are forgotten with the tab, and stay where they are kept", func(t *testing.T) {
-		s, disk := draftFixture(editorDraftInfo("a", "one"))
-		s.loadDrafts(draftRepo, nil)
-		s.forgetDrafts(draftRepo)
-		eq(t, "forgotten", len(s.draftsOf(draftRepo)), 0)
-		eq(t, "deleted", len(disk.deleted), 0)
-		eq(t, "on disk", len(disk.drafts), 1)
-	})
 }

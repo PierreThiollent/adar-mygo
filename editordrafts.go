@@ -147,12 +147,20 @@ func (s *editorDrafts) dropDraft(repo, path string) error {
 	return nil
 }
 
-// forgetDrafts discards tab state without deleting files.
-func (s *editorDrafts) forgetDrafts(repo string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	delete(s.tidied, repo)
-	delete(s.repos, repo)
+// isOpenDraft tells whether a draft is open to edit.
+func (a *app) isOpenDraft(path string) bool {
+	d := a.docs[path]
+	return d != nil && d.draft
+}
+
+// draftMenu is a draft's menu in the tree.
+func (a *app) draftMenu(repo, path string) []menuItem {
+	return []menuItem{
+		{Label: "Save to a File…", Icon: "save", OnClick: func() { a.saveDraftAs(repo, path) }},
+		{Label: "Copy Text", Icon: "copy", OnClick: func() { a.copyDraft(path) }},
+		sep,
+		{Label: "Discard Draft…", Icon: "trash-2", Danger: true, OnClick: func() { a.discardDraft(repo, path) }},
+	}
 }
 
 func (a *app) newDraft(repo string) {
@@ -261,6 +269,7 @@ func (a *app) finishKeep(d *editorDoc, ok bool) {
 	}
 }
 
+// keepDrafts writes the open drafts of repo ("" for every one), then calls done with those that could not be.
 func (a *app) keepDrafts(repo string, done func([]*editorDoc)) {
 	var docs []*editorDoc
 	for _, d := range a.docs {
@@ -303,6 +312,7 @@ func (a *app) draftText(path string, use func(string)) {
 	})
 }
 
+// copyDraft copies a draft's text.
 func (a *app) copyDraft(path string) {
 	a.draftText(path, func(text string) { a.CopyText(text, "Draft copied") })
 }
@@ -347,6 +357,7 @@ func (a *app) removeDraft(repo, path string, done func()) {
 	})
 }
 
+// discardDraft deletes a draft, once confirmed when it has text.
 func (a *app) discardDraft(repo, path string) {
 	if !a.fileDrafts.isDraft(repo, path) {
 		return

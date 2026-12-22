@@ -397,8 +397,8 @@ type flattenCtx struct {
 // closed unless they hold the checked-out branch.
 func isContainerExpanded(node sidebarNode, folders folderChoices) bool {
 	for i := len(folders) - 1; i >= 0; i-- {
-		if folders[i].key == node.key {
-			return folders[i].expanded
+		if folders[i].Key == node.key {
+			return folders[i].Expanded
 		}
 	}
 	return node.kind == sidebarKindRemote || node.containsHead
@@ -523,8 +523,8 @@ func withToggled(folders folderChoices, node sidebarNode) folderChoices {
 func withExpanded(folders folderChoices, nodes []sidebarNode, expanded bool) folderChoices {
 	out := slices.Clone(folders)
 	for _, n := range nodes {
-		out = slices.DeleteFunc(out, func(c folderChoice) bool { return c.key == n.key })
-		out = append(out, folderChoice{key: n.key, expanded: expanded})
+		out = slices.DeleteFunc(out, func(c folderChoice) bool { return c.Key == n.key })
+		out = append(out, folderChoice{Key: n.key, Expanded: expanded})
 	}
 	return out
 }
