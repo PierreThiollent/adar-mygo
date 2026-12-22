@@ -227,6 +227,19 @@ func (a *app) FetchRemote(repo, name string) {
 
 // fetch runs a fetch, unless one runs already; a quiet one (auto-fetch) says nothing, not even its errors.
 func (a *app) fetch(repo string, opts shared.FetchOptions, success string, quiet bool) {
+	a.fetchThen(repo, opts, func(err error) {
+		switch {
+		case quiet:
+		case err != nil:
+			a.toastError(err)
+		default:
+			a.toastSuccess(success)
+		}
+	})
+}
+
+// fetchThen fetches, unless a fetch runs already, then calls then with how it went.
+func (a *app) fetchThen(repo string, opts shared.FetchOptions, then func(error)) {
 	if a.fetching[repo] {
 		return
 	}
@@ -248,13 +261,7 @@ func (a *app) fetch(repo string, opts shared.FetchOptions, success string, quiet
 		if err == nil {
 			a.markFetched(repo)
 		}
-		switch {
-		case quiet:
-		case err != nil:
-			a.toastError(err)
-		default:
-			a.toastSuccess(success)
-		}
+		then(err)
 		a.loadRefs(repo)
 	})
 }

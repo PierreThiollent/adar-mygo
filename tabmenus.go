@@ -61,6 +61,9 @@ func (a *app) repoMenu(repo string) []menuItem {
 		menuItem{Label: "Open Repository…", OnClick: a.openRepoDialog},
 		menuItem{Label: "Clone Repository…", OnClick: func() { a.cloneOpen.Set(true) }},
 		menuItem{Label: "Start a Local Repository…", OnClick: func() { a.initOpen.Set(true) }},
+	)
+	items = append(items, a.openGroupItems()...)
+	items = append(items,
 		menuItem{Kind: menuSeparator},
 		menuItem{Label: revealLabel(), OnClick: func() { a.showInFolder(repo) }},
 		menuItem{Label: "Refresh", OnClick: func() { a.refresh(repo) }},

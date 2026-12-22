@@ -124,6 +124,7 @@ func (a *app) warningCard(iconName, title, body, button string, onClick func()) 
 }
 
 func (a *app) welcomeLists() {
+	a.welcomeGroups()
 	ui.Column().Style(wlCard).Children(func() {
 		ui.Row().Style(s.Align(s.Center), s.MinHeight(26), s.MarginBottom(8)).Children(func() {
 			ui.Text("RECENT REPOSITORIES").Style(wlSection)

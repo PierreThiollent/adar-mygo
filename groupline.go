@@ -6,7 +6,7 @@ import (
 )
 
 // groupColorOf is a tab group's line colour (chip mark, active tab) and ink (its name): the Basoa colour by its
-// name, or a custom #rrggbb as it is.
+// name, or a custom #rrggbb, lighter at night and deeper by day so that the name stays readable.
 func groupColorOf(c shared.GroupColor) (line, ink s.Color) {
 	switch shared.TabGroupColor(c) {
 	case shared.TabGroupColorFern:
@@ -25,8 +25,8 @@ func groupColorOf(c shared.GroupColor) (line, ink s.Color) {
 		return tk.GroupBone, tk.GroupBoneInk
 	}
 	if hex, ok := shared.NormalizeHexColor(string(c)); ok {
-		color := s.Hex(string(hex))
-		return color, color
+		v := shared.GroupColorVariantsOf(hex)
+		return s.LightDark(s.Hex(string(v.Day)), s.Hex(string(v.Night))), s.LightDark(s.Hex(string(v.DayInk)), s.Hex(string(v.Night)))
 	}
 	return tk.GroupMist, tk.GroupMistInk
 }

@@ -68,27 +68,32 @@ func (l terminalLook) options() terminal.Options {
 	}
 }
 
-// The terminals' colors in Basoa's two themes (the --term-* of theme.css).
-var (
-	terminalNight = terminal.Theme{
-		Foreground: s.Hex("#cad3cb"), Background: s.Hex("#0b0f0e"), Cursor: s.Hex("#f3f6f1"),
-		Selection: s.Hex("#c5f56a").Alpha(0.26), Search: s.Hex("#33401f"), SearchText: s.Hex("#f3f6f1"), SearchSelected: s.Hex("#7a5c00"), SearchSelectedText: s.Hex("#ffffff"),
-		Palette: terminalPalette("#1b2220", "#ff8c5f", "#46e2b4", "#ffd36e", "#6cb4ff", "#b595ff", "#6fd8e0", "#cad3cb",
-			"#77837c", "#ffa988", "#7af0cc", "#ffe19a", "#9ccbff", "#cbb5ff", "#9be7ec", "#f3f6f1"),
-	}
-	terminalDay = terminal.Theme{
-		Foreground: s.Hex("#2d3631"), Background: s.Hex("#ffffff"), Cursor: s.Hex("#0c110e"),
-		Selection: s.Hex("#3f6a06").Alpha(0.2), Search: s.Hex("#dfe8c4"), SearchText: s.Hex("#0c110e"), SearchSelected: s.Hex("#f2d27a"), SearchSelectedText: s.Hex("#0c110e"),
-		Palette: terminalPalette("#0c110e", "#c4471b", "#12825f", "#8a6400", "#1f6fd1", "#5b3cc0", "#0f7c8a", "#66716a",
-			"#66716a", "#a8461c", "#0c684f", "#6f5000", "#1b5fb0", "#4a2fa3", "#0b6470", "#2d3631"),
-	}
-)
+// The terminals' colors in Basoa's two themes, Eguna and Gaua.
+var terminalDay, terminalNight = terminalTheme(false), terminalTheme(true)
 
-func terminalPalette(colors ...string) (out [16]s.Color) {
-	for i, c := range colors {
-		out[i] = s.Hex(c)
+// terminalTheme is a theme's terminal colors: the --term-* of theme.css.
+func terminalTheme(dark bool) terminal.Theme {
+	pick := func(c s.Color) s.Color {
+		day, night, ok := c.Pair()
+		switch {
+		case !ok:
+			return c
+		case dark:
+			return night
+		}
+		return day
 	}
-	return out
+	theme := terminal.Theme{
+		Foreground: pick(tk.TermFg), Background: pick(tk.TermBg), Cursor: pick(tk.TermCursor), Selection: pick(tk.TermSelection),
+		Search: pick(tk.TermMatch), SearchText: pick(tk.Text0), SearchSelected: pick(tk.TermMatchActive), SearchSelectedText: pick(tk.Text0),
+	}
+	for i, c := range []s.Color{
+		tk.TermBlack, tk.TermRed, tk.TermGreen, tk.TermYellow, tk.TermBlue, tk.TermMagenta, tk.TermCyan, tk.TermWhite,
+		tk.TermBrightBlack, tk.TermBrightRed, tk.TermBrightGreen, tk.TermBrightYellow, tk.TermBrightBlue, tk.TermBrightMagenta, tk.TermBrightCyan, tk.TermBrightWhite,
+	} {
+		theme.Palette[i] = pick(c)
+	}
+	return theme
 }
 
 // followTerminalLook applies the settings to the terminals already drawn.

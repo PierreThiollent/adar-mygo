@@ -36,6 +36,10 @@ type app struct {
 	changed map[string]bool
 	// picture is the one a terminal's link shows large.
 	picture *ui.Signal[*terminalPicture]
+	// groupColorFor is the group whose custom colour is being chosen; suggested the folders whose repositories Adar
+	// already offered to group.
+	groupColorFor *ui.Signal[*shared.TabGroup]
+	suggested     map[string]bool
 	// refDrop is the menu of a ref dropped on another.
 	refDrop *ui.Signal[*refDropMenu]
 	// quitting: the user agreed to lose what is open.
@@ -217,6 +221,8 @@ func newApp(b *backend.Backend) *app {
 		changed:           map[string]bool{},
 		picture:           ui.NewSignal[*terminalPicture](nil),
 		refDrop:           ui.NewSignal[*refDropMenu](nil),
+		groupColorFor:     ui.NewSignal[*shared.TabGroup](nil),
+		suggested:         map[string]bool{},
 		settings:          ui.NewSignalFunc(shared.DefaultSettings, deepEqual[shared.AppSettings]),
 		recent:            ui.NewSignalFunc([]shared.RecentRepo(nil), deepEqual[[]shared.RecentRepo]),
 		info:              ui.NewSignalFunc(shared.AppInfo{}, deepEqual[shared.AppInfo]),
@@ -415,7 +421,9 @@ func (a *app) openRepoThen(path string, then func(shared.RepoInfo)) {
 		a.refreshRecent()
 		if then != nil {
 			then(info)
+			return
 		}
+		a.suggestGroup(info.Path)
 	})
 }
 

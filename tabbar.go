@@ -58,7 +58,13 @@ func (a *app) tabBar() {
 				}
 				a.groupRun(seg, hints)
 			})
-			ui.ButtonBase().Style(tabAdd).Label("New tab").Tooltip("New tab").OnClick(func() { a.active.Set("") }).Children(func() {
+			ui.ButtonBase().Style(tabAdd).Label("New tab").Tooltip("New tab").OnClick(func() { a.active.Set("") }).ContextMenu(func(m *ui.Menu) {
+				fillMenu(m, append([]menuItem{
+					{Label: "Open Repository…", Icon: "folder-open", Shortcut: shortcutLabel("Mod+O"), OnClick: a.openRepoDialog},
+					{Label: "Clone Repository…", Icon: "download", Shortcut: shortcutLabel("Mod+Shift+N"), OnClick: func() { a.cloneOpen.Set(true) }},
+					{Label: "Init Repository…", Icon: "folder-plus", Shortcut: shortcutLabel("Mod+Alt+N"), OnClick: func() { a.initOpen.Set(true) }},
+				}, a.openGroupItems()...))
+			}).Children(func() {
 				ui.Icon(icon("plus")).Style(s.Width(15), s.Height(15))
 			})
 		})
@@ -80,6 +86,7 @@ func (a *app) groupRun(seg tabSegment, hints ui.Reader[map[string]string]) {
 	line, ink := groupColorOf(g.Color)
 	ui.Row().Style(s.Align(s.End), s.Gap(2), s.Shrink(1), s.MinWidth(0), s.Grow(float32(len(seg.tabs))), s.Basis(float32(200*len(seg.tabs))), s.MaxWidth(float32(222*len(seg.tabs)+100))).Children(func() {
 		ui.ButtonBase().Label(g.Name).Tooltip(g.Name).OnClick(func() { a.toggleGroup(g.ID) }).
+			ContextMenu(func(m *ui.Menu) { fillMenu(m, a.groupMenu(g.ID)) }).
 			Style(s.AlignSelf(s.Center), s.MaxWidth(160), s.Height(24), s.MarginTop(3), s.Padding(0, 8, 0, 7), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(7), s.Radius(radiusSM), s.TextColor(ink), s.FontSize(fsSM), s.FontWeight(s.Semibold), s.NoShrink(true), s.Hover(s.Background(line.Alpha(0.16)))).
 			Children(func() {
 				ui.Box().Style(s.Width(8), s.Height(8), s.Radius(4), s.Background(line), s.NoShrink(true))
