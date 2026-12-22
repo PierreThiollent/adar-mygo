@@ -227,7 +227,7 @@ func (a *app) syncPulls() {
 		on   bool
 	}
 	ui.Watch(func() key {
-		p := a.active.Get()
+		p := a.activeRepo()
 		return key{p, a.pullsOnFor(p)}
 	}, func(k, _ key) {
 		if k.on {

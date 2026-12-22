@@ -87,7 +87,12 @@ func (a *app) groupRun(seg tabSegment, hints ui.Reader[map[string]string]) {
 	ui.Row().Style(s.Align(s.End), s.Gap(2), s.Shrink(1), s.MinWidth(0), s.Grow(float32(len(seg.tabs))), s.Basis(float32(200*len(seg.tabs))), s.MaxWidth(float32(222*len(seg.tabs)+100))).Children(func() {
 		ui.ButtonBase().Label(g.Name).Tooltip(g.Name).OnClick(func() { a.toggleGroup(g.ID) }).
 			ContextMenu(func(m *ui.Menu) { fillMenu(m, a.groupMenu(g.ID)) }).
-			Style(s.AlignSelf(s.Center), s.MaxWidth(160), s.Height(24), s.MarginTop(3), s.Padding(0, 8, 0, 7), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(7), s.Radius(radiusSM), s.TextColor(ink), s.FontSize(fsSM), s.FontWeight(s.Semibold), s.NoShrink(true), s.Hover(s.Background(line.Alpha(0.16)))).
+			Style(s.AlignSelf(s.Center), s.MaxWidth(160), s.Height(24), s.MarginTop(3), s.Padding(0, 8, 0, 7), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(7), s.Radius(radiusSM), s.TextColor(ink), s.FontSize(fsSM), s.FontWeight(s.Semibold), s.NoShrink(true), s.Hover(s.Background(line.Alpha(0.16))), s.Dynamic(func() s.Attr {
+				if a.active.Get() == shared.GroupOwner(g.ID) {
+					return s.Background(line.Alpha(0.24))
+				}
+				return s.Of()
+			})).
 			Children(func() {
 				ui.Box().Style(s.Width(8), s.Height(8), s.Radius(4), s.Background(line), s.NoShrink(true))
 				name := g.Name
@@ -95,6 +100,12 @@ func (a *app) groupRun(seg tabSegment, hints ui.Reader[map[string]string]) {
 					name = "Unnamed group"
 				}
 				ui.Text(name).Style(s.MaxLines(1))
+				ui.Dynamic(func() {
+					a.termRev.Get()
+					if st := ownerState(a.terms.infos, shared.GroupOwner(g.ID)); st != nil {
+						stateDot(*st)
+					}
+				})
 				if g.Collapsed {
 					ui.Text(strconv.Itoa(len(seg.tabs))).Style(s.Font(fontMono), s.FontSize(10.5), s.Padding(0, 5), s.MinWidth(18), s.Radius(8), s.Background(line.Alpha(0.2)), s.TextAlign(s.Center))
 				}

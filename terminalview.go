@@ -481,7 +481,7 @@ func (a *app) startChoice(owner, cwd, into string) {
 				if o.id == shared.ShellLauncher {
 					name = "square-terminal"
 				}
-				ui.ButtonBase().Style(s.Width(200), s.Direction(s.Vertical), s.Gap(3), s.Padding(12, 14), s.Radius(8), s.BorderWidth(1), s.BorderColor(tk.Border), s.Background(tk.Bg1), s.TextColor(tk.Text1), s.Cursor(s.CursorPointer), s.Hover(s.Background(tk.Bg3), s.BorderColor(tk.BorderStrong))).
+				ui.ButtonBase().Style(s.Width(200), s.Direction(s.Vertical), s.Align(s.Start), s.Gap(3), s.Padding(12, 14), s.Radius(8), s.BorderWidth(1), s.BorderColor(tk.Border), s.Background(tk.Bg1), s.TextColor(tk.Text1), s.Cursor(s.CursorPointer), s.Hover(s.Background(tk.Bg3), s.BorderColor(tk.BorderStrong))).
 					Label("Start " + o.name).OnClick(func() { start(o.id) }).Children(func() {
 					ui.Row().Style(s.Align(s.Center), s.Gap(10), s.Width(s.Fill)).Children(func() {
 						ui.Icon(icon(name)).Style(s.Width(16), s.Height(16), s.NoShrink(true))

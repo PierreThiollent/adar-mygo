@@ -94,7 +94,7 @@ func (a *app) paletteEntries() []paletteEntry {
 		}
 	}
 	home := a.info.Peek().HomeDir
-	active := a.active.Peek()
+	active := ui.Untrack(a.activeRepo)
 	for _, t := range a.tabs.Peek() {
 		if t.Path == active {
 			continue
@@ -248,7 +248,7 @@ func (a *app) palette() {
 		backdrop.Style(s.Justify(s.Start), s.Align(s.Center), s.PaddingTop(80))
 		panel.Label("Command palette").Style(s.Width(620), s.MaxHeight(560), s.Direction(s.Vertical), s.Overflow(s.Clip), s.Background(tk.Bg2), s.BorderWidth(1), s.BorderColor(tk.BorderStrong), s.Radius(12), s.Shadow(s.BoxShadow{Y: 12, Blur: 40, Color: s.RGBA(0, 0, 0, 0.45)}))
 		entries := ui.Untrack(a.paletteEntries)
-		repo := a.active.Peek()
+		repo := ui.Untrack(a.activeRepo)
 		listing := ui.NewSignal(a.paletteFiles[repo])
 		if repo != "" {
 			if a.paletteFiles == nil {

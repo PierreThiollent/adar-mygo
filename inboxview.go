@@ -78,7 +78,14 @@ func (a *app) inboxView(repo string) {
 	history := newInboxHistory()
 	ui.Shortcut(0, ui.KeyEscape, func() { a.closeInbox(repo) })
 	box := ui.NewMemoFunc(a.inbox, func(x, y pullInbox) bool { return false })
+	// inGroup keeps the pull requests of the tab's group alone.
+	inGroup := ui.NewSignal(false)
+	group := groupOf(a.groupsPeek(), repo)
+	inScope := func(r inboxRow) bool { return group == nil || !inGroup.Get() || slices.Contains(group.Repos, r.repo) }
 	matches := func(r inboxRow) bool {
+		if !inScope(r) {
+			return false
+		}
 		if onlyUpdated.Get() && !r.news.updated && r.news.relation != relationRequested {
 			return false
 		}
@@ -102,7 +109,25 @@ func (a *app) inboxView(repo string) {
 				ui.Icon(icon("inbox")).Style(s.Width(15), s.Height(15))
 				ui.Text("Pull requests")
 			})
-			ui.Text(func() string { return "Every open repository · " + strconv.Itoa(len(all())) }).Style(s.FontSize(fsSM), s.TextColor(tk.Text2), s.Padding(3, 8), s.Radius(radiusSM), s.Background(tk.Bg3), s.NoShrink(true), s.MaxLines(1))
+			if group != nil {
+				ui.Row().Style(rvSeg).Children(func() {
+					always := func() bool { return true }
+					count := func(keep func(inboxRow) bool) string {
+						n := 0
+						for _, r := range all() {
+							if keep(r) {
+								n++
+							}
+						}
+						return strconv.Itoa(n)
+					}
+					segButton(func() string { return "Every open repository " + count(func(inboxRow) bool { return true }) }, func() bool { return !inGroup.Get() }, always, func() { inGroup.Set(false) })
+					segButton(func() string {
+						return tabGroupName(*group) + " " + count(func(r inboxRow) bool { return slices.Contains(group.Repos, r.repo) })
+					}, inGroup.Get, always, func() { inGroup.Set(true) })
+				})
+			}
+			ui.Text(func() string { return "Every open repository · " + strconv.Itoa(len(all())) }).Hidden(func() bool { return group != nil }).Style(s.FontSize(fsSM), s.TextColor(tk.Text2), s.Padding(3, 8), s.Radius(radiusSM), s.Background(tk.Bg3), s.NoShrink(true), s.MaxLines(1))
 			ui.ButtonBase().Label("Pull request state").Tooltip("Filter by pull request state").Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(5), s.Height(26), s.Padding(0, 8), s.NoShrink(true), s.BorderWidth(1), s.BorderColor(tk.BorderStrong), s.Radius(radiusSM)).Menu(func(m *ui.Menu) {
 				items := make([]menuItem, 0, len(pullHistoryFilters))
 				for i, option := range pullHistoryFilters {
@@ -137,7 +162,7 @@ func (a *app) inboxView(repo string) {
 					ui.Text(func() string {
 						n := 0
 						for _, r := range all() {
-							if r.news.updated || r.news.relation == relationRequested {
+							if inScope(r) && (r.news.updated || r.news.relation == relationRequested) {
 								n++
 							}
 						}
@@ -184,6 +209,7 @@ func (a *app) inboxView(repo string) {
 						return
 					}
 					b := box.Get()
+					b.merged = slices.DeleteFunc(slices.Clone(b.merged), func(r inboxRow) bool { return !inScope(r) })
 					sections := []struct {
 						title, hint string
 						rows        []inboxRow

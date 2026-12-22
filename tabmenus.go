@@ -150,6 +150,7 @@ func (a *app) saveGroups(groups []*shared.TabGroup) {
 	if s, err := a.b.UpdateSettings(map[string]any{"tabGroups": list}); err == nil {
 		a.settings.Set(s)
 	}
+	a.endGoneGroups()
 }
 
 // setMembership moves path into the group id ("" out of any group) and keeps the group's tabs together.

@@ -75,10 +75,20 @@ func (a *app) closeGroup(id string) {
 	}
 }
 
-// forgetGroup forgets a group; its open tabs stay, on their own.
+// forgetGroup forgets a group; its open tabs stay, on their own. Its own terminals end with it, which is asked first when
+// a program runs in one.
 func (a *app) forgetGroup(id string) {
-	groups := slices.DeleteFunc(a.groupsPeek(), func(g *shared.TabGroup) bool { return g.ID == id })
-	a.saveGroups(groups)
+	forget := func() {
+		a.saveGroups(slices.DeleteFunc(a.groupsPeek(), func(g *shared.TabGroup) bool { return g.ID == id }))
+	}
+	question := a.askTerminals(a.ownerTerminals(shared.GroupOwner(id)), func(busy []shared.TerminalInfo) string {
+		return countIs(len(busy), programName(busy[0], "A program")+" is", "programs are") + " still running in it and will be stopped."
+	})
+	if question != "" {
+		a.confirmAction("Ungroup and close the group’s terminals?", question, "Ungroup", true, forget)
+		return
+	}
+	forget()
 }
 
 // fetchGroup fetches a group's open repositories side by side, with one toast for them all.
@@ -183,6 +193,7 @@ func (a *app) groupMenu(id string) []menuItem {
 		{Label: "Rename Group…", OnClick: func() { a.renameGroup(id) }},
 		{Label: "Colour", Submenu: colors},
 		{Label: collapse, OnClick: func() { a.toggleGroup(id) }},
+		{Label: "Open the Group’s Terminal", Icon: "square-terminal", OnClick: func() { a.openGroupTerminal(id) }},
 		{Label: "Move Group Left", Icon: "arrow-left", Disabled: left < 0, OnClick: func() { a.moveGroup(id, -1) }},
 		{Label: "Move Group Right", Icon: "arrow-right", Disabled: right < 0, OnClick: func() { a.moveGroup(id, 1) }},
 	}

@@ -375,7 +375,10 @@ func (a *app) saveTabs() {
 	}
 	active := a.active.Peek()
 	patch := map[string]any{"openTabs": append([]string{}, paths...), "activeTab": nil}
-	if active != "" {
+	if shared.IsGroupOwner(active) {
+		// A group's view is not a tab to come back to.
+		delete(patch, "activeTab")
+	} else if active != "" {
 		patch["activeTab"] = active
 	}
 	if s, err := a.b.UpdateSettings(patch); err == nil {

@@ -72,24 +72,21 @@ Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
   `ui/syntax`, largeur des commits au glissé), reflog (`reflogview.go` : commits perdus groupés avec leur chemin
   de retour et Undo, « Look deeper », chaque mouvement de HEAD ou d'une branche, note du panneau de droite),
   worktrees (`worktreeactions.go` : section du panneau gauche, dialogue « New worktree », ouvrir dans un onglet du
-  même groupe, retirer avec Undo, verrouiller, oublier les disparus, finir après le merge). Pas encore : le menu
-  d'Undo vers le reflog, le worktree d'une pull request et « Review its work » (fonctionnalités 8 et 10), les
-  largeurs (liste de l'historique, commits du blame) gardées d'une session à l'autre, le défilement horizontal du
-  blame (les lignes longues sont coupées)
+  même groupe, retirer avec Undo, verrouiller, oublier les disparus, finir après le merge). Pas encore : le défilement
+  horizontal du blame (les lignes longues sont coupées)
 - [x] 7. Palette, console git, commandes, menus natifs, raccourcis : registre des commandes (`commands.go`, ceux de
   `commands.ts` dont la fonctionnalité existe), barre de menus native (`appmenu.go` : File, Edit, View, Repository,
   ses raccourcis), raccourcis de la fenêtre pour les autres, palette (`palette.go` : commandes, onglets, branches,
   dépôts récents, changements, conflits, commandes récentes gardées dans `palette.json`), console git
   (`gitconsole.go` : tiroir redimensionnable, historique masqué), panneaux gauche et droit masquables (⌘J, ⌘K),
-  zoom par paliers, raccourcis dans les infobulles de la barre d'outils. Viennent avec leur fonctionnalité : les
-  fichiers dans la palette et Files (9), les commandes et le menu Terminal (8), « Open group » (groupes d'onglets).
+  zoom par paliers, raccourcis dans les infobulles de la barre d'outils.
   À vérifier par l'utilisateur sur le Mac : la barre de menus (libellés, raccourcis, ⌘Z de Edit contre l'Undo git)
 - [x] 8. Terminaux (plugin `terminal`), agents et activité, rappels : vues Graph / Both / Terminal (`terminalview.go`,
   `terminals.go` : vue du plugin reliée au PTY du backend par `termConn`), onglets et panneaux à glisser (en-tête avec
   programme, dossier, état et rappels de l'agent), recherche (`terminalfind.go`), réglages, thème et liens
   (`terminaloptions.go`, `terminalsettings.go`), notifications des agents et des terminaux (`notices.go`,
-  `appevents.go`). Pas portés : les accents d'une touche tenue (`OnKey` de MyGo ne dit pas les répétitions), le
-  terminal d'un groupe d'onglets
+  `appevents.go`). Pas portés : les accents d'une touche tenue (`OnKey` de MyGo ne dit pas les répétitions).
+  Le terminal d'un groupe est dans `groupview.go` : l'onglet actif est alors `group:<id>` (`activeRepo` rend "")
 - [x] 9. Éditeur de fichiers, brouillons, aperçu Markdown : vue Files (`filesview.go` : arbre des fichiers
   trouvés par nom avec leurs changements, éditeur de MyGo, Save ⌘S, fichier suivi sur disque, barre d'état ;
   bouton Files de la barre d'outils, ⌘⇧E), documents ouverts (`editordocs.go`), lecteur Markdown
@@ -109,9 +106,7 @@ Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
   des pastilles et du panneau gauche, cloche, « Mark as seen »), notifications système (un clic ouvre la pull
   request) ; inbox (`inboxview.go`, bouton Reviews), vue de revue (`reviewview.go` : fichiers avec Viewed,
   depuis la dernière revue, diff avec fils de commentaires et réponses, commentaires gardés pour la revue ou
-  envoyés tout de suite, conversation, commits ; panneau de la revue : verdict, résumé, relecteurs, checks) ;
-  viennent plus tard : worktree d'une pull request et revue du travail d'un agent (avec les fonctionnalités 6 et 8), portée « ce
-  groupe » de l'inbox (avec les groupes d'onglets), raccourcis V/N/P de la revue, suggestions de code
+  envoyés tout de suite, conversation, commits ; panneau de la revue : verdict, résumé, relecteurs, checks)
   - [x] Historique complet des dépôts ouverts : depuis « Pull Requests » dans la palette, afficher toutes les pull requests GitHub et merge requests GitLab,
     avec un filtre d'état (Toutes, Ouvertes, Brouillons, Fusionnées, Fermées sans fusion) et une pagination
     pour retrouver les anciennes demandes, sans se limiter aux résultats récents de l'inbox.
@@ -123,14 +118,14 @@ Comme les apps MyGo d'egoist (kero, godiff, mygo-music) et MyGo lui-même :
   (`clicommand.go`), mises à jour (`updates.go`), commits reçus (`internal/incoming`), PATH du shell de connexion
 
 ## Reste à faire
-- « Review its work » (revue du travail d'un agent avant sa pull request, `actions/workReview.tsx`) : modèle dans
-  `review.go`, écran à faire ; le menu le dit par un toast.
-- WSL ; worktree d'une pull request ; portée « ce groupe » de l'inbox ; raccourcis V/N/P et suggestions de la revue.
+- WSL (Windows) : à brancher dans le runner, les chemins, l'askpass et les terminaux ; ne se vérifie que sur Windows.
 - Signature Developer ID et notarisation macOS, certificat Windows (https://mygo.run/docs/github-actions).
 - À regarder par l'utilisateur sur le Mac : barre de menus (⌘Z de Edit contre l'Undo git), notifications (elles demandent
   l'app construite, pas `make dev`), police du terminal, sélecteur de couleur.
 
 ## Fenêtre et événements
+- La revue (`reviewview.go`) sert aux pull requests et au travail d'un agent (`workreview.go`, numéro `ownWork`). Ce
+  qu'elle garde sur ce Mac (commentaires, Viewed, versions relues) est dans `reviewmemory.go`.
 - Un dépôt changé ailleurs arrive par `EventRepoChanged` (`appevents.go`), regroupé sur 250 ms : ne pas ajouter de
   relecture à la main après un événement extérieur.
 - Ce qui se perdrait se demande dans `closing.go` (onglet, groupe, application) ; les brouillons y sont écrits d'abord.

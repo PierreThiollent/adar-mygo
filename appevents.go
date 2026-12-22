@@ -55,7 +55,7 @@ func (a *app) onRepoChanged(repo string, scopes []shared.RepoChangeScope) {
 func (a *app) followOutside(c *ui.Context) {
 	active := c.WindowActive()
 	ui.Watch(active.Get, func(front, _ bool) {
-		if repo := a.active.Peek(); front && repo != "" {
+		if repo := ui.Untrack(a.activeRepo); front && repo != "" {
 			a.refresh(repo)
 		}
 	})

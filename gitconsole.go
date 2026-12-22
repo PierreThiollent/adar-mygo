@@ -88,7 +88,7 @@ func (a *app) runConsole(repo, line string) {
 
 // gitConsoleDrawer is the console, while it is open and a repository shows.
 func (a *app) gitConsoleDrawer() {
-	ui.Show(func() bool { return a.consoleOpen.Get() && a.active.Get() != "" }, func() {
+	ui.Show(func() bool { return a.consoleOpen.Get() && a.activeRepo() != "" }, func() {
 		g := a.consoleFor()
 		height := ui.NewSignal(float64(consoleDefaultH))
 		input := ui.NewSignal("")

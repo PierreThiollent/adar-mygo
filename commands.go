@@ -43,12 +43,21 @@ var zoomSteps = []float64{0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2}
 
 // commands are the app's commands, in the order the palette lists them within a group.
 func (a *app) commands() []command {
-	hasRepo := func() bool { return a.active.Get() != "" }
-	repo := func() string { return a.active.Peek() }
+	hasRepo := func() bool { return a.activeRepo() != "" }
+	repo := func() string { return ui.Untrack(a.activeRepo) }
 	withRepo := func(f func(string)) func() {
 		return func() {
 			if r := repo(); r != "" {
 				f(r)
+			}
+		}
+	}
+	// The terminals in front are a repository's, or a group's in its view.
+	hasTerminals := func() bool { return a.active.Get() != "" }
+	withTerminals := func(f func(owner string)) func() {
+		return func() {
+			if owner := a.active.Peek(); owner != "" {
+				f(owner)
 			}
 		}
 	}
@@ -125,18 +134,18 @@ func (a *app) commands() []command {
 		{id: "view-graph", label: "Show the Graph Only", group: groupView, when: hasRepo, run: withRepo(func(r string) { a.setTerminalView(r, shared.TerminalViewModeGraph) })},
 		{id: "view-both", label: "Show the Graph and the Terminal", group: groupView, when: hasRepo, run: withRepo(func(r string) { a.setTerminalView(r, shared.TerminalViewModeBoth) })},
 		{id: "view-terminal", label: "Show the Terminal Only", group: groupView, when: hasRepo, run: withRepo(func(r string) { a.setTerminalView(r, shared.TerminalViewModeTerminal) })},
-		{id: "terminal-new", label: "New Terminal", group: groupTerminal, shortcut: termSpec("T", false), when: hasRepo, run: withRepo(func(r string) { a.newTerminal(r, shared.ShellLauncher) })},
-		{id: "terminal-split-right", label: "Split Terminal Right", group: groupTerminal, shortcut: termSpec("D", false), when: terminalShowing, run: withRepo(func(r string) { a.splitTerminal(r, r, paneAxisRow) })},
-		{id: "terminal-split-down", label: "Split Terminal Down", group: groupTerminal, shortcut: termSplitDown(), when: terminalShowing, run: withRepo(func(r string) { a.splitTerminal(r, r, paneAxisColumn) })},
-		{id: "terminal-zoom", label: "Zoom Terminal Pane", group: groupTerminal, shortcut: termSpec("Enter", true), when: terminalShowing, run: withRepo(a.toggleTermZoom)},
-		{id: "terminal-find", label: "Find in Terminal…", group: groupTerminal, when: terminalShowing, run: withRepo(func(r string) { a.findInTerminal(r) })},
-		{id: "terminal-next-pane", label: "Next Terminal Pane", group: groupTerminal, shortcut: termSpec("]", false), when: terminalShowing, run: withRepo(func(r string) { a.moveTermFocus(r, "next") })},
-		{id: "terminal-previous-pane", label: "Previous Terminal Pane", group: groupTerminal, shortcut: termSpec("[", false), when: terminalShowing, run: withRepo(func(r string) { a.moveTermFocus(r, "previous") })},
-		{id: "terminal-next-tab", label: "Next Terminal Tab", group: groupTerminal, when: terminalShowing, run: withRepo(func(r string) { a.stepTermTab(r, 1) })},
-		{id: "terminal-previous-tab", label: "Previous Terminal Tab", group: groupTerminal, when: terminalShowing, run: withRepo(func(r string) { a.stepTermTab(r, -1) })},
-		{id: "terminal-equalize", label: "Equalize Terminal Splits", group: groupTerminal, when: terminalShowing, run: withRepo(a.equalizeTerms)},
-		{id: "terminal-clear", label: "Clear Terminal", group: groupTerminal, when: terminalShowing, run: withRepo(a.clearTerm)},
-		{id: "terminal-close", label: "Close Terminal Pane", group: groupTerminal, when: terminalShowing, run: withRepo(func(r string) {
+		{id: "terminal-new", label: "New Terminal", group: groupTerminal, shortcut: termSpec("T", false), when: hasTerminals, run: withTerminals(func(r string) { a.newTerminal(r, shared.ShellLauncher) })},
+		{id: "terminal-split-right", label: "Split Terminal Right", group: groupTerminal, shortcut: termSpec("D", false), when: terminalShowing, run: withTerminals(func(r string) { a.splitTerminal(r, a.terminalFolder(r), paneAxisRow) })},
+		{id: "terminal-split-down", label: "Split Terminal Down", group: groupTerminal, shortcut: termSplitDown(), when: terminalShowing, run: withTerminals(func(r string) { a.splitTerminal(r, a.terminalFolder(r), paneAxisColumn) })},
+		{id: "terminal-zoom", label: "Zoom Terminal Pane", group: groupTerminal, shortcut: termSpec("Enter", true), when: terminalShowing, run: withTerminals(a.toggleTermZoom)},
+		{id: "terminal-find", label: "Find in Terminal…", group: groupTerminal, when: terminalShowing, run: withTerminals(func(r string) { a.findInTerminal(r) })},
+		{id: "terminal-next-pane", label: "Next Terminal Pane", group: groupTerminal, shortcut: termSpec("]", false), when: terminalShowing, run: withTerminals(func(r string) { a.moveTermFocus(r, "next") })},
+		{id: "terminal-previous-pane", label: "Previous Terminal Pane", group: groupTerminal, shortcut: termSpec("[", false), when: terminalShowing, run: withTerminals(func(r string) { a.moveTermFocus(r, "previous") })},
+		{id: "terminal-next-tab", label: "Next Terminal Tab", group: groupTerminal, when: terminalShowing, run: withTerminals(func(r string) { a.stepTermTab(r, 1) })},
+		{id: "terminal-previous-tab", label: "Previous Terminal Tab", group: groupTerminal, when: terminalShowing, run: withTerminals(func(r string) { a.stepTermTab(r, -1) })},
+		{id: "terminal-equalize", label: "Equalize Terminal Splits", group: groupTerminal, when: terminalShowing, run: withTerminals(a.equalizeTerms)},
+		{id: "terminal-clear", label: "Clear Terminal", group: groupTerminal, when: terminalShowing, run: withTerminals(a.clearTerm)},
+		{id: "terminal-close", label: "Close Terminal Pane", group: groupTerminal, when: terminalShowing, run: withTerminals(func(r string) {
 			if id := a.terms.currentTerminal(r); id != "" {
 				a.closeTerminal(id)
 			}

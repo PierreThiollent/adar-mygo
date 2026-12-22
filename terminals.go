@@ -299,8 +299,11 @@ func (a *app) seenTerminal(id string) {
 	}
 }
 
-// terminalView is what a repository's tab shows: the graph, both, or the terminal.
+// terminalView is what a repository's tab shows: the graph, both, or the terminal, all there is in a group's view.
 func (a *app) terminalView(repo string) shared.TerminalViewMode {
+	if shared.IsGroupOwner(repo) {
+		return shared.TerminalViewModeTerminal
+	}
 	if v, ok := a.settings.Get().TerminalViews[repo]; ok {
 		return v
 	}
@@ -331,5 +334,5 @@ func (a *app) newTerminal(repo, launcher string) {
 	if a.terminalView(repo) == shared.TerminalViewModeGraph {
 		a.setTerminalView(repo, shared.TerminalViewModeBoth)
 	}
-	a.openTerminal(repo, repo, launcher, "")
+	a.openTerminal(repo, a.terminalFolder(repo), launcher, "")
 }

@@ -36,7 +36,7 @@ func (a *app) view() {
 		applyTheme(c, p.theme, p.accent)
 	})
 	// The active repository's refs are read when it shows first.
-	ui.Watch(func() string { return a.active.Get() }, func(path, _ string) {
+	ui.Watch(a.activeRepo, func(path, _ string) {
 		if _, ok := a.refs.Peek()[path]; path != "" && !ok {
 			a.loadRefs(path)
 		}
@@ -50,7 +50,24 @@ func (a *app) view() {
 	ui.Column().Style(appRoot).Children(func() {
 		a.tabBar()
 		ui.Column().Style(appBody).Children(func() {
-			ui.Show(func() bool { _, ok := a.activeTab(); return ok }, a.workspace, a.welcome)
+			type front struct {
+				group string
+				tab   bool
+			}
+			ui.DynamicOn(func() front {
+				g, _ := a.activeGroup()
+				_, inTab := a.activeTab()
+				return front{g.ID, inTab}
+			}, func(f front) {
+				switch {
+				case f.group != "":
+					a.groupWorkspace(f.group)
+				case f.tab:
+					a.workspace()
+				default:
+					a.welcome()
+				}
+			})
 		})
 		a.gitConsoleDrawer()
 		a.statusBar()

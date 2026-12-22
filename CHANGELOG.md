@@ -9,8 +9,7 @@ binary in place of Electron.
 
 - The commit graph, staging by line, conflicts, interactive rebase, worktrees, pull request reviews on GitHub, GitLab,
   Bitbucket and Azure DevOps, terminals with their agents, the file editor and the Markdown preview.
-- Not here yet, compared with the Electron version: reviewing an agent's work before its pull request, a tab group's
-  own terminal, and repositories inside WSL.
+- Not here yet, compared with the Electron version: repositories inside WSL.
 - Your settings, tabs and drafts are read from the Electron version's folder. Sign in to your hosting services once
   more.
 - Updates are signed twice, with Ed25519 and the post-quantum ML-DSA-65.

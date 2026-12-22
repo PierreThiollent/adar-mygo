@@ -207,7 +207,7 @@ func (a *app) pictureDialog() {
 
 // showTerminal brings a terminal to the front, for the notification about it.
 func (a *app) showTerminal(owner, id string) {
-	if a.repoTab(owner) == nil {
+	if a.repoTab(owner) == nil && !slices.ContainsFunc(a.settings.Peek().TabGroups, func(g shared.TabGroup) bool { return shared.GroupOwner(g.ID) == owner }) {
 		return
 	}
 	a.active.Set(owner)

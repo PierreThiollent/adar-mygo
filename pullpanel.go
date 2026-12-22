@@ -504,8 +504,12 @@ func (a *app) pullActions(repo string, pr shared.PullRequest, data shared.RepoPu
 			}
 		}
 		ui.Row().Style(prSecondary).Children(func() {
-			if local == nil || !local.IsHead {
+			switch {
+			case local != nil && local.Worktree != "":
+				ui.Button("Open " + folderName(local.Worktree)).Tooltip("Its branch is checked out in this worktree").OnClick(func() { a.OpenWorktree(repo, local.Worktree) })
+			case local == nil || !local.IsHead:
 				ui.Button("Check out").OnClick(func() { a.checkoutPull(repo, pr) })
+				ui.Button("In a worktree").Tooltip("Check it out in a new folder next to this one, and open it").OnClick(func() { a.worktreeForPull(repo, pr) })
 			}
 			if pr.Mergeable == shared.PullRequestMergeableConflicts {
 				ui.Button("Bring " + pr.BaseRef + " in…").Tooltip("Merge " + pr.BaseRef + " into " + pr.HeadRef + " here and resolve the conflicts, then Push").
@@ -527,6 +531,35 @@ func (a *app) checkoutPull(repo string, pr shared.PullRequest) {
 			return
 		}
 		a.Checkout(repo, branch)
+	})
+}
+
+// worktreeForPull checks a pull request out in a worktree of its own beside the main folder, and opens it.
+func (a *app) worktreeForPull(repo string, pr shared.PullRequest) {
+	main := a.mainWorktreeOf(repo)
+	var path string
+	var err error
+	a.runBusy("checkout", repo, "Getting "+pullRef(pr)+"…", func() {
+		var branch string
+		if branch, err = a.b.PullRequestBranch(repo, pr.Number); err != nil {
+			return
+		}
+		// A folder of that name may be there already: another one is tried.
+		for attempt := 1; attempt <= 5; attempt++ {
+			path, err = a.b.AddWorktree(repo, shared.AddWorktreeOptions{Branch: branch, Path: worktreeFolder(main, branch, attempt)})
+			if err == nil || !strings.Contains(shared.DescribeError(err), "already exists") {
+				return
+			}
+		}
+	}, func() {
+		if err != nil {
+			a.toastError(err)
+			return
+		}
+		a.notify(toastSuccess, "Created worktree "+folderName(path), toastOpts{detail: pullRef(pr) + " · opened in a new tab"})
+		a.loadRefs(repo)
+		a.reloadWorktrees(main)
+		a.OpenWorktree(repo, path)
 	})
 }
 

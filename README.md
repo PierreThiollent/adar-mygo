@@ -34,6 +34,7 @@ and React to Go with [MyGo](https://github.com/egoist/mygo): its interface is dr
 
 - Create a Git worktree to fix a bug in another tab while your unfinished edits stay in place.
 - Run Claude Code or Codex in the built-in terminal and see when a session needs your input.
+- Review an agent's changes before a pull request, copy your line comments into its chat, then review only what changed.
 - Recover lost commits after a reset or branch deletion by creating a branch from the reflog.
 
 ## Features

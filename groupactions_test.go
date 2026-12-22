@@ -31,7 +31,7 @@ func TestGroupMenu(t *testing.T) {
 	a := newGroupApp(t)
 	t.Run("offers what applies to the group as it is", func(t *testing.T) {
 		items := a.groupMenu("g")
-		eq(t, "labels", menuLabels(items), []string{"Rename Group…", "Colour", "Collapse", "Move Group Left", "Move Group Right", "Open All Repositories", "Fetch All (2 repositories)", "Ungroup", "Close Group"})
+		eq(t, "labels", menuLabels(items), []string{"Rename Group…", "Colour", "Collapse", "Open the Group’s Terminal", "Move Group Left", "Move Group Right", "Open All Repositories", "Fetch All (2 repositories)", "Ungroup", "Close Group"})
 		left, _ := findMenuItem(items, "Move Group Left")
 		right, _ := findMenuItem(items, "Move Group Right")
 		eq(t, "moves left, right disabled", []bool{left.Disabled, right.Disabled}, []bool{true, false})
